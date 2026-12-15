@@ -4,6 +4,7 @@ import { APP_VERSION, CHANGELOG, changesSince, compareVersions, versionLabel } f
 import { applyUpdate, getAvailableUpdate, subscribeUpdate } from '../pwa';
 import { RESUMED_STATE, clearResumeState, saveResumeState, type ResumeState } from '../resume';
 import { useDialogFocus } from '../app/useDialogFocus';
+import { updateFailureText, type UpdateFailure } from '../utils/updateFailure';
 
 // آخر إصدار رآه المستخدم في هذا المتصفح — لعرض «ما الجديد» مرة واحدة بعد كل تحديث
 const SEEN_KEY = 'tender_analysis_last_seen_version';
@@ -46,27 +47,27 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ manualOpen, onManual
   const available = useSyncExternalStore(subscribeUpdate, getAvailableUpdate);
   const [dismissedUpdate, setDismissedUpdate] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
-  const [updateFailed, setUpdateFailed] = useState(false);
+  const [updateFailure, setUpdateFailure] = useState<UpdateFailure | null>(null);
   const [blockedBy, setBlockedBy] = useState<string | null>(null);
 
   // البيانات تُحفظ مع كل تعديل؛ ما قد يضيع هو عمل في نافذة مفتوحة لم يُطبَّق بعد
   // (جدول مستخرج من صورة، إعدادات لم تُحفظ...) فلا يُحدَّث قبل إكماله أو إغلاقها
   const handleUpdate = async () => {
-    setUpdateFailed(false);
+    setUpdateFailure(null);
     if (blockingWork) { setBlockedBy(blockingWork); return; }
     setBlockedBy(null);
     setUpdating(true);
     saveResumeState(getResumeState());
-    const reloading = await applyUpdate();
-    if (!reloading) {
+    const failure = await applyUpdate();
+    if (failure) {
       clearResumeState();
       setUpdating(false);
-      setUpdateFailed(true);
+      setUpdateFailure(failure);
     }
   };
 
-  const bannerNote = updateFailed
-    ? { tone: 'text-rose-300', text: 'تعذّر تنزيل التحديث — تحقق من الاتصال وحاول مرة أخرى.' }
+  const bannerNote = updateFailure
+    ? { tone: 'text-rose-300', text: updateFailureText(updateFailure) }
     : blockedBy && blockingWork
       ? { tone: 'text-amber-300', text: `أكمل نافذة «${blockingWork}» أو أغلقها أولاً، ثم اضغط «حفظ والتحديث».` }
       : { tone: 'text-slate-300', text: 'عملك محفوظ تلقائياً، وستعود إلى حيث توقفت بعد التحديث.' };

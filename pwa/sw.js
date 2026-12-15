@@ -33,24 +33,28 @@ self.addEventListener('message', e => {
   const asked = d === 'refresh-shell' ? {} : d && d.type === 'refresh-shell' ? d : null;
   if (!asked || !e.ports || !e.ports[0]) return;
   e.waitUntil((async () => {
-    let ok = false;
+    // true للنجاح، وإلا {ok:false, reason, status?} فتسمّي الصفحة السبب في رسالتها (src/utils/updateFailure.ts)
+    let reply = { ok: false, reason: 'unknown' };
     try {
       const c = await caches.open(SHELL);
       let ready = asked.version === VERSION && !!(await c.match('./index.html'));
       if (!ready) {
-        const res = await fetch('./index.html', { cache: 'reload' });
-        if (res.ok) {
+        let res = null;
+        try { res = await fetch('./index.html', { cache: 'reload' }); } catch { reply = { ok: false, reason: 'network' }; }
+        if (res && res.ok) {
           await c.put('./index.html', res.clone());
           await c.put('./', res);
           ready = true;
+        } else if (res) {
+          reply = { ok: false, reason: 'http', status: res.status };
         }
       }
       if (ready) {
         await c.put(APPLY_MARK, new Response(String(Date.now())));
-        ok = true;
+        reply = true;
       }
-    } catch { }
-    e.ports[0].postMessage(ok);
+    } catch { reply = { ok: false, reason: 'storage' }; }
+    e.ports[0].postMessage(reply);
   })());
 });
 

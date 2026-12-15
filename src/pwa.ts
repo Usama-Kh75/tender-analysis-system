@@ -1,5 +1,6 @@
 import { APP_VERSION, compareVersions } from './changelog';
 import { allowUnload } from './utils/backupStatus';
+import { parseWorkerReply, type UpdateFailure } from './utils/updateFailure';
 
 // تفعيل وضع التطبيق القابل للتثبيت (PWA) — فقط حين يُفتح النظام من رابط الويب.
 // الملف المحمول المفتوح من القرص (file://) لا يدعم عامل الخدمة، فيبقى كما هو.
@@ -98,27 +99,29 @@ async function settleNewWorker(): Promise<void> {
 
 // يطلب من عامل الخدمة التأكد من حفظ الصفحة الجديدة أولاً، ثم يعيد التحميل. بدون ذلك قد يُفتح
 // الإصدار القديم من المخزن إن تجاوز الاتصال مهلة الثلاث ثوانٍ (pwa/sw.js).
-// يعيد false دون إعادة تحميل إن تعذّر التنزيل، ليعرض الزر خطأً قابلاً لإعادة المحاولة.
-export async function applyUpdate(): Promise<boolean> {
+// يعيد null بعد بدء إعادة التحميل، وإلا سبب الفشل (updateFailure.ts) دون إعادة تحميل،
+// ليعرض الزر خطأً يسمّي السبب وقابلاً لإعادة المحاولة.
+const REFRESH_TIMEOUT_MS = 90000;
+export async function applyUpdate(): Promise<UpdateFailure | null> {
   try {
     if (navigator.serviceWorker?.controller) {
       await settleNewWorker().catch(() => { });
       // بعد تفعيل العامل الجديد يصير هو المتحكم، فيُقرأ من جديد
       const sw = navigator.serviceWorker.controller;
-      const ok = !sw || await new Promise<boolean>(resolve => {
+      const reply = !sw ? true : await new Promise<true | UpdateFailure>(resolve => {
         const channel = new MessageChannel();
         // مهلة تتسع لتنزيل صفحة 3.9 م.ب على اتصال بطيء (20 ثانية كانت تفشل قبل اكتماله)
-        const timer = setTimeout(() => resolve(false), 90000);
-        channel.port1.onmessage = e => { clearTimeout(timer); resolve(e.data === true); };
+        const timer = setTimeout(() => resolve({ kind: 'timeout', seconds: REFRESH_TIMEOUT_MS / 1000 }), REFRESH_TIMEOUT_MS);
+        channel.port1.onmessage = e => { clearTimeout(timer); resolve(parseWorkerReply(e.data)); };
         sw.postMessage({ type: 'refresh-shell', version: availableVersion }, [channel.port2]);
       });
-      if (!ok) return false;
+      if (reply !== true) return reply;
     }
     allowUnload();
     location.reload();
-    return true;
+    return null;
   } catch {
-    return false;
+    return { kind: 'unknown' };
   }
 }
 
