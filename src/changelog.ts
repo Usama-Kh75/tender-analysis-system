@@ -24,6 +24,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.33.6',
+    date: '2026-12-15',
+    notes: [
+      'طباعة ورقة جامعة بجدول (رقم الطلبية، الموضوع، التوصية) لعدة مناقصات تسبق محاضرها المنفصلة، باختيارها من نافذة «المناقصات».'
+    ]
+  },
+  {
     version: '1.33.5',
     date: '2026-12-15',
     notes: [

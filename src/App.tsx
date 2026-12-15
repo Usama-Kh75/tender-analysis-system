@@ -637,6 +637,8 @@ export function App() {
       />
 
       <ProjectsBrowserModal
+        // يُعاد تركيبها مع كل فتح وإغلاق فيُمسح اختيار الورقة الجامعة أياً كان طريق الإغلاق
+        key={`projects-${isProjectsOpen}`}
         isOpen={isProjectsOpen}
         onClose={() => setIsProjectsOpen(false)}
         projects={projects}

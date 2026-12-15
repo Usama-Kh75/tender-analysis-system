@@ -149,14 +149,14 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
                 </button>
 
                 <div className="border-t border-slate-100">
-                  <div className="flex items-center justify-between gap-2 px-4 pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-2">
                     <p className="text-[11px] font-bold text-slate-500">المجهزون ({project.bidders.length})</p>
                     <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer mr-auto">
                       <input
                         type="checkbox"
                         checked={chosenCover.includes(project.id)}
                         onChange={() => toggleCover(project.id)}
-                        aria-label={`إدراج ${project.title} في الورقة الجامعة`}
+                        aria-label={`ضمن الورقة الجامعة: ${project.title}`}
                         className="accent-indigo-600 cursor-pointer"
                       />
                       ضمن الورقة الجامعة

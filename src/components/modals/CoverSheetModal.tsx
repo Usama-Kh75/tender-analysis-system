@@ -53,9 +53,9 @@ export const CoverSheetModal: React.FC<CoverSheetModalProps> = ({ isOpen, onClos
         </div>
 
         <div className="p-6 sm:p-10 flex-1 min-h-0 overflow-auto bg-white text-black print:overflow-visible print:p-0" dir="rtl">
-          <div className="flex items-start justify-between mb-3 text-xs font-bold">
+          <div className="flex items-start justify-between gap-3 mb-3 text-xs font-bold">
             <div className="text-base font-black">{committeeName}</div>
-            <div className="text-left">
+            <div className="text-left shrink-0 whitespace-nowrap">
               <div>العدد: <span className="inline-block w-24 border-b border-dotted border-slate-500"></span></div>
               <div>التاريخ: <span className="inline-block w-24 border-b border-dotted border-slate-500"></span></div>
             </div>
