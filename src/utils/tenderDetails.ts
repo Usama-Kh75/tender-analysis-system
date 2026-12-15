@@ -101,8 +101,10 @@ export const singleBidEligible = (project: TenderProject): boolean =>
   && project.bidders.filter(b => !isPlaceholderBidder(project, b)).length <= 1;
 
 /** عند التحميل: analyseSingleBid لا يبقى إلا إن كان true تماماً (بلا تغيير updatedAt ولا قيد سجل) */
-export const sanitizeAnalyseSingleBid = (project: TenderProject): TenderProject => {
-  if (project.analyseSingleBid === undefined || project.analyseSingleBid === true) return project;
+export const sanitizeAnalyseSingleBid = (project: TenderProject): TenderProject =>
+  project.analyseSingleBid === undefined || (project.analyseSingleBid === true && singleBidEligible(project)) ? project : clearAnalyseSingleBid(project);
+
+export const clearAnalyseSingleBid = (project: TenderProject): TenderProject => {
   const { analyseSingleBid: _drop, ...rest } = project;
   void _drop;
   return rest as TenderProject;

@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { addAuditLog } from '../utils/storageService';
 import { offerLockReason } from '../utils/weightedOffer';
 import { Bidder, TenderProject } from '../types/tender';
+import { clearAnalyseSingleBid, singleBidEligible } from '../utils/tenderDetails';
 
 // السياق المشترك لمصانع المعالجات: المناقصة والمجهز النشط (غير فارغين) ودوال الحفظ والقفل
 export interface EditContext {
@@ -20,7 +21,9 @@ export function createEditContext(
   setProjects: Dispatch<SetStateAction<TenderProject[]>>
 ): EditContext {
   const saveProject = (updatedProj: TenderProject) => {
-    setProjects(prev => prev.map(p => p.id === updatedProj.id ? updatedProj : p));
+    // طلب تحليل العطاء الواحد لا يبقى بعد زوال شروطه (إضافة مجهز، تغيير العدد...) فلا يعود بلا طلب جديد إن عادت
+    const next = updatedProj.analyseSingleBid && !singleBidEligible(updatedProj) ? clearAnalyseSingleBid(updatedProj) : updatedProj;
+    setProjects(prev => prev.map(p => p.id === next.id ? next : p));
   };
 
   const fmtNum = (v?: number) => v === undefined ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: 2 });

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateBOQMetrics } from '../src/utils/calculations';
 import { createNewTenderProject } from '../src/utils/storageService';
-import { singleBidFirstAnnouncement, singleBidEligible, sanitizeAnalyseSingleBid, withoutAnalysis, noBidsReceived, bidCountsLabel, tenderDetailParts } from '../src/utils/tenderDetails';
+import { singleBidFirstAnnouncement, singleBidEligible, clearAnalyseSingleBid, sanitizeAnalyseSingleBid, withoutAnalysis, noBidsReceived, bidCountsLabel, tenderDetailParts } from '../src/utils/tenderDetails';
 import { buildRecommendation } from '../src/utils/recommendation';
 import { recommendationPieces } from '../src/utils/recommendationText';
 import { stageStates, stageStep, nextStep, tenderPath } from '../src/utils/tenderPath';
@@ -134,4 +134,13 @@ test('الموقف الافتراضي «إعادة إعلان» يُسجَّل �
   assert.equal(withDefaultReadvertise(tender({ receivedBidsCount: 2 }), false).statusLog, undefined);
   // لم ترد عطاءات: ملاحظة «لم ترد عروض»
   assert.equal(withDefaultReadvertise(tender({ receivedBidsCount: 0 }), false).statusLog?.at(-1)?.note, 'لم ترد عروض');
+});
+
+test('الطلب القديم لا يعود: يسقط عند التحميل إن زالت الأهلية، ويُنظَّف عند فقدها', () => {
+  const lost = tender({ analyseSingleBid: true, receivedBidsCount: 2 });
+  assert.equal('analyseSingleBid' in sanitizeAnalyseSingleBid(lost), false);
+  assert.equal('analyseSingleBid' in clearAnalyseSingleBid(tender({ analyseSingleBid: true })), false);
+  // الإعلان الثالث: صيغة الإلغاء في مسار المناقصة
+  const third = tender({ announcementNo: 3, receivedBidsCount: 0 });
+  assert.ok(stageStep(third, 'study')?.text.includes('بإلغاء المناقصة وإعادة الإعلان عنها في السنة التقويمية اللاحقة'));
 });

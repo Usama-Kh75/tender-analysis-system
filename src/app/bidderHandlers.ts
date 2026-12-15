@@ -8,7 +8,7 @@ import { CONTRACT_TYPES } from '../utils/contractTypes';
 import { BUDGET_TYPES } from '../utils/budgetTypes';
 import { exclusionThresholdOf } from '../utils/recommendation';
 import { formatSheetDate } from '../utils/orderStatus';
-import { announcementLabel, invitationTypeInfo, singleBidEligible, withoutAnalysis } from '../utils/tenderDetails';
+import { announcementLabel, invitationTypeInfo, singleBidEligible, clearAnalyseSingleBid, withoutAnalysis } from '../utils/tenderDetails';
 import { withDefaultReadvertise } from './statusHandlers';
 import { Bidder, BOQItem, TenderProject } from '../types/tender';
 import { EditContext } from './editContext';
@@ -290,11 +290,7 @@ ${exclusionLock}`);
     );
 
     // طلب تحليل العطاء الواحد لا يبقى إلا ما دامت شروط العطاء الواحد في الإعلان الأول قائمة؛ فإن زالت (عدد أو إعلان أو أسلوب) سقط الطلب
-    if (updatedProj.analyseSingleBid && !singleBidEligible(updatedProj)) {
-      const { analyseSingleBid: _drop, ...rest } = updatedProj;
-      void _drop;
-      updatedProj = rest as TenderProject;
-    }
+    if (updatedProj.analyseSingleBid && !singleBidEligible(updatedProj)) updatedProj = clearAnalyseSingleBid(updatedProj);
 
     // تصير بلا تحليل بهذا الحفظ (لم ترد عطاءات، أو عطاء واحد في الإعلان الأول): الموقف الافتراضي «إعادة إعلان»
     saveProject(withDefaultReadvertise(updatedProj, withoutAnalysis(currentProject)));
