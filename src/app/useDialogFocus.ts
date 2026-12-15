@@ -36,11 +36,21 @@ function focusablesIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(el => el.getClientRects().length > 0);
 }
 
+// مستوى النافذة في الترتيب: z-index أقرب عنصر (هو أو أحد آبائه) له قيمة فعلية؛ فبعض النوافذ تحمل aria-modal على لوحتها
+// الداخلية وz-index على غلافها، ولوحتها غير الموضعية تقرأ auto
+function stackLevel(el: HTMLElement): number {
+  for (let e: HTMLElement | null = el; e; e = e.parentElement) {
+    const z = parseInt(getComputedStyle(e).zIndex, 10);
+    if (!Number.isNaN(z)) return z;
+  }
+  return 0;
+}
+
 // نافذة (role=dialog وaria-modal) عليا من بين المفتوحات؟
 function isTopModal(own: HTMLElement): boolean {
   const all = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'));
   if (!all.includes(own)) return true;
-  const zs = all.map(el => parseInt(getComputedStyle(el).zIndex, 10) || 0);
+  const zs = all.map(stackLevel);
   return all[topModalIndex(zs)] === own;
 }
 
