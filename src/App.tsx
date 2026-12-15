@@ -644,6 +644,7 @@ export function App() {
         onOpenProject={handleOpenFromBrowser}
         onDeleteProject={handleDeleteProject}
         onExportRecommendationEdits={() => downloadRecommendationEdits(projects, APP_VERSION)}
+        committeeName={committeeName}
         onOpenStatusSheet={() => {
           setIsProjectsOpen(false);
           setIsStatusSheetOpen(true);

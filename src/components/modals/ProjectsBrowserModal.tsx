@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
-import { X, FolderOpen, Plus, Trash2, FileDown, ClipboardList } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { X, FolderOpen, Plus, Trash2, FileDown, ClipboardList, FileText } from 'lucide-react';
+import { CoverSheetModal } from './CoverSheetModal';
 import type { TenderProject } from '../../types/tender';
 import { formatNumber, formatPercent } from '../../utils/calculations';
 import { hasBidAmounts, hasNoEstimate, exclusionThresholdOf } from '../../utils/recommendation';
@@ -23,6 +24,8 @@ interface ProjectsBrowserModalProps {
   onExportRecommendationEdits: () => void;
   // كشف موقف الطلبيات الرسمي (معاينة وطباعة وExcel)
   onOpenStatusSheet: () => void;
+  // اسم اللجنة للورقة الجامعة
+  committeeName?: string | null;
 }
 
 // تاريخ المناقصة بتوقيت الجهاز، وفارغ إن لم يُسجَّل
@@ -44,12 +47,21 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
   onDeleteProject,
   onNewProject,
   onExportRecommendationEdits,
-  onOpenStatusSheet
+  onOpenStatusSheet,
+  committeeName
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
+  // اختيار المناقصات للورقة الجامعة: يُمسح مع كل إغلاق، وما حُذف من المناقصات يسقط من الاختيار عند العرض
+  const [coverIds, setCoverIds] = useState<string[]>([]);
+  const [coverOpen, setCoverOpen] = useState(false);
+  // والورقة مفتوحة فوقها فهي التي تستجيب لـ Escape وTab وحدها (النافذة العليا)
   useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
   const editedCount = projects.filter(p => savedRecommendationEdit(p)).length;
+  const chosenCover = coverIds.filter(id => projects.some(p => p.id === id));
+  const toggleCover = (id: string) =>
+    setCoverIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  const close = () => { setCoverIds([]); setCoverOpen(false); onClose(); };
 
   const sorted = [...projects].sort((a, b) =>
     (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
@@ -73,7 +85,7 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
               <p className="text-xs text-slate-400">({projects.length}) محفوظة في هذا المتصفح — الأحدث تعديلاً أولاً</p>
             </div>
           </div>
-          <button onClick={onClose} aria-label="إغلاق" className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+          <button onClick={close} aria-label="إغلاق" className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -139,6 +151,16 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
                 <div className="border-t border-slate-100">
                   <div className="flex items-center justify-between gap-2 px-4 pt-2">
                     <p className="text-[11px] font-bold text-slate-500">المجهزون ({project.bidders.length})</p>
+                    <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer mr-auto">
+                      <input
+                        type="checkbox"
+                        checked={chosenCover.includes(project.id)}
+                        onChange={() => toggleCover(project.id)}
+                        aria-label={`إدراج ${project.title} في الورقة الجامعة`}
+                        className="accent-indigo-600 cursor-pointer"
+                      />
+                      ضمن الورقة الجامعة
+                    </label>
                     <button
                       type="button"
                       onClick={() => onDeleteProject(project.id)}
@@ -210,6 +232,18 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
               <ClipboardList className="w-4 h-4" />
               كشف الموقف
             </button>
+            <button
+              type="button"
+              onClick={() => setCoverOpen(true)}
+              disabled={chosenCover.length < 2}
+              title={chosenCover.length < 2
+                ? 'اختر مناقصتين فأكثر بمربع «ضمن الورقة الجامعة» في بطاقتيهما'
+                : 'صفحة واحدة بجدول (رقم الطلبية، الموضوع، التوصية) تسبق محاضر المناقصات المختارة'}
+              className="flex items-center gap-1.5 text-sm font-bold bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed text-slate-800 border border-slate-300 px-4 py-2 rounded-xl cursor-pointer transition"
+            >
+              <FileText className="w-4 h-4" />
+              ورقة جامعة{chosenCover.length > 0 ? ` (${chosenCover.length})` : ''}
+            </button>
             {editedCount > 0 && (
               <button
                 type="button"
@@ -224,13 +258,20 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             className="text-sm font-bold text-slate-600 hover:text-slate-900 px-4 py-2 rounded-xl cursor-pointer"
           >
             إغلاق
           </button>
         </div>
       </div>
+      <CoverSheetModal
+        isOpen={coverOpen}
+        onClose={() => setCoverOpen(false)}
+        projects={projects}
+        selectedIds={chosenCover}
+        committeeName={committeeName}
+      />
     </div>
   );
 };
