@@ -107,6 +107,8 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ manualOpen, onManual
             <div className="font-black">يتوفر إصدار جديد <bdi dir="ltr">({versionLabel(available)})</bdi></div>
             <div className={`text-[11px] mt-0.5 ${bannerNote.tone}`}>{bannerNote.text}</div>
           </div>
+          {/* الزرّان في غلاف واحد: بدونه ينقسمان عند عرض نحو 412px («حفظ والتحديث» في السطر الأول و«لاحقاً» وحده في الثاني) */}
+          <div className="flex items-center gap-3 shrink-0">
           <button
             onClick={handleUpdate}
             disabled={updating}
@@ -120,6 +122,7 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ manualOpen, onManual
           >
             لاحقاً
           </button>
+          </div>
         </div>
       )}
 
