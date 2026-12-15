@@ -98,10 +98,12 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ manualOpen, onManual
       {available && available !== dismissedUpdate && (
         <div
           role="status"
-          className="no-print fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-[60] bg-slate-950 text-white border border-amber-500/40 rounded-2xl shadow-2xl p-4 flex items-center gap-3"
+          aria-atomic="false"
+          className="no-print fixed bottom-4 left-4 right-4 sm:right-auto sm:max-w-md z-[60] bg-slate-950 text-white border border-amber-500/40 rounded-2xl shadow-2xl p-4 flex flex-wrap sm:flex-nowrap items-center gap-3"
         >
           <RefreshCw className="w-5 h-5 text-amber-400 shrink-0" />
-          <div className="flex-1 text-xs sm:text-sm">
+          {/* على الهاتف يضيق العمود إلى نحو 100px بين الأيقونة والزرّين فيطول الشريط: الحد الأدنى يُنزل الزرّين إلى سطر ثانٍ */}
+          <div className="flex-1 min-w-[10rem] text-xs sm:text-sm">
             <div className="font-black">يتوفر إصدار جديد <bdi dir="ltr">({versionLabel(available)})</bdi></div>
             <div className={`text-[11px] mt-0.5 ${bannerNote.tone}`}>{bannerNote.text}</div>
           </div>
