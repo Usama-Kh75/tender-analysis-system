@@ -109,7 +109,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onOpenWhatsNew}
               title="ما الجديد في هذا الإصدار"
-              className="hidden sm:block bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] leading-none font-mono px-1.5 py-1 rounded-md border border-slate-700 cursor-pointer transition"
+              aria-label={`ما الجديد في هذا الإصدار (${versionLabel()})`}
+              className="hidden sm:block min-h-6 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] leading-none font-mono px-1.5 py-1 rounded-md border border-slate-700 cursor-pointer transition"
             >
               <bdi dir="ltr">{versionLabel()}</bdi>
             </button>

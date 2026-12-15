@@ -8,11 +8,13 @@ export const AppFooter: React.FC<{ onOpenWhatsNew: () => void }> = ({ onOpenWhat
       <div className="flex items-center gap-2">
         <span className="text-amber-400 font-bold">نظام تحليل العطاءات التجاري المتكامل</span>
         <button
+          type="button"
           onClick={() => onOpenWhatsNew()}
           title="ما الجديد في هذا الإصدار"
-          className="sm:hidden bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-slate-700 cursor-pointer transition"
+          aria-label={`ما الجديد في هذا الإصدار (${versionLabel()})`}
+          className="sm:hidden min-h-6 bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-slate-700 cursor-pointer transition"
         >
-          {versionLabel()}
+          <bdi dir="ltr">{versionLabel()}</bdi>
         </button>
       </div>
 
