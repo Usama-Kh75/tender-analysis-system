@@ -35,10 +35,11 @@ export function setupPwa(): void {
     notify();
   });
 
-  // فحص توفر إصدار أحدث: بعد الفتح بقليل، وكل ساعة، وكلما عاد المستخدم إلى النافذة
-  // (التطبيق المثبَّت يبقى مفتوحاً أياماً، والنافذة المفتوحة لا تتبدل وحدها)
+  // فحص توفر إصدار أحدث: بعد الفتح بقليل، وكل 5 دقائق، وكلما عاد المستخدم إلى النافذة
+  // (التطبيق المثبَّت يبقى مفتوحاً أياماً، والنافذة المفتوحة لا تتبدل وحدها). الملف 21 بايتاً،
+  // وكان الفحص كل ساعة فيتأخر الإشعار عن النشر ساعة كاملة في نافذة تبقى ظاهرة بلا تبديل
   setTimeout(checkForUpdate, 5000);
-  setInterval(checkForUpdate, 60 * 60 * 1000);
+  setInterval(checkForUpdate, CHECK_EVERY);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkForUpdate();
   });
@@ -46,11 +47,14 @@ export function setupPwa(): void {
 }
 
 // version.json يُنشر مع كل إصدار (vite.config.ts) ولا يُخزَّن في عامل الخدمة.
-// المهلة تُحسب من آخر فحص ناجح فقط: فشل عابر لا يؤجل الفحص التالي ساعة
+// المهلة تُحسب من آخر فحص ناجح فقط: فشل عابر لا يؤجل الفحص التالي. أقصر من دورة الفحص
+// بدقيقة حتى لا يُتخطى فحص الدورة لأن الفرق بينهما أقل من المهلة بأجزاء من الثانية
+const CHECK_EVERY = 5 * 60 * 1000;
+const CHECK_MIN_GAP = 4 * 60 * 1000;
 let lastSuccessfulCheck = 0;
 let checking = false;
 async function checkForUpdate(): Promise<void> {
-  if (checking || !navigator.onLine || Date.now() - lastSuccessfulCheck < 5 * 60 * 1000) return;
+  if (checking || !navigator.onLine || Date.now() - lastSuccessfulCheck < CHECK_MIN_GAP) return;
   checking = true;
   try {
     const res = await fetch('./version.json', { cache: 'no-store' });
@@ -60,6 +64,9 @@ async function checkForUpdate(): Promise<void> {
     if (typeof version === 'string' && compareVersions(version, APP_VERSION) > 0 && version !== availableVersion) {
       availableVersion = version;
       notify();
+      // يبدأ المتصفح تثبيت عامل الخدمة الجديد الآن: ينزّل الصفحة الجديدة أثناء ظهور الإشعار،
+      // فيجدها زر «حفظ والتحديث» جاهزة بدل أن ينتظر تنزيلها كاملاً (3.9 م.ب) بعد الضغط
+      navigator.serviceWorker?.getRegistration().then(reg => reg?.update()).catch(() => { });
     }
   } catch { /* بلا اتصال أو ردّ غير صالح: يُعاد الفحص لاحقاً */ }
   finally { checking = false; }
@@ -71,18 +78,39 @@ let availableVersion: string | null = null;
 export const getAvailableUpdate = (): string | null => availableVersion;
 export const subscribeUpdate = (fn: () => void): (() => void) => subscribeInstall(fn);
 
-// يطلب من عامل الخدمة تنزيل الصفحة الجديدة وحفظها أولاً، ثم يعيد التحميل. بدون ذلك قد يُفتح
+// ينتظر انتهاء تثبيت عامل الخدمة الجديد إن كان المتصفح قد بدأه (ينزّل الصفحة الجديدة مرة واحدة)،
+// بدل أن يطلب من القديم تنزيلها هي أيضاً. أي عطل أو مهلة: نكمل بالعامل الحالي ويُنزّل هو
+async function settleNewWorker(): Promise<void> {
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return;
+  // قد لا يكون الفحص بدأ بعد (ضغط سريع بعد ظهور الإشعار): يُنتظر ثوانٍ قليلة فقط
+  await Promise.race([reg.update().catch(() => { }), new Promise(r => setTimeout(r, 8000))]);
+  const worker = reg.installing || reg.waiting;
+  if (!worker || worker.state === 'activated') return;
+  await new Promise<void>(resolve => {
+    const timer = setTimeout(done, 90000);
+    function done() { clearTimeout(timer); worker!.removeEventListener('statechange', check); resolve(); }
+    function check() { if (worker!.state === 'activated' || worker!.state === 'redundant') done(); }
+    worker.addEventListener('statechange', check);
+    check();
+  });
+}
+
+// يطلب من عامل الخدمة التأكد من حفظ الصفحة الجديدة أولاً، ثم يعيد التحميل. بدون ذلك قد يُفتح
 // الإصدار القديم من المخزن إن تجاوز الاتصال مهلة الثلاث ثوانٍ (pwa/sw.js).
 // يعيد false دون إعادة تحميل إن تعذّر التنزيل، ليعرض الزر خطأً قابلاً لإعادة المحاولة.
 export async function applyUpdate(): Promise<boolean> {
   try {
-    const sw = navigator.serviceWorker?.controller;
-    if (sw) {
-      const ok = await new Promise<boolean>(resolve => {
+    if (navigator.serviceWorker?.controller) {
+      await settleNewWorker().catch(() => { });
+      // بعد تفعيل العامل الجديد يصير هو المتحكم، فيُقرأ من جديد
+      const sw = navigator.serviceWorker.controller;
+      const ok = !sw || await new Promise<boolean>(resolve => {
         const channel = new MessageChannel();
-        const timer = setTimeout(() => resolve(false), 20000);
+        // مهلة تتسع لتنزيل صفحة 3.9 م.ب على اتصال بطيء (20 ثانية كانت تفشل قبل اكتماله)
+        const timer = setTimeout(() => resolve(false), 90000);
         channel.port1.onmessage = e => { clearTimeout(timer); resolve(e.data === true); };
-        sw.postMessage('refresh-shell', [channel.port2]);
+        sw.postMessage({ type: 'refresh-shell', version: availableVersion }, [channel.port2]);
       });
       if (!ok) return false;
     }

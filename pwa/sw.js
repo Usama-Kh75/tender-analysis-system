@@ -20,18 +20,33 @@ const SHELL_FILES = [
   './apple-touch-icon.png'
 ];
 
-// زر «تحديث الآن»: تنزيل الصفحة الجديدة وحفظها قبل إعادة التحميل، فتُفتح الجديدة حتى لو
-// تجاوز الاتصال مهلة الثلاث ثوانٍ وخُدمت الصفحة من المخزن
+// علامة تُكتب في مخزن هذا الإصدار حين تطلب الصفحة «حفظ والتحديث»: الصفحة المحفوظة هي الجديدة
+// وقد نُزّلت للتو، فإعادة التحميل التالية تُسلَّم منها فوراً بدل تنزيلها مرة أخرى (انظر fetch)
+const APPLY_MARK = './__apply';
+
+// زر «حفظ والتحديث»: تأكيد أن الصفحة الجديدة محفوظة قبل إعادة التحميل، فتُفتح الجديدة حتى لو
+// تجاوز الاتصال مهلة الثلاث ثوانٍ وخُدمت الصفحة من المخزن. الرسالة نصٌّ قديم 'refresh-shell'
+// أو كائن {type, version}. حين يكون هذا العامل هو الإصدار المطلوب نفسه تكون صفحته قد نُزّلت
+// عند تثبيته، فلا تُنزَّل ثانية (على اتصال بطيء يفرق هذا بين ثوانٍ ودقيقة)
 self.addEventListener('message', e => {
-  if (e.data !== 'refresh-shell' || !e.ports || !e.ports[0]) return;
+  const d = e.data;
+  const asked = d === 'refresh-shell' ? {} : d && d.type === 'refresh-shell' ? d : null;
+  if (!asked || !e.ports || !e.ports[0]) return;
   e.waitUntil((async () => {
     let ok = false;
     try {
-      const res = await fetch('./index.html', { cache: 'reload' });
-      if (res.ok) {
-        const c = await caches.open(SHELL);
-        await c.put('./index.html', res.clone());
-        await c.put('./', res);
+      const c = await caches.open(SHELL);
+      let ready = asked.version === VERSION && !!(await c.match('./index.html'));
+      if (!ready) {
+        const res = await fetch('./index.html', { cache: 'reload' });
+        if (res.ok) {
+          await c.put('./index.html', res.clone());
+          await c.put('./', res);
+          ready = true;
+        }
+      }
+      if (ready) {
+        await c.put(APPLY_MARK, new Response(String(Date.now())));
         ok = true;
       }
     } catch { }
@@ -95,8 +110,21 @@ self.addEventListener('fetch', e => {
     // الرد يُسلَّم فور وصوله، وحفظه منفصل عنه فلا يؤخّره ولا يُفشله. النسخة تُؤخذ
     // قبل التسليم (بعد بدء قراءته يتعذر نسخه)، ولا تُحفظ إلا الصفحة الرئيسية نفسها
     const isShell = /\/(index\.html)?$/.test(url.pathname);
-    const network = fetch(req).then(res => {
-      if (res.ok && isShell && !res.redirected && (res.headers.get('content-type') || '').includes('text/html')) {
+    // بعد «حفظ والتحديث» تُسلَّم الصفحة الجديدة المحفوظة فوراً: ترويسات الشبكة تصل سريعة فتفوز بسباق
+    // الثلاث ثوانٍ ثم يتدفق الجسم ببطء على اتصال ضعيف، فكان التحميل يتكرر. العلامة تُستهلك مرة واحدة
+    const appliedShell = async () => {
+      try {
+        const c = await caches.open(SHELL);
+        const mark = await c.match(APPLY_MARK);
+        if (!mark) return undefined;
+        await c.delete(APPLY_MARK);
+        if (Date.now() - Number(await mark.text()) > 60000) return undefined;
+        return await c.match('./index.html');
+      } catch { return undefined; }
+    };
+    const applied = isShell ? appliedShell() : Promise.resolve(undefined);
+    const network = applied.then(hit => hit ? null : fetch(req)).then(res => {
+      if (res && res.ok && isShell && !res.redirected && (res.headers.get('content-type') || '').includes('text/html')) {
         const copy = res.clone();
         e.waitUntil(caches.open(SHELL).then(c => c.put('./index.html', copy)).catch(() => { }));
       }
@@ -104,6 +132,8 @@ self.addEventListener('fetch', e => {
     });
     e.waitUntil(network.catch(() => { }));
     e.respondWith((async () => {
+      const hit = await applied;
+      if (hit) return hit;
       // من مخزن هذا الإصدار وحده: النطاق مشترك مع تطبيقات أخرى
       // عطل في المخزن يُعامل كغياب النسخة، فنبقى ننتظر الشبكة بدل إسقاط الفتح
       const cached = async () => {
