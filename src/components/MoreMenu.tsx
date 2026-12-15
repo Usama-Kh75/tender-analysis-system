@@ -7,6 +7,8 @@ export interface MoreMenuItem {
   onClick: () => void;
   disabled?: boolean;
   title?: string;
+  /** فئات إضافية على عنصر القائمة، مثل sm:hidden لعنصر له زر ظاهر في الشريط من sm فما فوق */
+  className?: string;
 }
 
 interface MoreMenuProps {
@@ -61,7 +63,7 @@ export const MoreMenu: React.FC<MoreMenuProps> = ({ items, ariaLabel, dark }) =>
               disabled={it.disabled}
               title={it.title}
               onClick={() => { setOpen(false); it.onClick(); }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-right hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-right hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${it.className ?? ''}`}
             >
               {it.icon}
               <span>{it.label}</span>

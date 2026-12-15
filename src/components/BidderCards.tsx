@@ -98,11 +98,12 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
     </p>
     <BidCountGapCard key={project.id} project={project} onAdd={onAdd} onAddExcluded={onAddExcluded} onOpenSettings={onOpenSettings} onDirtyChange={onGapDirtyChange} />
     <div className="mb-4 bg-white rounded-2xl border border-slate-200 px-3 py-2">
-      <div className="flex items-center gap-2">
+      {/* flex-wrap: على الهاتف تنزل أزرار النفاذية والمبادرات وإضافة مجهز إلى سطر ثانٍ بدل أن يفيض الصف جانباً */}
+      <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="bidder-select" className="text-sm font-black text-slate-700 shrink-0">المجهز:</label>
         {active && editingId === active.id ? (
           <div
-            className="flex flex-1 min-w-0 max-w-2xl items-center gap-2"
+            className="flex flex-1 min-w-[9rem] max-w-2xl items-center gap-2"
             onKeyDown={(e) => { if (e.key === 'Escape') finishRename(active.id, active.name, false); }}
             onBlur={(e) => leaveEdit(e, active.id, active.name)}
           >
@@ -127,7 +128,7 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
               value={activeBidderId}
               onChange={(e) => onSelect(e.target.value)}
               aria-label="المجهز: اختيار الشركة المتقدمة"
-              className="flex-1 min-w-0 max-w-2xl bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold text-slate-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+              className="flex-1 min-w-[9rem] max-w-2xl bg-white border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold text-slate-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
             >
               {project.bidders.map(b => (
                 <option key={b.id} value={b.id}>{optionText(b)}</option>
