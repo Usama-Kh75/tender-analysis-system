@@ -24,6 +24,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.33.8',
+    date: '2026-12-15',
+    notes: [
+      'إدخال سعر العطاء الواحد في الإعلان الأول وتحليله بطلب اللجنة.'
+    ]
+  },
+  {
     version: '1.33.7',
     date: '2026-12-15',
     notes: [
