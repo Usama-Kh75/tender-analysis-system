@@ -2,7 +2,8 @@
 // لا يُخزَّن ولا يُضاف له حقل، ولا يغيّر statusLog (الموقف الإجرائي يبقى يدوياً تحته). عرض فقط.
 import type { AuditLogEntry, TenderProject } from '../types/tender';
 import { localDate } from './localDate';
-import { tenderPath } from './tenderPath';
+import { tenderPath, noBidsReportDone } from './tenderPath';
+import { noBidsReceived } from './tenderDetails';
 
 export type PathState = 'done' | 'current' | 'pending';
 export type PathActor = 'النظام' | 'اللجنة';
@@ -24,7 +25,26 @@ const logDate = (logs: AuditLogEntry[], match: RegExp): string | undefined => {
   return undefined;
 };
 
+/** مناقصة لم ترد عطاءات: لا كلفة ولا إدخال ولا تدقيق، فخطواتها الاستلام والتوصية والمحضر وحدها */
+function noBidsPath(p: TenderProject): PathStage[] {
+  const drafts: { text: string; ok: boolean; actor: PathActor; date?: string }[] = [
+    { text: 'استلام الطلبية: لم ترد عطاءات (0)', ok: true, actor: 'اللجنة', date: p.receivedAt },
+    { text: 'التوصية بإعادة الإعلان لعدم ورود عطاءات (المادة 20/ثانياً)', ok: true, actor: 'النظام' },
+    { text: 'معاينة المحضر وطباعته', ok: noBidsReportDone(p) || (p.statusLog?.length ?? 0) > 0, actor: 'اللجنة' }
+  ];
+  let currentTaken = false;
+  return [{
+    title: 'الاستلام والتوصية',
+    steps: drafts.map(d => {
+      const state: PathState = d.ok ? 'done' : currentTaken ? 'pending' : 'current';
+      if (!d.ok) currentTaken = true;
+      return { text: d.text, state, actor: d.actor, ...(d.date ? { date: d.date } : {}) };
+    })
+  }];
+}
+
 export function analysisPath(p: TenderProject): PathStage[] {
+  if (noBidsReceived(p)) return noBidsPath(p);
   const path = tenderPath(p);
   const logs = p.auditLogs ?? [];
   const { entered, registered, expected } = path.bids;

@@ -1,4 +1,7 @@
-import type { TenderProject } from '../types/tender';
+import type { StatusStage, TenderProject } from '../types/tender';
+import { currentStatus } from './orderStatus';
+import { noBidsReceived } from './tenderDetails';
+import { localDate } from './localDate';
 import { buildRecommendation } from './recommendation';
 
 // اسم العطاء الذي اختارته اللجنة للترسية؛ null قبل الاختيار أو في التعادل والإحالة وإعادة الإعلان.
@@ -15,7 +18,17 @@ export const WINNER_DETAIL_STAGES = ['referralPending', 'referred'] as const;
 
 export interface StatusFormPreset {
   seq: number;
-  stage: 'referralPending';
+  stage: StatusStage;
   customText: string;
   memoDate: string;
+  note?: string;
+}
+
+/**
+ * مناقصة لم ترد عطاءات: يُفتح نموذج الموقف مملوءاً مسبقاً بـ«إعادة إعلان» وملاحظة «لم ترد عروض» وتاريخ اليوم
+ * (كما تسجّله اللجنة)، ما لم يكن آخر موقف «إعادة إعلان» أصلاً. مساعدة إدخال: لا يُحفظ شيء قبل «إضافة الموقف»
+ */
+export function noBidsStatusPreset(project: TenderProject, today: string = localDate()): StatusFormPreset | undefined {
+  if (!noBidsReceived(project) || currentStatus(project)?.stage === 'readvertise') return undefined;
+  return { seq: 1, stage: 'readvertise', customText: '', memoDate: today, note: 'لم ترد عروض' };
 }

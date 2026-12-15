@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Award, FileSpreadsheet, Printer } from 'lucide-react';
 import { TenderProject } from '../types/tender';
 import { formatCurrency, formatPercent } from '../utils/calculations';
+import { noBidsReceived } from '../utils/tenderDetails';
 import { buildRecommendation, hasNoEstimate, exclusionThresholdOf, offerWinner, hasBidAmounts, isCommerciallyExcluded } from '../utils/recommendation';
 import { budgetApprovalNote, thirdAnnouncementNote } from '../utils/budgetTypes';
 import { isOfferFinal, assessBalance, correctedBalanceRows } from '../utils/weightedOffer';
@@ -161,13 +162,16 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <Printer className="w-4 h-4" />
               <span>معاينة المحضر وطباعته</span>
             </button>
-            <button
-              onClick={onExportExcel}
-              className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl border border-slate-700 transition cursor-pointer"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>تصدير Excel</span>
-            </button>
+            {/* لا عطاءات تُقارن حين لم ترد عطاءات */}
+            {!noBidsReceived(project) && (
+              <button
+                onClick={onExportExcel}
+                className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl border border-slate-700 transition cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>تصدير Excel</span>
+              </button>
+            )}
           </div>
 
         </div>
@@ -232,7 +236,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
             <>لا فائز في هذه المناقصة: يُثبت المحضر توصية اللجنة برفع الموضوع إلى اللجنة المركزية للنظر في التفاوض مع (<bdi>{rec.primary.name}</bdi>) لتخفيض الأسعار (المادة 13/ثالثاً/ب).</>
           )}
           {rec.kind === 'retender' && (
-            <>لا فائز في هذه المناقصة: يُثبت المحضر توصية اللجنة بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان (المادة 20/{rec.retenderReason === 'lowest-below' ? 'رابعاً' : 'ثالثاً'}).</>
+            <>لا فائز في هذه المناقصة: يُثبت المحضر توصية اللجنة بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان (المادة 20/{rec.retenderReason === 'lowest-below' ? 'رابعاً' : rec.retenderReason === 'no-bids' ? 'ثانياً، لعدم ورود عطاءات' : 'ثالثاً'}).</>
           )}
           {rec.kind === 'no-estimate' && (
             <span className="text-rose-700">لم تُدخل الكلفة التخمينية بعد — لا تُصاغ توصية قبل إدخالها.</span>

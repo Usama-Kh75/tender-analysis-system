@@ -1,4 +1,5 @@
 import type { Bidder, TenderProject } from '../types/tender';
+import { noBidsReceived } from './tenderDetails';
 
 /**
  * محرك توصية لجنة التحليل — مصدر واحد تستخدمه خلاصة الترسية والمحضر المطبوع معاً،
@@ -51,7 +52,7 @@ export interface Recommendation {
   /** اختارت اللجنة عطاءً مؤهلاً غير الأوطأ — يستلزم تثبيت المسوغات في التقرير */
   chosenNotLowest: boolean;
   /** سبب إعادة الإعلان المقترح (retender فقط) */
-  retenderReason?: 'lowest-below' | 'all-rejected';
+  retenderReason?: 'lowest-below' | 'all-rejected' | 'no-bids';
 }
 
 /**
@@ -97,6 +98,11 @@ export function buildRecommendation(project: TenderProject): Recommendation {
   const eligible = candidates.filter(b => !isCommerciallyExcluded(b, threshold)).sort(byAmount);
 
   const none = { closeBids: [], exactTie: false, chosenByCommittee: false, chosenNotLowest: false };
+
+  // لم ترد عطاءات (العدد المستلم صفر): إعادة الإعلان لعدم ورود عطاءات (المادة (20)/ثانياً)، ولا حاجة لكلفة تخمينية
+  if (noBidsReceived(project)) {
+    return { ...none, kind: 'retender', eligible: [], retenderReason: 'no-bids' };
+  }
 
   // بلا كلفة تخمينية تظهر كل الانحرافات صفراً، فلا يمكن تطبيق المادة (13)/ثالثاً/أ ولا صياغة توصية
   if (hasNoEstimate(project)) {

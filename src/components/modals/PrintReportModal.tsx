@@ -10,7 +10,7 @@ import { budgetTypeInfo } from '../../utils/budgetTypes';
 import { offerStatus, isOfferEdited, BALANCE_VERDICT_LABEL, UNBALANCED_ITEMS_LIMIT_PERCENT } from '../../utils/weightedOffer';
 import { summarizePages } from '../../utils/pageSummary';
 import { correctionSignatures } from '../../utils/bidderAuditEngine';
-import { tenderDetailParts } from '../../utils/tenderDetails';
+import { noBidsReceived, tenderDetailParts } from '../../utils/tenderDetails';
 import { localDate } from '../../utils/localDate';
 import { recommendationPieces, recommendationEditChanges, savedRecommendationEdit, type RecommendationBlock } from '../../utils/recommendationText';
 import { LegalTextsList, ThresholdBasisSentence } from '../LegalTexts';
@@ -120,6 +120,8 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   const offerState = offer ? offerStatus(subject) : null;
   const editedItems = offer ? subject.items.filter(isOfferEdited) : [];
   const pages = summarizePages(subject.items);
+  // لم ترد عطاءات: رأس ثم «أولاً» بجملة واحدة ثم التوصية والتواقيع، بلا جداول ولا استبعاد ولا موزون
+  const noBids = noBidsReceived(project);
   const adjustedCount = subject.items.filter(i => i.weightedAdjustment).length;
   const residual = subject.totals.weightedRoundingResidual ?? 0;
   // النسبة السعرية أداة الأسعار الموزونة وحدها: حين تُعتمد أسعار المجهز كما هي لا تُذكر (قرار المستخدم 2026-10-21)
@@ -280,6 +282,15 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             )}
           </div>
 
+          {noBids && (
+            <div className="mb-6">
+              <h3 className="font-black text-slate-900 text-xs mb-2 bg-slate-100 p-2 rounded border border-slate-300">
+                أولاً: لم يرد أي عطاء خلال مدة تقديم العطاءات.
+              </h3>
+            </div>
+          )}
+
+          {!noBids && (<>
           {/* 1. جدول خلاصة كافة العروض والموقف التجاري */}
           <div className="mb-6">
             <h3 className="font-black text-slate-900 text-xs mb-2 bg-slate-100 p-2 rounded border border-slate-300">
@@ -485,10 +496,11 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
               </div>
             )}
           </div>
+          </>)}
 
           {/* 3. توصية وقرار اللجنة القانوني */}
           <div className="border border-slate-300 rounded-xl p-4 mb-8 text-xs leading-relaxed bg-slate-50">
-            <h4 className="font-bold text-slate-900 mb-1 text-sm">ثالثاً: توصية {committeeName || 'لجنة التحليل'}:</h4>
+            <h4 className="font-bold text-slate-900 mb-1 text-sm">{noBids ? 'ثانياً' : 'ثالثاً'}: توصية {committeeName || 'لجنة التحليل'}:</h4>
 
             {/* صياغة اللجنة: إعادة صياغة فقط، لا تضيف شروطاً (قرار أسامة 2026-10-23). أدواتها لا تُطبع */}
             {editable && !editing && (
@@ -591,7 +603,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
               </div>
             )}
 
-            {(exclusion !== 20 || threshold !== 20) && rec.kind !== 'no-estimate' && !project.thresholdBasis?.trim() && (
+            {(exclusion !== 20 || threshold !== 20) && rec.kind !== 'no-estimate' && !noBids && !project.thresholdBasis?.trim() && (
               <div className="no-print mt-2 p-2.5 bg-sky-50 border border-sky-300 rounded-lg text-sky-900 font-bold text-[11px]">
                 💡 حد مختلف عن نص التعليمات (20%): اكتب سنده في إعدادات المناقصة (سند الحد المعتمد). (هذه الملاحظة لا تظهر في الطباعة)
               </div>
@@ -651,7 +663,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             })()}
 
             {rec.kind !== 'no-estimate' && <>
-              <ThresholdBasisSentence exclusion={exclusion} item={threshold} basis={project.thresholdBasis} />
+              {!noBids && <ThresholdBasisSentence exclusion={exclusion} item={threshold} basis={project.thresholdBasis} />}
               <LegalTextsList keys={legalKeys} />
             </>}
           </div>
@@ -733,7 +745,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             </div>
           )}
 
-          {pages && (
+          {pages && !noBids && (
             <div className="mb-6">
               <h3 className="font-black text-slate-900 text-xs mb-2 bg-slate-100 p-2 rounded border border-slate-300">
                 ملخص صفحات عطاء ({subject.name}):
@@ -770,7 +782,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 </tfoot>
               </table>
             </div>
-          )}
+)}
 
           {/* 4. توقيعات اللجنة (رئيس اللجنة ثابت + عدد الأعضاء حسب حجم اللجنة الفعلي) */}
           {/* حاوية block تمنع انقسام التواقيع بين صفحتين: break-inside على حاوية grid قد لا يُحترم عند الطباعة */}

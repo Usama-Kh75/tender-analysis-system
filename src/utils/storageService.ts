@@ -102,6 +102,7 @@ export function createNewTenderProject(opts: {
   announcementNo?: number;
   receivedAt?: string;
   receivedBidsCount?: number;
+  beneficiaryEntity?: string;
   closingDate?: string;
   bidderNames: string[];
 }): TenderProject {
@@ -132,7 +133,8 @@ export function createNewTenderProject(opts: {
     budgetType: opts.budgetType,
     referenceNumber: opts.referenceNumber,
     announcementNo: opts.announcementNo,
-    ...(opts.receivedBidsCount ? { receivedBidsCount: opts.receivedBidsCount } : {}),
+    ...(opts.receivedBidsCount !== undefined ? { receivedBidsCount: opts.receivedBidsCount } : {}),
+    ...(opts.beneficiaryEntity?.trim() ? { beneficiaryEntity: opts.beneficiaryEntity.trim() } : {}),
     ...(formatSheetDate(opts.closingDate) ? { closingDate: opts.closingDate } : {}),
     ...(receivedAt ? {
       receivedAt,

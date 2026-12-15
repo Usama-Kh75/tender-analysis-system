@@ -29,21 +29,22 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   const [base, setBase] = useState(() => ({
     stage: (preset?.stage ?? 'analysis') as StatusStage,
     customText: preset?.customText ?? '',
-    memoDate: preset?.memoDate ?? localDate()
+    memoDate: preset?.memoDate ?? localDate(),
+    note: preset?.note ?? ''
   }));
   const [stage, setStage] = useState<StatusStage>(base.stage);
   const [branch, setBranch] = useState<StatusBranch | ''>('');
   const [customText, setCustomText] = useState(base.customText);
   const [memoNo, setMemoNo] = useState('');
   const [memoDate, setMemoDate] = useState(base.memoDate);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(base.note);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLSelectElement>(null);
 
   // النموذج «متسخ» إن اختلف حقل عن قيمته الابتدائية أو كان تعديلاً جارياً
-  const dirty = editingId !== null || stage !== base.stage || branch !== '' || customText !== base.customText || memoNo !== '' || memoDate !== base.memoDate || note !== '';
+  const dirty = editingId !== null || stage !== base.stage || branch !== '' || customText !== base.customText || memoNo !== '' || memoDate !== base.memoDate || note !== base.note;
   useEffect(() => {
     onDirtyChange(dirty);
     return () => onDirtyChange(false);
@@ -58,7 +59,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   const suggestions = project.bidders.map(b => b.name).filter(Boolean);
 
   const reset = () => {
-    setBase({ stage: 'analysis', customText: '', memoDate: localDate() });
+    setBase({ stage: 'analysis', customText: '', memoDate: localDate(), note: '' });
     setStage('analysis');
     setBranch('');
     setCustomText('');

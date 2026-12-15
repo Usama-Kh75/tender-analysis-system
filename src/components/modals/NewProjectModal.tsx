@@ -10,7 +10,7 @@ import { toLatinDigits } from '../../utils/calculations';
 interface NewProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreate: (data: { title: string; referenceNumber: string; announcementNo: number; receivedAt: string; closingDate?: string; contractType: ContractType; budgetType: BudgetType; bidderNames: string[]; receivedBidsCount?: number }) => void;
+  onCreate: (data: { title: string; referenceNumber: string; announcementNo: number; receivedAt: string; closingDate?: string; contractType: ContractType; budgetType: BudgetType; bidderNames: string[]; receivedBidsCount?: number; beneficiaryEntity?: string }) => void;
 }
 
 // نوع العقد يُختار قبل إدخال أي بيانات، لأن التوصية (معايير المفاضلة) تتبعه
@@ -20,6 +20,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
   const [announcementNo, setAnnouncementNo] = useState(1);
   const [receivedAt, setReceivedAt] = useState(localDate());
   const [closingDate, setClosingDate] = useState('');
+  const [beneficiaryEntity, setBeneficiaryEntity] = useState('');
   const [contractType, setContractType] = useState<ContractType | null>(null);
   const [budgetType, setBudgetType] = useState<BudgetType | null>(null);
   const [bidderNamesText, setBidderNamesText] = useState('');
@@ -34,7 +35,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
   const received = receivedText === '' ? undefined : Number(receivedText);
   // القاعدة نفسها في إعدادات المناقصة: لا يقل عن المحلَّلة، وهنا المحلَّلة هي الشركات المسجَّلة
   const receivedError = received === undefined ? null
-    : !Number.isInteger(received) || received < 1 ? 'أدخل عدداً صحيحاً موجباً، أو اتركه فارغاً.'
+    : !Number.isInteger(received) || received < 0 ? 'أدخل عدداً صحيحاً (0 = لم ترد عطاءات)، أو اتركه فارغاً.'
     : received < namesCount ? `لا يقل عن عدد الشركات المكتوبة أسماؤها (${namesCount}).`
     : null;
 
@@ -44,6 +45,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
     setAnnouncementNo(1);
     setReceivedAt(localDate());
     setClosingDate('');
+    setBeneficiaryEntity('');
     setContractType(null);
     setBudgetType(null);
     setBidderNamesText('');
@@ -54,7 +56,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !contractType || !budgetType || receivedError) return;
-    onCreate({ title: title.trim(), referenceNumber: referenceNumber.trim(), announcementNo, receivedAt, closingDate: closingDate || undefined, contractType, budgetType, bidderNames: bidderNamesText.split(/\r?\n/), receivedBidsCount: received });
+    onCreate({ title: title.trim(), referenceNumber: referenceNumber.trim(), announcementNo, receivedAt, closingDate: closingDate || undefined, contractType, budgetType, bidderNames: bidderNamesText.split(/\r?\n/), receivedBidsCount: received, beneficiaryEntity: beneficiaryEntity.trim() || undefined });
     close();
   };
 
@@ -195,6 +197,17 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
           </div>
 
           <div>
+            <label htmlFor="new-project-beneficiary" className="block text-xs font-bold text-slate-700 mb-1">الجهة المستفيدة (اختياري)</label>
+            <input
+              id="new-project-beneficiary"
+              type="text"
+              value={beneficiaryEntity}
+              onChange={(e) => setBeneficiaryEntity(e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
             <label htmlFor="new-project-bidders" className="block text-xs font-bold text-slate-700 mb-1">أسماء الشركات المقدِّمة للعطاءات</label>
             <textarea
               id="new-project-bidders"
@@ -226,7 +239,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
               <p id="new-project-received-note" role="alert" className="text-[11px] mt-1 text-rose-700 font-bold">{receivedError}</p>
             ) : (
               <p id="new-project-received-note" className="text-[11px] mt-1 text-slate-500">
-                اختياري: به يعرف النظام متى اكتمل إدخال العطاءات وينتقل بك إلى التحليل. يتبع عدد الأسماء ما لم تكتب فيه. العطاء الذي فيه نقص جوهري (كالتأمينات الأولية) يُحسب مستلماً ولا يُدخل للتحليل التجاري.
+                اختياري: به يعرف النظام متى اكتمل إدخال العطاءات وينتقل بك إلى التحليل. يتبع عدد الأسماء ما لم تكتب فيه. العطاء الذي فيه نقص جوهري (كالتأمينات الأولية) يُحسب مستلماً ولا يُدخل للتحليل التجاري. 0 = لم ترد عطاءات: يوصي النظام بإعادة الإعلان (المادة 20/ثانياً).
               </p>
             )}
           </div>

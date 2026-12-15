@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { unitPriceOutliers } from './utils/unitOutliers';
 import { lastBackupTime } from './utils/backupStatus';
 import { isSaveBlocked } from './utils/storageService';
-import { chosenWinnerName } from './utils/statusPreset';
+import { chosenWinnerName, noBidsStatusPreset } from './utils/statusPreset';
 import { localDate } from './utils/localDate';
 import { hasBidAmounts, exclusionThresholdOf, offerWinner } from './utils/recommendation';
 import { tenderPath, type NextStepAction } from './utils/tenderPath';
@@ -23,6 +23,8 @@ import { ReportView } from './components/ReportView';
 import { StartScreen } from './components/StartScreen';
 import { ProjectHeader } from './components/ProjectHeader';
 import { BidderCards } from './components/BidderCards';
+import { NoBidsCard } from './components/NoBidsCard';
+import { noBidsReceived } from './utils/tenderDetails';
 import { PreferenceBasisModal } from './components/modals/PreferenceBasisModal';
 import { BidValidityModal } from './components/modals/BidValidityModal';
 import { initialAuditFilter, type AuditFilter } from './utils/tableFilters';
@@ -354,7 +356,8 @@ export function App() {
 
         {/* لوحة التبويب المفتوح (تُرسم لوحة واحدة فقط) مرتبطة بزرها في ProjectHeader */}
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
-        {activeTab === 'bids' && (
+        {activeTab === 'bids' && noBidsReceived(currentProject) && <NoBidsCard onOpenSettings={() => setIsSettingsOpen(true)} />}
+        {activeTab === 'bids' && !noBidsReceived(currentProject) && (
           <>
         <BidderCards
           project={currentProject}
@@ -388,7 +391,7 @@ export function App() {
 
         {/* Content based on Tab */}
         <div id="boq-table-container">
-          {activeTab === 'bids' ? (
+          {activeTab === 'bids' ? (noBidsReceived(currentProject) ? null : (
             <>
             {hasBidAmounts(activeBidder) && isOfferLocked(activeBidder) && (
               <div className="mb-4">
@@ -455,7 +458,7 @@ export function App() {
                 onOpenPageBreaks={() => setIsPageBreaksOpen(true)} />
             </div>
             </>
-          ) : activeTab === 'study' ? (
+          )) : activeTab === 'study' ? (
             <>
             <StudyView
               project={currentProject}
@@ -526,7 +529,7 @@ export function App() {
       <StatusWindow
         isOpen={isStatusOpen}
         onClose={() => { setIsStatusOpen(false); setStatusPresetSeq(0); }}
-        preset={statusPresetSeq > 0 && chosenWinnerName(currentProject) ? { seq: statusPresetSeq, stage: 'referralPending', customText: chosenWinnerName(currentProject)!, memoDate: localDate() } : undefined}
+        preset={noBidsStatusPreset(currentProject) ?? (statusPresetSeq > 0 && chosenWinnerName(currentProject) ? { seq: statusPresetSeq, stage: 'referralPending', customText: chosenWinnerName(currentProject)!, memoDate: localDate() } : undefined)}
         project={currentProject}
         onAdd={handleAddStatus}
         onEdit={handleEditStatus}

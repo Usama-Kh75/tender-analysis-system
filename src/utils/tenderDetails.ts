@@ -41,6 +41,13 @@ export function receivedBidsCountOf(project: TenderProject): number | undefined 
   return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
+/**
+ * لم ترد عطاءات: العدد المستلم صفر صراحةً ولا مجهز له مبالغ (المادة (20)/ثانياً). العدد غير المُدخل لا يعني صفراً.
+ * مستنتجة ولا تُخزَّن
+ */
+export const noBidsReceived = (project: Pick<TenderProject, 'receivedBidsCount' | 'bidders'>): boolean =>
+  project.receivedBidsCount === 0 && !project.bidders.some(hasBidAmounts);
+
 /** الإعلان الثالث فما بعد (ضوابط رقم (2) ثالثاً/5 إلى 7). يُحدَّد رقمه يدوياً فلا يُفترض حين يُترك فارغاً */
 export const isThirdOrLaterAnnouncement = (project: Pick<TenderProject, 'announcementNo'>): boolean => {
   const n = project.announcementNo;
@@ -71,7 +78,8 @@ export function tenderDetailParts(project: TenderProject, { withCounts = true, w
   // عددٌ صار أقل من المحلَّلة (أُضيف مجهز بعد حفظه) لا يُطبع، والإعدادات تُظهر الخطأ عند فتحها
   const received = withCounts ? receivedBidsCountOf(project) : undefined;
   const analyzed = analyzedBidsCount(project);
-  if (received && received >= analyzed) parts.push(`عدد العطاءات المستلمة: (${received})، المحلَّلة تجارياً منها: (${analyzed})`);
+  if (withCounts && noBidsReceived(project)) parts.push('عدد العطاءات المستلمة: (0)، لم ترد عطاءات');
+  else if (received && received >= analyzed) parts.push(`عدد العطاءات المستلمة: (${received})، المحلَّلة تجارياً منها: (${analyzed})`);
   return parts;
 }
 
@@ -85,6 +93,7 @@ export function bidCountsLabel(project: TenderProject): string | null {
   const analyzed = analyzedBidsCount(project);
   const received = receivedBidsCountOf(project);
   const parts: string[] = [];
+  if (noBidsReceived(project)) return 'العطاءات: لم ترد عطاءات';
   if (received && received >= analyzed) parts.push(`${received} مستلمة`);
   if (analyzed > 0) parts.push(`${analyzed} محلَّلة تجارياً`);
   if (received && received > analyzed) {

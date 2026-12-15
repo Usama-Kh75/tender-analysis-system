@@ -8,11 +8,14 @@ import { CONTRACT_TYPES } from '../utils/contractTypes';
 import { BUDGET_TYPES } from '../utils/budgetTypes';
 import { exclusionThresholdOf } from '../utils/recommendation';
 import { formatSheetDate } from '../utils/orderStatus';
-import { announcementLabel, invitationTypeInfo, receivedBidsCountOf } from '../utils/tenderDetails';
+import { announcementLabel, invitationTypeInfo } from '../utils/tenderDetails';
 import { Bidder, BOQItem, TenderProject } from '../types/tender';
 import { EditContext } from './editContext';
 import { withoutBidderPrices } from './itemFields';
 import { addOrReplacePlaceholder } from '../utils/placeholderBidder';
+
+/** العدد المستلم كما أُدخل (الصفر عدد صحيح: لم ترد عطاءات)، وغير الصالح أو الفارغ غير محدد */
+const rawCount = (n: number | undefined): string | undefined => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? String(n) : undefined);
 
 /** جزء سجل التدقيق لحقل اختياري تغيّرت قيمته؛ فارغ إن لم تتغيّر. */
 function detailChange(label: string, before: string | undefined, after: string | undefined, paren = false): string {
@@ -282,7 +285,7 @@ ${exclusionLock}`);
           ? ` — الإرساء على أكثر من متقدم أو التجزئة: ${updated.splitAllowed === true ? 'تجيزه شروط المناقصة' : 'غير مسجَّل'}` : '')
         + detailChange('أسلوب الدعوة', invitationTypeInfo(currentProject.invitationType)?.label, invitationTypeInfo(updated.invitationType)?.label)
         + detailChange('الجهة المستفيدة', currentProject.beneficiaryEntity?.trim() || undefined, updated.beneficiaryEntity?.trim() || undefined)
-        + detailChange('عدد العطاءات المستلمة', receivedBidsCountOf(currentProject)?.toString(), receivedBidsCountOf({ ...currentProject, receivedBidsCount: updated.receivedBidsCount })?.toString(), true)
+        + detailChange('عدد العطاءات المستلمة', rawCount(currentProject.receivedBidsCount), rawCount(updated.receivedBidsCount), true)
     );
 
     saveProject(updatedProj);

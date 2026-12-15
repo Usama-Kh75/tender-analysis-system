@@ -5,7 +5,7 @@ import { formatNumber, formatPercent } from '../../utils/calculations';
 import { hasBidAmounts, hasNoEstimate, exclusionThresholdOf } from '../../utils/recommendation';
 import { localDate } from '../../utils/localDate';
 import { contractTypeInfo } from '../../utils/contractTypes';
-import { tenderDetailParts, announcementLabel } from '../../utils/tenderDetails';
+import { noBidsReceived, tenderDetailParts, announcementLabel } from '../../utils/tenderDetails';
 import { savedRecommendationEdit } from '../../utils/recommendationText';
 import { currentStatus, statusLine } from '../../utils/orderStatus';
 
@@ -118,7 +118,9 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
                   </span>
                   <span className="block text-xs text-slate-600 mt-2">
                     الكلفة التخمينية:{' '}
-                    {noEstimate
+                    {noBidsReceived(project)
+                      ? <span className="font-bold text-slate-700">لم ترد عطاءات</span>
+                      : noEstimate
                       ? <span className="font-bold text-amber-700">بانتظار الكلفة التخمينية</span>
                       : <><bdi className="font-mono font-black text-slate-900">{formatNumber(estimate)}</bdi> {project.currency}</>}
                   </span>
@@ -144,7 +146,7 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
                     </button>
                   </div>
                   <ul className="divide-y divide-slate-100">
-                    {project.bidders.map(bidder => {
+                    {(noBidsReceived(project) ? [] : project.bidders).map(bidder => {
                       const priced = hasBidAmounts(bidder);
                       const deviation = bidder.totals.totalDeviationPercent;
                       const beyond = Math.abs(deviation) > exclusionThresholdOf(project);

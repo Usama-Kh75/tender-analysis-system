@@ -3,7 +3,7 @@ import { X, Settings, Save, ShieldAlert, DownloadCloud, UploadCloud, FileJson2, 
 import type { TenderProject, ContractType, BudgetType, InvitationType } from '../../types/tender';
 import { CONTRACT_TYPES, CONTRACT_TYPE_ORDER, contractTypeInfo } from '../../utils/contractTypes';
 import { BUDGET_TYPES, BUDGET_TYPE_ORDER, budgetTypeInfo } from '../../utils/budgetTypes';
-import { INVITATION_TYPES, INVITATION_TYPE_ORDER, invitationTypeInfo, ANNOUNCEMENT_ORDER, announcementLabel, analyzedBidsCount, receivedBidsCountOf } from '../../utils/tenderDetails';
+import { INVITATION_TYPES, INVITATION_TYPE_ORDER, invitationTypeInfo, ANNOUNCEMENT_ORDER, announcementLabel, analyzedBidsCount } from '../../utils/tenderDetails';
 import { toLatinDigits } from '../../utils/calculations';
 import { exclusionThresholdOf } from '../../utils/recommendation';
 
@@ -53,7 +53,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   const [splitAllowed, setSplitAllowed] = useState(project.splitAllowed === true);
   const [invitationType, setInvitationType] = useState<InvitationType | ''>(invitationTypeInfo(project.invitationType) ? project.invitationType! : '');
   const [beneficiaryEntity, setBeneficiaryEntity] = useState(project.beneficiaryEntity ?? '');
-  const [receivedBidsCount, setReceivedBidsCount] = useState(String(receivedBidsCountOf(project) ?? ''));
+  const [receivedBidsCount, setReceivedBidsCount] = useState(typeof project.receivedBidsCount === 'number' && Number.isInteger(project.receivedBidsCount) && project.receivedBidsCount >= 0 ? String(project.receivedBidsCount) : '');
 
   if (!isOpen) return null;
 
@@ -62,7 +62,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   const receivedText = toLatinDigits(receivedBidsCount.trim());
   const received = receivedText === '' ? undefined : Number(receivedText);
   const receivedError = received === undefined ? null
-    : !Number.isInteger(received) || received < 1 ? 'أدخل عدداً صحيحاً موجباً، أو اتركه فارغاً.'
+    : !Number.isInteger(received) || received < 0 ? 'أدخل عدداً صحيحاً (0 = لم ترد عطاءات)، أو اتركه فارغاً.'
     : received < analyzed ? `لا يقل عن عدد العطاءات المحلَّلة تجارياً في هذه المناقصة (${analyzed}).`
     : null;
 
@@ -296,7 +296,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
                 <p id="settings-received-bids-note" role="alert" className="text-[11px] mt-1 text-rose-700 font-bold">{receivedError}</p>
               ) : (
                 <p id="settings-received-bids-note" className="text-[11px] mt-1 text-slate-500">
-                  المحلَّلة تجارياً الآن: ({analyzed}). أدخله إن وردت عطاءات استُبعدت قبل التحليل التجاري.
+                  المحلَّلة تجارياً الآن: ({analyzed}). أدخله إن وردت عطاءات استُبعدت قبل التحليل التجاري. 0 = لم ترد عطاءات: يوصي النظام بإعادة الإعلان (المادة 20/ثانياً).
                 </p>
               )}
             </div>
