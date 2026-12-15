@@ -55,7 +55,9 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
   const [coverIds, setCoverIds] = useState<string[]>([]);
   const [coverOpen, setCoverOpen] = useState(false);
   // والورقة مفتوحة فوقها فهي التي تستجيب لـ Escape وTab وحدها (النافذة العليا)
-  useDialogFocus(dialogRef, { active: isOpen });
+  // النافذتان اللتان تفتحانهما أزرارها («مناقصة جديدة» و«كشف الموقف») تأخذان التركيز لنفسيهما، فلا يعيده إغلاق هذه إلى زر الشريط
+  const handoffRef = useRef(false);
+  useDialogFocus(dialogRef, { active: isOpen, handoff: handoffRef });
   if (!isOpen) return null;
   const editedCount = projects.filter(p => savedRecommendationEdit(p)).length;
   const chosenCover = coverIds.filter(id => projects.some(p => p.id === id));
@@ -217,7 +219,7 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onNewProject}
+              onClick={() => { handoffRef.current = true; onNewProject(); }}
               className="flex items-center gap-1.5 text-sm font-bold bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl cursor-pointer transition"
             >
               <Plus className="w-4 h-4 text-amber-400" />
@@ -225,7 +227,7 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onOpenStatusSheet}
+              onClick={() => { handoffRef.current = true; onOpenStatusSheet(); }}
               title="كشف رسمي بموقف كل طلبية: أين هي الآن ومنذ متى وبأي مذكرة"
               className="flex items-center gap-1.5 text-sm font-bold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-4 py-2 rounded-xl cursor-pointer transition"
             >
