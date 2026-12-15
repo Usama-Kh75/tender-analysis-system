@@ -1,6 +1,6 @@
 import type { StatusStage, TenderProject } from '../types/tender';
 import { currentStatus } from './orderStatus';
-import { noBidsReceived } from './tenderDetails';
+import { singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 import { localDate } from './localDate';
 import { buildRecommendation } from './recommendation';
 
@@ -29,6 +29,6 @@ export interface StatusFormPreset {
  * (كما تسجّله اللجنة)، ما لم يكن آخر موقف «إعادة إعلان» أصلاً. مساعدة إدخال: لا يُحفظ شيء قبل «إضافة الموقف»
  */
 export function noBidsStatusPreset(project: TenderProject, today: string = localDate()): StatusFormPreset | undefined {
-  if (!noBidsReceived(project) || currentStatus(project)?.stage === 'readvertise') return undefined;
-  return { seq: 1, stage: 'readvertise', customText: '', memoDate: today, note: 'لم ترد عروض' };
+  if (!withoutAnalysis(project) || currentStatus(project)?.stage === 'readvertise') return undefined;
+  return { seq: 1, stage: 'readvertise', customText: '', memoDate: today, note: singleBidFirstAnnouncement(project) ? 'لورود عرض وحيد' : 'لم ترد عروض' };
 }

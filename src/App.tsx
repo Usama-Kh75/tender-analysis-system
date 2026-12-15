@@ -24,7 +24,7 @@ import { StartScreen } from './components/StartScreen';
 import { ProjectHeader } from './components/ProjectHeader';
 import { BidderCards } from './components/BidderCards';
 import { NoBidsCard } from './components/NoBidsCard';
-import { noBidsReceived } from './utils/tenderDetails';
+import { singleBidFirstAnnouncement, withoutAnalysis } from './utils/tenderDetails';
 import { PreferenceBasisModal } from './components/modals/PreferenceBasisModal';
 import { BidValidityModal } from './components/modals/BidValidityModal';
 import { initialAuditFilter, type AuditFilter } from './utils/tableFilters';
@@ -356,8 +356,8 @@ export function App() {
 
         {/* لوحة التبويب المفتوح (تُرسم لوحة واحدة فقط) مرتبطة بزرها في ProjectHeader */}
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
-        {activeTab === 'bids' && noBidsReceived(currentProject) && <NoBidsCard onOpenSettings={() => setIsSettingsOpen(true)} />}
-        {activeTab === 'bids' && !noBidsReceived(currentProject) && (
+        {activeTab === 'bids' && withoutAnalysis(currentProject) && <NoBidsCard single={singleBidFirstAnnouncement(currentProject)} onOpenSettings={() => setIsSettingsOpen(true)} />}
+        {activeTab === 'bids' && !withoutAnalysis(currentProject) && (
           <>
         <BidderCards
           project={currentProject}
@@ -391,7 +391,7 @@ export function App() {
 
         {/* Content based on Tab */}
         <div id="boq-table-container">
-          {activeTab === 'bids' ? (noBidsReceived(currentProject) ? null : (
+          {activeTab === 'bids' ? (withoutAnalysis(currentProject) ? null : (
             <>
             {hasBidAmounts(activeBidder) && isOfferLocked(activeBidder) && (
               <div className="mb-4">

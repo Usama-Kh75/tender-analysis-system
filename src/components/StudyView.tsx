@@ -17,7 +17,7 @@ import { unresolvedEmptyBidders } from '../utils/exclusionReasons';
 import { awardBlockers, needsAwardDialog } from '../utils/awardBlockers';
 import { LEGAL_TEXTS } from '../utils/legalTexts';
 import { thirdAnnouncementNote } from '../utils/budgetTypes';
-import { isThirdOrLaterAnnouncement, noBidsReceived } from '../utils/tenderDetails';
+import { isThirdOrLaterAnnouncement, singleBidFirstAnnouncement, withoutAnalysis } from '../utils/tenderDetails';
 import { hasCompletePreferenceRecord, preferenceRecordOf } from '../utils/preferenceBasis';
 import { CandidatesCheckNote } from './CandidatesCheckNote';
 import { candidatesCheckDateOf } from '../utils/committeeRecords';
@@ -106,7 +106,8 @@ export const StudyView: React.FC<StudyViewProps> = ({
   const basisChanges = savedEdit ? recommendationEditChanges(savedEdit, { basis: recommendationBasis(rec), systemText: savedEdit.systemText }) : [];
 
   // لم ترد عطاءات: بطاقة التوصية وحدها، بلا جدول مقارنة ولا مؤشر فقرات ولا قرار لجنة ولا رسوم
-  if (noBidsReceived(project)) {
+  if (withoutAnalysis(project)) {
+    const single = singleBidFirstAnnouncement(project);
     return (
       <div className="space-y-6 mb-8">
         <section aria-labelledby="no-bids-study-heading" className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
@@ -115,7 +116,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
             <div>
               <h2 id="no-bids-study-heading" className="text-xs font-bold text-emerald-900">التوصية التجارية للجنة التحليل:</h2>
               <div className="text-sm font-black text-slate-900 mt-0.5 leading-relaxed">
-                لم ترد عطاءات — {isThirdOrLaterAnnouncement(project)
+                {single ? 'ورد عطاء واحد في الإعلان الأول' : 'لم ترد عطاءات'} — {isThirdOrLaterAnnouncement(project)
                   ? 'التوصية بإلغاء المناقصة وإعادة الإعلان عنها في السنة التقويمية اللاحقة (ضوابط رقم (2) ثالثاً/7، والمادة 20/ثانياً).'
                   : 'التوصية بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان أو الدعوة (المادة 20/ثانياً).'}
               </div>

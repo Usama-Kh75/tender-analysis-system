@@ -1,5 +1,5 @@
 import type { Bidder, TenderProject } from '../types/tender';
-import { noBidsReceived } from './tenderDetails';
+import { noBidsReceived, singleBidFirstAnnouncement } from './tenderDetails';
 
 /**
  * محرك توصية لجنة التحليل — مصدر واحد تستخدمه خلاصة الترسية والمحضر المطبوع معاً،
@@ -52,7 +52,7 @@ export interface Recommendation {
   /** اختارت اللجنة عطاءً مؤهلاً غير الأوطأ — يستلزم تثبيت المسوغات في التقرير */
   chosenNotLowest: boolean;
   /** سبب إعادة الإعلان المقترح (retender فقط) */
-  retenderReason?: 'lowest-below' | 'all-rejected' | 'no-bids';
+  retenderReason?: 'lowest-below' | 'all-rejected' | 'no-bids' | 'single-bid';
 }
 
 /**
@@ -102,6 +102,10 @@ export function buildRecommendation(project: TenderProject): Recommendation {
   // لم ترد عطاءات (العدد المستلم صفر): إعادة الإعلان لعدم ورود عطاءات (المادة (20)/ثانياً)، ولا حاجة لكلفة تخمينية
   if (noBidsReceived(project)) {
     return { ...none, kind: 'retender', eligible: [], retenderReason: 'no-bids' };
+  }
+  // عطاء واحد في الإعلان الأول (غير العرض الوحيد): إعادة الإعلان بالمادة نفسها، ولا يدخل العطاء في ترتيب ولا ترسية (سعره لا يُكشف)
+  if (singleBidFirstAnnouncement(project)) {
+    return { ...none, kind: 'retender', eligible: [], retenderReason: 'single-bid' };
   }
 
   // بلا كلفة تخمينية تظهر كل الانحرافات صفراً، فلا يمكن تطبيق المادة (13)/ثالثاً/أ ولا صياغة توصية

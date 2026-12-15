@@ -95,6 +95,10 @@ function recommendationBlocks({ project, rec, subject, exclusion, pricingText, a
     return [para('لم يرد أي عطاء خلال مدة تقديم العطاءات، وعليه توصي لجنة التحليل ', ...retenderRuns(project, 'ثانياً'))];
   }
 
+  if (rec.kind === 'retender' && rec.retenderReason === 'single-bid') {
+    return [para('ورد عطاء واحد فقط في الإعلان الأول، وعليه توصي لجنة التحليل ', ...retenderRuns(project, 'ثانياً'))];
+  }
+
   if (rec.kind === 'retender') {
     const x = rec.primary;
     return [rec.retenderReason === 'lowest-below' && x
@@ -156,7 +160,7 @@ export function recommendationPieces(project: TenderProject, activeBidder: Bidde
     rec.kind === 'award' ? ['art13_3a', pricingText.includes('سادساً/5') && 'ann4_6_5', 'art13_1', approval?.kind === 'note' && approval.ref, rec.closeBids.length > 1 && pref.legalKey]
     : rec.kind === 'tie' ? [pref.legalKey, equalPriceBids(rec.closeBids).length > 1 && 'art15_4a']
     : rec.kind === 'referral' ? ['art13_3a', 'art13_3b', 'art20_1']
-    : rec.kind === 'retender' ? [...(rec.retenderReason === 'lowest-below' ? ['art13_3a', 'art13_3b', 'art20_4'] as const : rec.retenderReason === 'no-bids' ? ['art20_2'] as const : ['art20_3'] as const), isThirdOrLaterAnnouncement(project) && 'ann2_3_7' as const]
+    : rec.kind === 'retender' ? [...(rec.retenderReason === 'lowest-below' ? ['art13_3a', 'art13_3b', 'art20_4'] as const : (rec.retenderReason === 'no-bids' || rec.retenderReason === 'single-bid') ? ['art20_2'] as const : ['art20_3'] as const), isThirdOrLaterAnnouncement(project) && 'ann2_3_7' as const]
     : []
   );
   const blocks = recommendationBlocks({ project, rec, subject, exclusion, pricingText, approval });

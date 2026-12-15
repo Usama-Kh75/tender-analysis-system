@@ -6,7 +6,8 @@ import { isPlaceholderBidder, isUntouchedBidder } from './placeholderBidder';
  * بيانات المناقصة الاختيارية (منذ الإصدار 1.19.0): تُعرض في رأس المحضر وبطاقة المناقصة وملفات Excel، ولا يُطبع منها إلا ما أُدخل.
  * لا تدخل في حساب المبالغ أو الترتيب، لكنها تغذّي أحكام التعليمات المعروضة وتذكيراتها (بعد 1.32.6، لم تُصدر):
  * عدد المستلمة (bidCountGap وملصق العدد)، ورقم الإعلان (إعادة الإعلان في الإعلان الثالث وموافقات الزيادة)، وأسلوب الدعوة
- * (الإعفاء من التأمينات الأولية: bidBondExempt). والتوصية المطبوعة للعطاء الواحد لا تتغيّر.
+ * (الإعفاء من التأمينات الأولية: bidBondExempt). والعطاء الواحد في الإعلان الأول (غير العرض الوحيد) يُنتج توصية إعادة الإعلان
+ * بلا كشف سعره (singleBidFirstAnnouncement، بعد 1.33.4، لم تُصدر).
  */
 
 /** أساليب التعاقد كما سمّتها المادة (6)؛ المسابقة (خامساً) ليست تحليل أسعار فلا تُدرج. */
@@ -51,6 +52,20 @@ export function receivedBidsCountOf(project: TenderProject): number | undefined 
 export const noBidsReceived = (project: TenderProject): boolean =>
   project.receivedBidsCount === 0 && project.bidders.every(b => isUntouchedBidder(project, b));
 
+/**
+ * عطاء واحد في الإعلان الأول (المادة (20)/ثانياً، قرار أسامة 2026-12-15): العدد المستلم واحد صراحةً ورقم الإعلان الأول، في كل أساليب
+ * الدعوة عدا العرض الوحيد (المادة (6)/رابعاً/أ: الطبيعة الاحتكارية تبرّر العطاء الواحد). التوصية إعادة الإعلان، ولا يُكشف سعر العطاء
+ * (ممارسة اللجان: قد تُعاد الطلبية فلا يُشجَّع كشف السعر بقية المنافسين على تقديم السعر نفسه)، فلا يُعرض له جدول ولا مبلغ ولا يُطبع.
+ * أسلوب الدعوة غير المُدخَل يُعامل كغير احتكاري. ولا يشترط مجهزاً: لو سُجّل أكثر من مجهز فالعدد لا يطابق الواقع فلا تُفعَّل.
+ * مستنتجة ولا تُخزَّن
+ */
+export const singleBidFirstAnnouncement = (project: TenderProject): boolean =>
+  project.receivedBidsCount === 1 && project.announcementNo === 1 && project.invitationType !== 'singleSource'
+  && project.bidders.filter(b => !isPlaceholderBidder(project, b)).length <= 1;
+
+/** مناقصة بلا تحليل تجاري: لم ترد عطاءات، أو عطاء واحد في الإعلان الأول لا يُكشف سعره. التوصية في الحالتين إعادة الإعلان (المادة (20)/ثانياً) */
+export const withoutAnalysis = (project: TenderProject): boolean => noBidsReceived(project) || singleBidFirstAnnouncement(project);
+
 /** مجهزون مسجَّلون غير الحامل: يُعدّون في الدراسة والعدّاد، ولا يمنع تسجيلَ الصفر منهم إلا من له مبالغ أو سجل */
 export const registeredBiddersCount = (project: TenderProject): number =>
   project.bidders.filter(b => !isPlaceholderBidder(project, b)).length;
@@ -90,6 +105,7 @@ export function tenderDetailParts(project: TenderProject, { withCounts = true, w
   const received = withCounts ? receivedBidsCountOf(project) : undefined;
   const analyzed = analyzedBidsCount(project);
   if (withCounts && noBidsReceived(project)) parts.push('عدد العطاءات المستلمة: (0)، لم ترد عطاءات');
+  else if (withCounts && singleBidFirstAnnouncement(project)) parts.push('عدد العطاءات المستلمة: (1)، عطاء واحد في الإعلان الأول');
   else if (received && received >= analyzed) parts.push(`عدد العطاءات المستلمة: (${received})، المحلَّلة تجارياً منها: (${analyzed})`);
   return parts;
 }
@@ -105,6 +121,7 @@ export function bidCountsLabel(project: TenderProject): string | null {
   const received = receivedBidsCountOf(project);
   const parts: string[] = [];
   if (noBidsReceived(project)) return 'العطاءات: لم ترد عطاءات';
+  if (singleBidFirstAnnouncement(project)) return 'العطاءات: عطاء واحد في الإعلان الأول';
   if (received && received >= analyzed) parts.push(`${received} مستلمة`);
   if (analyzed > 0) parts.push(`${analyzed} محلَّلة تجارياً`);
   if (received && received > analyzed) {

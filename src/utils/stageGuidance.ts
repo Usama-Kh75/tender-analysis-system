@@ -8,7 +8,7 @@ import {
 import { assessBalance, correctedBalanceRows } from './weightedOffer';
 import { isCommitteeCorrected } from './bidderAuditEngine';
 import { preferenceReference } from './contractTypes';
-import { isThirdOrLaterAnnouncement, noBidsReceived, receivedBidsCountOf } from './tenderDetails';
+import { isThirdOrLaterAnnouncement, receivedBidsCountOf, singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 import { isPlaceholderBidder } from './placeholderBidder';
 
 export interface GuidanceItem { key: LegalKey; ruling: string }
@@ -21,7 +21,8 @@ const FINAL_ANNOUNCEMENT_RULING = 'إذا لم يُتوصَّل إلى الإح�
 export function stageGuidance(project: TenderProject, tab: string): GuidanceItem[] {
   const out: GuidanceItem[] = [];
   const add = (key: LegalKey | undefined, ruling: string) => { if (key) out.push({ key, ruling }); };
-  const withAmounts = project.bidders.filter(hasBidAmounts);
+  // عطاء واحد في الإعلان الأول لا يُكشف سعره: مبالغه المخزَّنة إن وُجدت لا تُنتج تلميحات
+  const withAmounts = withoutAnalysis(project) ? [] : project.bidders.filter(hasBidAmounts);
 
   if (tab === 'bids') {
     const rows = withAmounts.flatMap(b => b.items);
@@ -44,9 +45,11 @@ export function stageGuidance(project: TenderProject, tab: string): GuidanceItem
       add('art20_2', 'لجهة التعاقد إعادة الإعلان أو الدعوة إذا تسلّمت عطاءً واحداً في الإعلان أو الدعوة الأولى');
     }
     if (withAmounts.length >= 2) add('ann4_5_b6', 'يُحدَّد تسلسل مقدمي العطاءات بعد إجراء التصحيح والتدقيق الحسابي لجميع العطاءات');
-  } else if (tab === 'study' && noBidsReceived(project)) {
-    // لم ترد عطاءات: لا كلفة ولا مقارنة، وحكم المادة (20)/ثانياً (وثالثاً/7 في الإعلان الثالث) وحده
-    add('art20_2', 'لجهة التعاقد إعادة الإعلان أو الدعوة إذا لم يتم تسلم أي عطاء خلال مدة تقديم العطاءات');
+  } else if (tab === 'study' && withoutAnalysis(project)) {
+    // لم ترد عطاءات أو ورد عطاء واحد في الإعلان الأول: لا كلفة ولا مقارنة، وحكم المادة (20)/ثانياً (وثالثاً/7 في الإعلان الثالث) وحده
+    add('art20_2', singleBidFirstAnnouncement(project)
+      ? 'لجهة التعاقد إعادة الإعلان أو الدعوة إذا تسلّمت عطاءً واحداً في الإعلان أو الدعوة الأولى'
+      : 'لجهة التعاقد إعادة الإعلان أو الدعوة إذا لم يتم تسلم أي عطاء خلال مدة تقديم العطاءات');
     if (isThirdOrLaterAnnouncement(project)) add('ann2_3_7', FINAL_ANNOUNCEMENT_RULING);
   } else if (tab === 'study' && !hasNoEstimate(project)) {
     const rec = buildRecommendation(project);

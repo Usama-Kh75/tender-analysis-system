@@ -5,7 +5,7 @@ import { formatNumber, formatPercent } from '../../utils/calculations';
 import { hasBidAmounts, hasNoEstimate, exclusionThresholdOf } from '../../utils/recommendation';
 import { localDate } from '../../utils/localDate';
 import { contractTypeInfo } from '../../utils/contractTypes';
-import { noBidsReceived, tenderDetailParts, announcementLabel } from '../../utils/tenderDetails';
+import { singleBidFirstAnnouncement, withoutAnalysis, tenderDetailParts, announcementLabel } from '../../utils/tenderDetails';
 import { savedRecommendationEdit } from '../../utils/recommendationText';
 import { currentStatus, statusLine } from '../../utils/orderStatus';
 import { useDialogFocus } from '../../app/useDialogFocus';
@@ -122,8 +122,8 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
                   </span>
                   <span className="block text-xs text-slate-600 mt-2">
                     الكلفة التخمينية:{' '}
-                    {noBidsReceived(project)
-                      ? <span className="font-bold text-slate-700">لم ترد عطاءات</span>
+                    {withoutAnalysis(project)
+                      ? <span className="font-bold text-slate-700">{singleBidFirstAnnouncement(project) ? 'عطاء واحد في الإعلان الأول، لا يُكشف سعره' : 'لم ترد عطاءات'}</span>
                       : noEstimate
                       ? <span className="font-bold text-amber-700">بانتظار الكلفة التخمينية</span>
                       : <><bdi className="font-mono font-black text-slate-900">{formatNumber(estimate)}</bdi> {project.currency}</>}
@@ -150,7 +150,7 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
                     </button>
                   </div>
                   <ul className="divide-y divide-slate-100">
-                    {(noBidsReceived(project) ? [] : project.bidders).map(bidder => {
+                    {(withoutAnalysis(project) ? [] : project.bidders).map(bidder => {
                       const priced = hasBidAmounts(bidder);
                       const deviation = bidder.totals.totalDeviationPercent;
                       const beyond = Math.abs(deviation) > exclusionThresholdOf(project);

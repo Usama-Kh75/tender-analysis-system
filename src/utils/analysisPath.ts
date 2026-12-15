@@ -3,7 +3,7 @@
 import type { AuditLogEntry, TenderProject } from '../types/tender';
 import { localDate } from './localDate';
 import { tenderPath, noBidsReportDone } from './tenderPath';
-import { noBidsReceived } from './tenderDetails';
+import { singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 
 export type PathState = 'done' | 'current' | 'pending';
 export type PathActor = 'النظام' | 'اللجنة';
@@ -27,9 +27,10 @@ const logDate = (logs: AuditLogEntry[], match: RegExp): string | undefined => {
 
 /** مناقصة لم ترد عطاءات: لا كلفة ولا إدخال ولا تدقيق، فخطواتها الاستلام والتوصية والمحضر وحدها */
 function noBidsPath(p: TenderProject): PathStage[] {
+  const single = singleBidFirstAnnouncement(p);
   const drafts: { text: string; ok: boolean; actor: PathActor; date?: string }[] = [
-    { text: 'استلام الطلبية: لم ترد عطاءات (0)', ok: true, actor: 'اللجنة', date: p.receivedAt },
-    { text: 'التوصية بإعادة الإعلان لعدم ورود عطاءات (المادة 20/ثانياً)', ok: true, actor: 'النظام' },
+    { text: single ? 'استلام الطلبية: ورد عطاء واحد (1) في الإعلان الأول، لم يُكشف سعره' : 'استلام الطلبية: لم ترد عطاءات (0)', ok: true, actor: 'اللجنة', date: p.receivedAt },
+    { text: `التوصية بإعادة الإعلان ${single ? 'لورود عطاء واحد في الإعلان الأول' : 'لعدم ورود عطاءات'} (المادة 20/ثانياً)`, ok: true, actor: 'النظام' },
     { text: 'معاينة المحضر وطباعته', ok: noBidsReportDone(p), actor: 'اللجنة' }
   ];
   let currentTaken = false;
@@ -44,7 +45,7 @@ function noBidsPath(p: TenderProject): PathStage[] {
 }
 
 export function analysisPath(p: TenderProject): PathStage[] {
-  if (noBidsReceived(p)) return noBidsPath(p);
+  if (withoutAnalysis(p)) return noBidsPath(p);
   const path = tenderPath(p);
   const logs = p.auditLogs ?? [];
   const { entered, registered, expected } = path.bids;

@@ -10,7 +10,7 @@ import { budgetTypeInfo } from '../../utils/budgetTypes';
 import { offerStatus, isOfferEdited, BALANCE_VERDICT_LABEL, UNBALANCED_ITEMS_LIMIT_PERCENT } from '../../utils/weightedOffer';
 import { summarizePages } from '../../utils/pageSummary';
 import { correctionSignatures } from '../../utils/bidderAuditEngine';
-import { noBidsReceived, tenderDetailParts } from '../../utils/tenderDetails';
+import { singleBidFirstAnnouncement, tenderDetailParts, withoutAnalysis } from '../../utils/tenderDetails';
 import { localDate } from '../../utils/localDate';
 import { recommendationPieces, recommendationEditChanges, savedRecommendationEdit, type RecommendationBlock } from '../../utils/recommendationText';
 import { LegalTextsList, ThresholdBasisSentence } from '../LegalTexts';
@@ -125,7 +125,8 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   const editedItems = offer ? subject.items.filter(isOfferEdited) : [];
   const pages = summarizePages(subject.items);
   // لم ترد عطاءات: رأس ثم «أولاً» بجملة واحدة ثم التوصية والتواقيع، بلا جداول ولا استبعاد ولا موزون
-  const noBids = noBidsReceived(project);
+  // لم ترد عطاءات أو ورد عطاء واحد في الإعلان الأول لا يُكشف سعره: المحضر بلا جداول ولا مبالغ
+  const noBids = withoutAnalysis(project);
   const adjustedCount = subject.items.filter(i => i.weightedAdjustment).length;
   const residual = subject.totals.weightedRoundingResidual ?? 0;
   // النسبة السعرية أداة الأسعار الموزونة وحدها: حين تُعتمد أسعار المجهز كما هي لا تُذكر (قرار المستخدم 2026-10-21)
@@ -290,7 +291,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
           {noBids && (
             <div className="mb-6">
               <h3 className="font-black text-slate-900 text-xs mb-2 bg-slate-100 p-2 rounded border border-slate-300">
-                أولاً: لم يرد أي عطاء خلال مدة تقديم العطاءات.
+                {singleBidFirstAnnouncement(project) ? 'أولاً: ورد عطاء واحد فقط في الإعلان الأول.' : 'أولاً: لم يرد أي عطاء خلال مدة تقديم العطاءات.'}
               </h3>
             </div>
           )}

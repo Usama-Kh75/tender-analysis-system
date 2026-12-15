@@ -6,7 +6,7 @@ import { isPending, isUnpricedRow } from './tableFilters';
 import { itemsCountText } from './arabicCount';
 import { buildRecommendation, hasBidAmounts, hasNoEstimate } from './recommendation';
 import { currentStatus } from './orderStatus';
-import { excludedBeforeAnalysisCount, noBidsReceived } from './tenderDetails';
+import { excludedBeforeAnalysisCount, singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 import type { StatusStage } from '../types/tender';
 
 /** الموقف يُسجَّل من أول يوم تدخل فيه الطلبية ويتبع عمل اللجنة (أسامة 2026-11-19)، فوجوده لا يعني أن المحضر انتهى.
@@ -48,7 +48,8 @@ export interface TenderPath {
 }
 
 export function tenderPath(p: TenderProject): TenderPath {
-  const withAmounts = p.bidders.filter(hasBidAmounts);
+  // العطاء الواحد في الإعلان الأول لا يُكشف سعره: مبالغه المخزَّنة إن وُجدت لا تُعدّ في الإدخال ولا التدقيق
+  const withAmounts = singleBidFirstAnnouncement(p) ? [] : p.bidders.filter(hasBidAmounts);
   // العطاء الذي استبعدته اللجنة لا يُرتَّب ولا يُرسى عليه (كمانع الترسية في awardBlockers)، فأخطاؤه الحسابية لا تُعدّ هنا
   const auditable = withAmounts.filter(b => b.status !== 'disqualified');
   const pendingBidders = auditable.filter(b => pendingCount(b) > 0);
@@ -78,7 +79,7 @@ const STAGE_ORDER: StageId[] = ['bids', 'study', 'report'];
  *  الأولى بالكلفة التخمينية ومبالغ كل الشركات المسجّلة وبلا فقرات معلّقة (وبعد اختيار الترسية لا يمنع مجهز بلا مبالغ اكتمالها، لأن اللجنة قررت دونه)، والثانية باختيار الترسية،
  *  والثالثة بخروج الطلبية من اللجنة بعد الاختيار (آخر موقف: التدقيق أو المراجعة أو الإحالة أو العقود). وأول مرحلة غير مكتملة «قيد العمل»، وما بعدها من غير المكتمل «لم تبدأ» */
 export function stageStates(p: TenderProject): Record<StageId, StageState> {
-  if (noBidsReceived(p)) {
+  if (withoutAnalysis(p)) {
     // لا كلفة ولا عطاءات ولا مقارنة: المرحلتان الأوليان مكتملتان، والمحضر بخروج الطلبية من اللجنة
     const reportDone = noBidsReportDone(p);
     return { bids: 'done', study: 'done', report: reportDone ? 'done' : 'current' };
@@ -116,18 +117,21 @@ export interface NextStep {
  *  المحضر: ما لم تكتمل الأولى سطر بلا زر؛ وقبل اختيار الفائز سطر وزر إلى الدراسة والتوصية؛ ثم المحضر والموقف.
  *  activeBidderId (اختياري، لتبويب العطاءات): إن كانت خطوة التدقيق وللمجهز المعروض فقرات معلّقة فالنص بلا زر ويُلحق به الإرشاد إلى شريط الجدول، وإلا زر «الانتقال إلى «اسم المجهز»» */
 export function stageStep(p: TenderProject, tab?: string, activeBidderId?: string): NextStep | null {
-  if (noBidsReceived(p)) {
+  if (withoutAnalysis(p)) {
+    const single = singleBidFirstAnnouncement(p);
     if (tab === 'study') {
       return {
         kind: 'stageDone',
-        text: 'التوصية بإعادة الإعلان لعدم ورود عطاءات (المادة 20/ثانياً). المرحلة التالية: المحضر',
+        text: `التوصية بإعادة الإعلان ${single ? 'لورود عطاء واحد في الإعلان الأول' : 'لعدم ورود عطاءات'} (المادة 20/ثانياً). المرحلة التالية: المحضر`,
         actions: [{ label: 'الانتقال إلى المحضر', target: 'report' }]
       };
     }
     if (tab === 'report') return nextStep(p);
     return {
       kind: 'stageDone',
-      text: 'لم ترد عطاءات في هذه المناقصة (عدد العطاءات المستلمة 0). المرحلة التالية: الدراسة والتوصية',
+      text: single
+        ? 'ورد عطاء واحد في الإعلان الأول (عدد العطاءات المستلمة 1)، ولا يُكشف سعره. المرحلة التالية: الدراسة والتوصية'
+        : 'لم ترد عطاءات في هذه المناقصة (عدد العطاءات المستلمة 0). المرحلة التالية: الدراسة والتوصية',
       actions: [{ label: 'الانتقال إلى الدراسة والتوصية', target: 'study' }]
     };
   }
@@ -189,11 +193,11 @@ export function stageStep(p: TenderProject, tab?: string, activeBidderId?: strin
 
 /** الخطوة الواحدة التالية: أول شرط يتحقق، وnull حين لا شيء ينتظر. مستنتجة ولا تُخزَّن */
 export function nextStep(p: TenderProject): NextStep | null {
-  if (noBidsReceived(p)) {
+  if (withoutAnalysis(p)) {
     if (noBidsReportDone(p)) return null;
     return {
       kind: 'report',
-      text: 'لم ترد عطاءات. الخطوة التالية: معاينة المحضر وطباعته من الشريط أدناه، ثم تسجيل الموقف «إعادة إعلان» من شارة الموقف أعلاه أو «كشف الموقف»',
+      text: `${singleBidFirstAnnouncement(p) ? 'ورد عطاء واحد في الإعلان الأول.' : 'لم ترد عطاءات.'} الخطوة التالية: معاينة المحضر وطباعته من الشريط أدناه، ثم تسجيل الموقف «إعادة إعلان» من شارة الموقف أعلاه أو «كشف الموقف»`,
       actions: []
     };
   }
