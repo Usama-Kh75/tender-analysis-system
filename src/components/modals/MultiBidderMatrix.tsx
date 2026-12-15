@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   Users2,
@@ -34,6 +34,40 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
   const [newBidderName, setNewBidderName] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
 
+  // التركيز يدخل النافذة عند فتحها، ويدور Tab داخلها، وEscape يغلقها، ويعود التركيز إلى ما فتحها.
+  // نافذة أسباب الاستبعاد تُفتح فوقها، فما دامت نافذة أخرى مفتوحة تترك لها المفاتيح
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+  useEffect(() => {
+    if (!isOpen) return;
+    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      if (Array.from(document.querySelectorAll('[aria-modal="true"]')).some(d => d !== dialogRef.current)) return;
+      if (e.key === 'Escape') { onCloseRef.current(); return; }
+      if (e.key !== 'Tab') return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+      )).filter(el => el.getClientRects().length > 0);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!panel.contains(active)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (prev && prev.isConnected) prev.focus();
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   // الترتيب نفسه في خلاصة الترسية: من لها مبالغ أولاً، والمستبعد (بقرار اللجنة أو بالانحراف) بعدها،
@@ -57,8 +91,9 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog" aria-modal="true" aria-labelledby="bidder-matrix-title">
+      <div ref={panelRef} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
@@ -67,7 +102,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
               <Users2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+              <h2 id="bidder-matrix-title" className="text-base sm:text-lg font-bold flex items-center gap-2">
                 مصفوفة المقارنة الشاملة للمناقصين والعطاءات
                 <span className="bg-indigo-500/30 text-indigo-300 text-xs px-2 py-0.5 rounded-full font-mono">
                   {project.bidders.length} شركات
@@ -79,7 +114,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
             </div>
           </div>
 
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="إغلاق" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
