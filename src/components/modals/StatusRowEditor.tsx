@@ -27,7 +27,7 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
   const source = mode === 'tender' ? project : order;
   const [referenceNumber, setReferenceNumber] = useState(source?.referenceNumber ?? '');
   const [title, setTitle] = useState(source?.title ?? '');
-  const [announcementNo, setAnnouncementNo] = useState<number | ''>(source?.announcementNo ?? '');
+  const [announcementNo, setAnnouncementNo] = useState<number | ''>(announcementLabel(source?.announcementNo) ? source!.announcementNo! : '');
   const [receivedAt, setReceivedAt] = useState(source?.receivedAt ?? '');
   const [receivedBids, setReceivedBids] = useState(receivedBidsText(source?.receivedBidsCount));
   const [error, setError] = useState<string | null>(null);
@@ -81,11 +81,11 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
         </div>
         <div>
           <label htmlFor="row-announcement" className={labelClass}>الإعلان</label>
-          <select id="row-announcement" value={announcementNo} onChange={(e) => edited(setAnnouncementNo)(e.target.value === '' ? '' : Number(e.target.value))} className={fieldClass}>
+          <select id="row-announcement" aria-describedby="row-announcement-hint" value={announcementNo} onChange={(e) => edited(setAnnouncementNo)(e.target.value === '' ? '' : Number(e.target.value))} className={fieldClass}>
             <option value="">— غير محدد —</option>
-            {announcementOptions(announcementNo).map(no => <option key={no} value={no}>{announcementLabel(no)}</option>)}
+            {announcementOptions(source?.announcementNo).map(no => <option key={no} value={no}>{announcementLabel(no)}</option>)}
           </select>
-          <p className="text-[11px] text-slate-500 mt-1">{ANNOUNCEMENT_LIMIT_HINT}</p>
+          <p id="row-announcement-hint" className="text-[11px] text-slate-500 mt-1">{ANNOUNCEMENT_LIMIT_HINT}</p>
         </div>
         <div>
           <label htmlFor="row-received" className={labelClass}>تاريخ الاستلام (اختياري)</label>

@@ -191,16 +191,17 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
               <label htmlFor="settings-announcement" className="block text-xs font-bold text-slate-700 mb-1">الإعلان</label>
               <select
                 id="settings-announcement"
+                aria-describedby="settings-announcement-hint"
                 value={announcementNo}
                 onChange={(e) => setAnnouncementNo(e.target.value ? Number(e.target.value) : '')}
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
                 <option value="">— غير محدد —</option>
-                {announcementOptions(announcementNo).map(no => (
+                {announcementOptions(project.announcementNo).map(no => (
                   <option key={no} value={no}>{announcementLabel(no)}</option>
                 ))}
               </select>
-              <p className="text-[11px] mt-1 text-slate-500">{ANNOUNCEMENT_LIMIT_HINT}</p>
+              <p id="settings-announcement-hint" className="text-[11px] mt-1 text-slate-500">{ANNOUNCEMENT_LIMIT_HINT}</p>
             </div>
             <div>
               <label htmlFor="settings-received" className="block text-xs font-bold text-slate-700 mb-1">تاريخ الاستلام</label>

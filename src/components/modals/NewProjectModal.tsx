@@ -169,13 +169,14 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
               <label htmlFor="new-project-announcement" className="block text-xs font-bold text-slate-700 mb-1">الإعلان</label>
               <select
                 id="new-project-announcement"
+                aria-describedby="new-project-announcement-hint"
                 value={announcementNo}
                 onChange={(e) => setAnnouncementNo(Number(e.target.value))}
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
                 {ANNOUNCEMENT_ORDER.map(no => <option key={no} value={no}>{announcementLabel(no)}</option>)}
               </select>
-              <p className="text-[11px] mt-1 text-slate-500">{ANNOUNCEMENT_LIMIT_HINT}</p>
+              <p id="new-project-announcement-hint" className="text-[11px] mt-1 text-slate-500">{ANNOUNCEMENT_LIMIT_HINT}</p>
             </div>
             <div>
               <label htmlFor="new-project-received" className="block text-xs font-bold text-slate-700 mb-1">تاريخ الاستلام</label>
