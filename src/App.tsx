@@ -23,8 +23,8 @@ import { ReportView } from './components/ReportView';
 import { StartScreen } from './components/StartScreen';
 import { ProjectHeader } from './components/ProjectHeader';
 import { BidderCards } from './components/BidderCards';
-import { NoBidsCard } from './components/NoBidsCard';
-import { singleBidFirstAnnouncement, withoutAnalysis } from './utils/tenderDetails';
+import { NoBidsCard, SingleBidAnalysisNote } from './components/NoBidsCard';
+import { singleBidEligible, singleBidFirstAnnouncement, withoutAnalysis } from './utils/tenderDetails';
 import { PreferenceBasisModal } from './components/modals/PreferenceBasisModal';
 import { BidValidityModal } from './components/modals/BidValidityModal';
 import { initialAuditFilter, type AuditFilter } from './utils/tableFilters';
@@ -256,7 +256,7 @@ export function App() {
   };
   const { handleApplyExtractedItems, referenceRows } = createImportHandlers(ctx);
   const { handleUpdateBidderName, handleAddNewBidder, handleAddExcludedBeforeAnalysis, handleDeleteBidder, handleUpdateBidderStatus,
-    handleSaveSettings, handleRenameProject, handleSaveBidValidity, handleResetAllBidders, selectBidder } = createBidderHandlers(ctx, { closeSettings: () => setIsSettingsOpen(false) });
+    handleSaveSettings, handleSetAnalyseSingleBid, handleRenameProject, handleSaveBidValidity, handleResetAllBidders, selectBidder } = createBidderHandlers(ctx, { closeSettings: () => setIsSettingsOpen(false) });
   const { handleSaveRecommendationEdit } = createRecommendationHandlers(ctx);
   const { handleSaveExclusionReasons } = createExclusionHandlers(currentProject, ctx.saveProject);
   const { handleSavePreferenceInitiatives } = createPreferenceHandlers(currentProject, ctx.saveProject);
@@ -356,9 +356,10 @@ export function App() {
 
         {/* لوحة التبويب المفتوح (تُرسم لوحة واحدة فقط) مرتبطة بزرها في ProjectHeader */}
         <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
-        {activeTab === 'bids' && withoutAnalysis(currentProject) && <NoBidsCard single={singleBidFirstAnnouncement(currentProject)} onOpenSettings={() => setIsSettingsOpen(true)} />}
+        {activeTab === 'bids' && withoutAnalysis(currentProject) && <NoBidsCard single={singleBidFirstAnnouncement(currentProject)} onOpenSettings={() => setIsSettingsOpen(true)} onAnalyse={() => handleSetAnalyseSingleBid(true)} />}
         {activeTab === 'bids' && !withoutAnalysis(currentProject) && (
           <>
+        {currentProject.analyseSingleBid === true && singleBidEligible(currentProject) && <SingleBidAnalysisNote onRevert={() => handleSetAnalyseSingleBid(false)} />}
         <BidderCards
           project={currentProject}
           activeBidderId={activeBidder.id}

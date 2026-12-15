@@ -30,5 +30,8 @@ export interface StatusFormPreset {
  */
 export function noBidsStatusPreset(project: TenderProject, today: string = localDate()): StatusFormPreset | undefined {
   if (!withoutAnalysis(project) || currentStatus(project)?.stage === 'readvertise') return undefined;
-  return { seq: 1, stage: 'readvertise', customText: '', memoDate: today, note: singleBidFirstAnnouncement(project) ? 'لورود عرض وحيد' : 'لم ترد عروض' };
+  return { seq: 1, stage: 'readvertise', customText: '', memoDate: today, note: readvertiseNote(project) };
 }
+
+/** ملاحظة الموقف «إعادة إعلان» لمناقصة بلا تحليل: لورود عرض وحيد، أو لعدم ورود عروض */
+export const readvertiseNote = (project: TenderProject): string => singleBidFirstAnnouncement(project) ? 'لورود عرض وحيد' : 'لم ترد عروض';

@@ -6,7 +6,7 @@ import { isPending, isUnpricedRow } from './tableFilters';
 import { itemsCountText } from './arabicCount';
 import { buildRecommendation, hasBidAmounts, hasNoEstimate } from './recommendation';
 import { currentStatus } from './orderStatus';
-import { excludedBeforeAnalysisCount, singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
+import { excludedBeforeAnalysisCount, reannounceTimes, singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 import type { StatusStage } from '../types/tender';
 
 /** الموقف يُسجَّل من أول يوم تدخل فيه الطلبية ويتبع عمل اللجنة (أسامة 2026-11-19)، فوجوده لا يعني أن المحضر انتهى.
@@ -122,7 +122,7 @@ export function stageStep(p: TenderProject, tab?: string, activeBidderId?: strin
     if (tab === 'study') {
       return {
         kind: 'stageDone',
-        text: `التوصية بإعادة الإعلان ${single ? 'لورود عطاء واحد في الإعلان الأول' : 'لعدم ورود عطاءات'} (المادة 20/ثانياً). المرحلة التالية: المحضر`,
+        text: `التوصية بإعادة الإعلان${reannounceTimes(p)} ${single ? 'لورود عطاء واحد في الإعلان الأول' : 'لعدم ورود عطاءات'} (المادة 20/ثانياً). المرحلة التالية: المحضر`,
         actions: [{ label: 'الانتقال إلى المحضر', target: 'report' }]
       };
     }

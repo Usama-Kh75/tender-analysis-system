@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Award, FileSpreadsheet, Printer } from 'lucide-react';
 import { TenderProject } from '../types/tender';
 import { formatCurrency, formatPercent } from '../utils/calculations';
-import { withoutAnalysis } from '../utils/tenderDetails';
+import { isThirdOrLaterAnnouncement, reannounceTimes, withoutAnalysis } from '../utils/tenderDetails';
 import { buildRecommendation, hasNoEstimate, exclusionThresholdOf, offerWinner, hasBidAmounts, isCommerciallyExcluded } from '../utils/recommendation';
 import { budgetApprovalNote, thirdAnnouncementNote } from '../utils/budgetTypes';
 import { isOfferFinal, assessBalance, correctedBalanceRows } from '../utils/weightedOffer';
@@ -236,7 +236,9 @@ export const ReportView: React.FC<ReportViewProps> = ({
             <>لا فائز في هذه المناقصة: يُثبت المحضر توصية اللجنة برفع الموضوع إلى اللجنة المركزية للنظر في التفاوض مع (<bdi>{rec.primary.name}</bdi>) لتخفيض الأسعار (المادة 13/ثالثاً/ب).</>
           )}
           {rec.kind === 'retender' && (
-            <>لا فائز في هذه المناقصة: يُثبت المحضر توصية اللجنة بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان (المادة 20/{rec.retenderReason === 'lowest-below' ? 'رابعاً' : rec.retenderReason === 'no-bids' ? 'ثانياً، لعدم ورود عطاءات' : rec.retenderReason === 'single-bid' ? 'ثانياً، لورود عطاء واحد في الإعلان الأول' : 'ثالثاً'}).</>
+            <>لا فائز في هذه المناقصة: {(rec.retenderReason === 'no-bids' || rec.retenderReason === 'single-bid') && !isThirdOrLaterAnnouncement(project)
+              ? <>يُثبت المحضر توصية اللجنة بإعادة الإعلان{reannounceTimes(project)} (المادة 20/ثانياً، {rec.retenderReason === 'no-bids' ? 'لعدم ورود عطاءات' : 'لورود عطاء واحد في الإعلان الأول'}).</>
+              : <>يُثبت المحضر توصية اللجنة بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان (المادة 20/{rec.retenderReason === 'lowest-below' ? 'رابعاً' : rec.retenderReason === 'no-bids' ? 'ثانياً، لعدم ورود عطاءات' : rec.retenderReason === 'single-bid' ? 'ثانياً، لورود عطاء واحد في الإعلان الأول' : 'ثالثاً'}).</>}</>
           )}
           {rec.kind === 'no-estimate' && (
             <span className="text-rose-700">لم تُدخل الكلفة التخمينية بعد — لا تُصاغ توصية قبل إدخالها.</span>

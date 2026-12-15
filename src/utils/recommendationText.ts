@@ -3,7 +3,7 @@ import { formatCurrency, formatNumber, formatPercent, tafqeetArabic } from './ca
 import { buildRecommendation, equalPriceBids, exclusionThresholdOf, PREFERENCE_BAND_PERCENT, type Recommendation } from './recommendation';
 import { preferenceReference } from './contractTypes';
 import { budgetApprovalNote } from './budgetTypes';
-import { isThirdOrLaterAnnouncement } from './tenderDetails';
+import { isThirdOrLaterAnnouncement, reannounceTimes } from './tenderDetails';
 import { assessBalance, correctedBalanceRows, isOfferFinal, pricingClause } from './weightedOffer';
 import { uniqueLegalKeys } from './legalTexts';
 import { allExcludedHaveReasons } from './exclusionReasons';
@@ -29,6 +29,16 @@ const retenderRuns = (project: TenderProject, article: string): [Run, string] =>
   isThirdOrLaterAnnouncement(project)
     ? [strong('بإلغاء المناقصة وإعادة الإعلان عنها في السنة التقويمية اللاحقة'), ` استناداً إلى ضوابط رقم (2) ثالثاً/7 والمادة (20)/${article}.`]
     : [strong('بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان أو الدعوة'), ` استناداً إلى المادة (20)/${article}.`];
+
+/**
+ * توصية إعادة الإعلان لعدم ورود عطاءات أو لورود عطاء واحد في الإعلان الأول (المادة (20)/ثانياً، صياغة أسامة 2026-12-15):
+ * «توصي اللجنة بإعادة الإعلان (للمرة الثانية) وذلك لـ…» بحسب رقم الإعلان؛ أما الإعلان الثالث فما بعد فلا إعلان بعده في السنة
+ * التقويمية فتبقى صيغة الإلغاء والإعلان في السنة اللاحقة (ضوابط رقم (2) ثالثاً/7). رقم غير مُدخَل لا يُذكر ترتيبه
+ */
+const reannounceRuns = (project: TenderProject, reason: string): (Run | string)[] => {
+  if (isThirdOrLaterAnnouncement(project)) return [strong('بإلغاء المناقصة وإعادة الإعلان عنها في السنة التقويمية اللاحقة'), ` وذلك ${reason}، استناداً إلى ضوابط رقم (2) ثالثاً/7 والمادة (20)/ثانياً.`];
+  return [strong(`بإعادة الإعلان${reannounceTimes(project)}`), ` وذلك ${reason}، استناداً إلى المادة (20)/ثانياً.`];
+};
 
 interface BlockInput {
   project: TenderProject;
@@ -92,11 +102,11 @@ function recommendationBlocks({ project, rec, subject, exclusion, pricingText, a
   }
 
   if (rec.kind === 'retender' && rec.retenderReason === 'no-bids') {
-    return [para('لم يرد أي عطاء خلال مدة تقديم العطاءات، وعليه توصي لجنة التحليل ', ...retenderRuns(project, 'ثانياً'))];
+    return [para('لم يرد أي عطاء خلال مدة تقديم العطاءات، وعليه توصي لجنة التحليل ', ...reannounceRuns(project, 'لعدم ورود عطاءات'))];
   }
 
   if (rec.kind === 'retender' && rec.retenderReason === 'single-bid') {
-    return [para('ورد عطاء واحد فقط في الإعلان الأول، وعليه توصي لجنة التحليل ', ...retenderRuns(project, 'ثانياً'))];
+    return [para('ورد عطاء واحد فقط في الإعلان الأول، وعليه توصي لجنة التحليل ', ...reannounceRuns(project, 'لورود عطاء واحد في الإعلان الأول'))];
   }
 
   if (rec.kind === 'retender') {

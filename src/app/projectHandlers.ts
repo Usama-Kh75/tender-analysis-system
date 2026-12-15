@@ -16,6 +16,7 @@ import { CONTRACT_TYPES } from '../utils/contractTypes';
 import { BUDGET_TYPES } from '../utils/budgetTypes';
 import { saveCommitteeName } from '../utils/committeeName';
 import { normalizeStatusOrders, saveStatusOrders } from '../utils/statusOrders';
+import { withDefaultReadvertise } from './statusHandlers';
 import { TenderProject, ContractType, BudgetType, StatusOrder } from '../types/tender';
 
 interface ProjectHandlersArgs {
@@ -54,7 +55,8 @@ export function createProjectHandlers({
     const refNo = formatOrderNumber(referenceNumber) || `TND-${Date.now().toString().slice(-4)}`;
     const blank = createNewTenderProject({ title, referenceNumber: refNo, announcementNo, receivedAt, closingDate, contractType, budgetType, bidderNames, receivedBidsCount, beneficiaryEntity });
 
-    const newProj: TenderProject = {
+    // مناقصة تُنشأ بلا تحليل (عدد مستلم صفر، أو عطاء واحد في الإعلان الأول): موقفها الافتراضي «إعادة إعلان»
+    const newProj: TenderProject = withDefaultReadvertise({
       ...blank,
       auditLogs: [{
         id: `log-${Date.now()}`,
@@ -64,7 +66,7 @@ export function createProjectHandlers({
         details: `تم إنشاء المناقصة (${title}) بنجاح — نوع العقد: ${CONTRACT_TYPES[contractType].label} — نوع الموازنة: ${BUDGET_TYPES[budgetType].label}`
           + ` — الشركات: ${blank.bidders.map(b => b.name).join('، ')}`
       }]
-    };
+    }, false);
 
     setProjects(prev => [newProj, ...prev]);
     setActiveId(newProj.id);

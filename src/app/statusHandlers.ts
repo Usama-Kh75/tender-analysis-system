@@ -1,6 +1,8 @@
 import { addAuditLog } from '../utils/storageService';
-import { formatSheetDate, isValidDate, statusLine, validateStatusEntry } from '../utils/orderStatus';
-import { announcementLabel, receivedBidsCountError, receivedBidsText } from '../utils/tenderDetails';
+import { currentStatus, formatSheetDate, isValidDate, statusLine, validateStatusEntry } from '../utils/orderStatus';
+import { announcementLabel, receivedBidsCountError, receivedBidsText, withoutAnalysis } from '../utils/tenderDetails';
+import { localDate } from '../utils/localDate';
+import { readvertiseNote } from '../utils/statusPreset';
 import type { StatusEntry, TenderProject } from '../types/tender';
 
 export type StatusInput = Omit<StatusEntry, 'id' | 'recordedAt'>;
@@ -48,6 +50,21 @@ export function applyStatusEdit(log: StatusEntry[], id: string, input: StatusInp
 export function applyStatusDelete(log: StatusEntry[], id: string): { log: StatusEntry[]; old: StatusEntry } | null {
   const old = log.find(e => e.id === id);
   return old ? { log: log.filter(e => e.id !== id), old } : null;
+}
+
+/**
+ * الموقف الافتراضي لمناقصة بلا تحليل (لم ترد عطاءات، أو عطاء واحد في الإعلان الأول): «إعادة إعلان» يُسجَّل تلقائياً لحظة تصير المناقصة
+ * كذلك (قرار أسامة 2026-12-15)، ما لم يكن آخر موقف «إعادة إعلان» أصلاً. لا يُسجَّل إلا عند الانتقال من «بتحليل» إلى «بلا تحليل»،
+ * فما تغيّره اللجنة بعده بطلبها يبقى كما سجّلته. قيد واحد في السجل وقيد في سجل التدقيق؛ لا يمسّ أي حساب
+ */
+export function withDefaultReadvertise(next: TenderProject, wasWithoutAnalysis: boolean, today: string = localDate()): TenderProject {
+  if (wasWithoutAnalysis || !withoutAnalysis(next) || currentStatus(next)?.stage === 'readvertise') return next;
+  const r = applyStatusAdd(next.statusLog ?? [], { stage: 'readvertise', memoDate: today, note: readvertiseNote(next) });
+  if ('error' in r) return next;
+  return addAuditLog(
+    { ...next, statusLog: r.log, updatedAt: new Date().toISOString() },
+    'إضافة موقف للطلبية', `سُجّل الموقف الافتراضي تلقائياً: ${describeStatus(r.entry)}`, { newValue: describeStatus(r.entry) }
+  );
 }
 
 // معالجات موقف الطلبية: سجل فقط، لا تأثير على أي حساب. تعمل على أي مناقصة تُمرَّر (لا الحالية وحدها)،

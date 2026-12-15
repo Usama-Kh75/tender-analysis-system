@@ -8,7 +8,8 @@ import { CONTRACT_TYPES } from '../utils/contractTypes';
 import { BUDGET_TYPES } from '../utils/budgetTypes';
 import { exclusionThresholdOf } from '../utils/recommendation';
 import { formatSheetDate } from '../utils/orderStatus';
-import { announcementLabel, invitationTypeInfo } from '../utils/tenderDetails';
+import { announcementLabel, invitationTypeInfo, singleBidEligible, withoutAnalysis } from '../utils/tenderDetails';
+import { withDefaultReadvertise } from './statusHandlers';
 import { Bidder, BOQItem, TenderProject } from '../types/tender';
 import { EditContext } from './editContext';
 import { withoutBidderPrices } from './itemFields';
@@ -288,7 +289,28 @@ ${exclusionLock}`);
         + detailChange('عدد العطاءات المستلمة', rawCount(currentProject.receivedBidsCount), rawCount(updated.receivedBidsCount), true)
     );
 
-    saveProject(updatedProj);
+    // طلب تحليل العطاء الواحد لا يبقى إلا ما دامت شروط العطاء الواحد في الإعلان الأول قائمة؛ فإن زالت (عدد أو إعلان أو أسلوب) سقط الطلب
+    if (updatedProj.analyseSingleBid && !singleBidEligible(updatedProj)) {
+      const { analyseSingleBid: _drop, ...rest } = updatedProj;
+      void _drop;
+      updatedProj = rest as TenderProject;
+    }
+
+    // تصير بلا تحليل بهذا الحفظ (لم ترد عطاءات، أو عطاء واحد في الإعلان الأول): الموقف الافتراضي «إعادة إعلان»
+    saveProject(withDefaultReadvertise(updatedProj, withoutAnalysis(currentProject)));
+  };
+
+  // طلب اللجنة تحليل العطاء الواحد في الإعلان الأول بكشف سعره، أو إعادته إلى الأصل (لا يُكشف ولا يُحلَّل): بقيد واحد في السجل
+  const handleSetAnalyseSingleBid = (on: boolean) => {
+    if (!singleBidEligible(currentProject) || (currentProject.analyseSingleBid === true) === on) return;
+    let updatedProj: TenderProject = { ...currentProject, updatedAt: new Date().toISOString() };
+    if (on) updatedProj.analyseSingleBid = true; else delete updatedProj.analyseSingleBid;
+    updatedProj = addAuditLog(
+      updatedProj,
+      'تحليل العطاء الواحد',
+      on ? 'طلبت اللجنة إدخال سعر العطاء الواحد في الإعلان الأول وتحليله' : 'أُعيد العطاء الواحد في الإعلان الأول إلى الأصل: لا يُكشف سعره ولا يُحلَّل'
+    );
+    saveProject(withDefaultReadvertise(updatedProj, withoutAnalysis(currentProject)));
   };
 
   // تعديل عنوان المناقصة من رأسها: تسمية فقط، لا تمسّ أي حساب
@@ -325,6 +347,6 @@ ${exclusionLock}`);
 
   return {
     handleUpdateBidderName, handleAddNewBidder, handleAddExcludedBeforeAnalysis, handleDeleteBidder, handleResetAllBidders,
-    handleUpdateBidderStatus, handleSaveSettings, handleRenameProject, handleSaveBidValidity, selectBidder
+    handleUpdateBidderStatus, handleSaveSettings, handleSetAnalyseSingleBid, handleRenameProject, handleSaveBidValidity, selectBidder
   };
 }

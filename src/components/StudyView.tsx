@@ -17,7 +17,7 @@ import { unresolvedEmptyBidders } from '../utils/exclusionReasons';
 import { awardBlockers, needsAwardDialog } from '../utils/awardBlockers';
 import { LEGAL_TEXTS } from '../utils/legalTexts';
 import { thirdAnnouncementNote } from '../utils/budgetTypes';
-import { isThirdOrLaterAnnouncement, singleBidFirstAnnouncement, withoutAnalysis } from '../utils/tenderDetails';
+import { isThirdOrLaterAnnouncement, reannounceTimes, singleBidFirstAnnouncement, withoutAnalysis } from '../utils/tenderDetails';
 import { hasCompletePreferenceRecord, preferenceRecordOf } from '../utils/preferenceBasis';
 import { CandidatesCheckNote } from './CandidatesCheckNote';
 import { candidatesCheckDateOf } from '../utils/committeeRecords';
@@ -118,7 +118,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
               <div className="text-sm font-black text-slate-900 mt-0.5 leading-relaxed">
                 {single ? 'ورد عطاء واحد في الإعلان الأول' : 'لم ترد عطاءات'} — {isThirdOrLaterAnnouncement(project)
                   ? 'التوصية بإلغاء المناقصة وإعادة الإعلان عنها في السنة التقويمية اللاحقة (ضوابط رقم (2) ثالثاً/7، والمادة 20/ثانياً).'
-                  : 'التوصية بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان أو الدعوة (المادة 20/ثانياً).'}
+                  : `توصي اللجنة بإعادة الإعلان${reannounceTimes(project)} وذلك ${single ? 'لورود عطاء واحد في الإعلان الأول' : 'لعدم ورود عطاءات'} (المادة 20/ثانياً).`}
               </div>
               {savedEdit && (
                 <div className="text-xs font-bold text-indigo-800 mt-1">

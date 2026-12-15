@@ -27,7 +27,7 @@ test('إحالة: اسم أوطأ العطاءات ومبلغه', () => {
 test('بلا عطاءات: إعادة الإعلان بلا مبلغ، وفي الإعلان الثالث إلغاء وإعلان في السنة اللاحقة', () => {
   const none = tender('2 / 26 / 9002', { receivedBidsCount: 0, announcementNo: 1 });
   assert.match(coverSheetRecommendation(none), /لم ترد عطاءات/);
-  assert.match(coverSheetRecommendation(none), /إعادة الإعلان أو الدعوة/);
+  assert.match(coverSheetRecommendation(none), /إعادة الإعلان \(للمرة الثانية\)/);
   const third = tender('3 / 26 / 9003', { receivedBidsCount: 0, announcementNo: 3 });
   assert.match(coverSheetRecommendation(third), /إلغاء المناقصة وإعادة الإعلان عنها في السنة التقويمية اللاحقة/);
 });

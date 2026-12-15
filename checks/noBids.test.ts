@@ -50,7 +50,12 @@ test('التوصية: إعادة إعلان لعدم ورود عطاءات حت�
   assert.equal(rec.retenderReason, 'no-bids');
   const p = recommendationPieces(tender({ announcementNo: 1 }), tender().bidders[0]);
   assert.ok(p.systemText.includes('لم يرد أي عطاء'));
+  assert.ok(p.systemText.includes('توصي لجنة التحليل بإعادة الإعلان (للمرة الثانية) وذلك لعدم ورود عطاءات'));
   assert.ok(p.systemText.includes('المادة (20)/ثانياً'));
+  const second = recommendationPieces(tender({ announcementNo: 2 }), tender().bidders[0]);
+  assert.ok(second.systemText.includes('بإعادة الإعلان (للمرة الثالثة) وذلك لعدم ورود عطاءات'));
+  const unset = recommendationPieces(tender({ announcementNo: undefined }), tender().bidders[0]);
+  assert.ok(unset.systemText.includes('بإعادة الإعلان وذلك لعدم ورود عطاءات') && !unset.systemText.includes('للمرة'));
   assert.deepEqual(p.legalKeys, ['art20_2']);
   const third = recommendationPieces(tender({ announcementNo: 3 }), tender().bidders[0]);
   assert.ok(third.legalKeys.includes('art20_2') && third.legalKeys.includes('ann2_3_7'));

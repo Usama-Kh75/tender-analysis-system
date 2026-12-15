@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateBOQMetrics } from '../src/utils/calculations';
 import { createNewTenderProject } from '../src/utils/storageService';
-import { singleBidFirstAnnouncement, withoutAnalysis, noBidsReceived, bidCountsLabel, tenderDetailParts } from '../src/utils/tenderDetails';
+import { singleBidFirstAnnouncement, singleBidEligible, sanitizeAnalyseSingleBid, withoutAnalysis, noBidsReceived, bidCountsLabel, tenderDetailParts } from '../src/utils/tenderDetails';
 import { buildRecommendation } from '../src/utils/recommendation';
 import { recommendationPieces } from '../src/utils/recommendationText';
 import { stageStates, stageStep, nextStep, tenderPath } from '../src/utils/tenderPath';
 import { analysisPath } from '../src/utils/analysisPath';
 import { stageGuidance } from '../src/utils/stageGuidance';
 import { noBidsStatusPreset } from '../src/utils/statusPreset';
+import { withDefaultReadvertise } from '../src/app/statusHandlers';
 import type { Bidder, TenderProject } from '../src/types/tender';
 
 const priced = (id: string, amount: number): Bidder => {
@@ -68,6 +69,7 @@ test('التوصية ونصها ومفتاحها القانوني', () => {
   assert.equal(rec.retenderReason, 'single-bid');
   const t = recommendationPieces(p, p.bidders[0]);
   assert.ok(t.systemText.includes('ورد عطاء واحد فقط في الإعلان الأول'));
+  assert.ok(t.systemText.includes('توصي لجنة التحليل بإعادة الإعلان (للمرة الثانية) وذلك لورود عطاء واحد في الإعلان الأول'));
   assert.ok(t.systemText.includes('المادة (20)/ثانياً'));
   assert.ok(!t.systemText.includes('السعر') && !t.systemText.includes('مبلغ'));
   assert.deepEqual(t.legalKeys, ['art20_2']);
@@ -99,4 +101,37 @@ test('مبالغ مخزَّنة لا تنتج تلميحات تدقيق في ت�
   p.bidders = [priced('A', 900)];
   p.bidders[0].items[0].hasMathError = true;
   assert.equal(stageGuidance(p, 'bids').some(g => g.key === 'art10_1_n' || g.key === 'ann4_5_b2'), false);
+});
+
+test('طلب اللجنة تحليل العطاء الواحد: يُحلَّل كأي عطاء ما دامت الشروط قائمة، ويسقط بزوالها', () => {
+  const p = tender({ analyseSingleBid: true });
+  p.bidders = [priced('A', 900)];
+  assert.equal(singleBidEligible(p), true);
+  assert.equal(singleBidFirstAnnouncement(p), false);
+  assert.equal(withoutAnalysis(p), false);
+  assert.equal(tenderPath(p).bids.entered, 1);
+  assert.notEqual(buildRecommendation(p).retenderReason, 'single-bid');
+  // الأصل بلا طلب: لا يُحلَّل
+  assert.equal(singleBidFirstAnnouncement(tender()), true);
+  // التنظيف عند التحميل: غير true يُحذف، وtrue يبقى
+  assert.equal('analyseSingleBid' in sanitizeAnalyseSingleBid({ ...tender(), analyseSingleBid: false } as TenderProject), false);
+  assert.equal(sanitizeAnalyseSingleBid(tender({ analyseSingleBid: true })).analyseSingleBid, true);
+});
+
+test('الموقف الافتراضي «إعادة إعلان» يُسجَّل عند الانتقال إلى بلا تحليل فقط، ولا يتكرر ولا يُلغي ما غيّرته اللجنة', () => {
+  const before = tender({ receivedBidsCount: undefined });
+  const after = tender({ id: before.id });
+  const r = withDefaultReadvertise(after, false, '2026-12-16');
+  assert.equal(r.statusLog?.at(-1)?.stage, 'readvertise');
+  assert.equal(r.statusLog?.at(-1)?.note, 'لورود عرض وحيد');
+  assert.equal(r.statusLog?.at(-1)?.memoDate, '2026-12-16');
+  assert.equal(r.auditLogs.at(-1)?.action, 'إضافة موقف للطلبية');
+  // كان بلا تحليل أصلاً: لا تسجيل
+  assert.equal(withDefaultReadvertise(after, true, '2026-12-16').statusLog, after.statusLog);
+  // آخر موقف إعادة إعلان أصلاً: لا تكرار
+  assert.equal(withDefaultReadvertise(r, false).statusLog?.length, r.statusLog?.length);
+  // مناقصة بتحليل: لا تسجيل
+  assert.equal(withDefaultReadvertise(tender({ receivedBidsCount: 2 }), false).statusLog, undefined);
+  // لم ترد عطاءات: ملاحظة «لم ترد عروض»
+  assert.equal(withDefaultReadvertise(tender({ receivedBidsCount: 0 }), false).statusLog?.at(-1)?.note, 'لم ترد عروض');
 });

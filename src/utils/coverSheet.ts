@@ -1,7 +1,7 @@
 import type { TenderProject } from '../types/tender';
 import { formatCurrency } from './calculations';
 import { buildRecommendation } from './recommendation';
-import { isThirdOrLaterAnnouncement } from './tenderDetails';
+import { isThirdOrLaterAnnouncement, reannounceTimes } from './tenderDetails';
 import { compareOrderNumbers } from './orderNumber';
 
 /**
@@ -36,8 +36,11 @@ export function coverSheetRecommendation(project: TenderProject): string {
       const reason = rec.retenderReason === 'no-bids' ? 'لم ترد عطاءات: '
         : rec.retenderReason === 'single-bid' ? 'ورد عطاء واحد في الإعلان الأول: '
         : '';
+      // لعدم ورود عطاءات أو لورود عطاء واحد: «إعادة الإعلان (للمرة الثانية)» كما في المحضر (recommendationText.ts)
+      const direct = rec.retenderReason === 'no-bids' || rec.retenderReason === 'single-bid';
       return reason + (isThirdOrLaterAnnouncement(project)
         ? 'إلغاء المناقصة وإعادة الإعلان عنها في السنة التقويمية اللاحقة'
+        : direct ? `إعادة الإعلان${reannounceTimes(project)}`
         : 'عرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان أو الدعوة');
     }
     default:

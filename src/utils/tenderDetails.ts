@@ -90,11 +90,30 @@ export const noBidsReceived = (project: TenderProject): boolean =>
  * مستنتجة ولا تُخزَّن
  */
 export const singleBidFirstAnnouncement = (project: TenderProject): boolean =>
+  singleBidEligible(project) && project.analyseSingleBid !== true;
+
+/**
+ * شروط العطاء الواحد في الإعلان الأول من غير طلب اللجنة التحليل: الأصل أن لا يُكشف سعره ولا يُحلَّل، فإن طلبت اللجنة
+ * إدخال السعر (analyseSingleBid، من بطاقة تبويب العطاءات) حُلِّل كأي عطاء. مستنتجة ولا تُخزَّن
+ */
+export const singleBidEligible = (project: TenderProject): boolean =>
   project.receivedBidsCount === 1 && project.announcementNo === 1 && project.invitationType !== 'singleSource'
   && project.bidders.filter(b => !isPlaceholderBidder(project, b)).length <= 1;
 
+/** عند التحميل: analyseSingleBid لا يبقى إلا إن كان true تماماً (بلا تغيير updatedAt ولا قيد سجل) */
+export const sanitizeAnalyseSingleBid = (project: TenderProject): TenderProject => {
+  if (project.analyseSingleBid === undefined || project.analyseSingleBid === true) return project;
+  const { analyseSingleBid: _drop, ...rest } = project;
+  void _drop;
+  return rest as TenderProject;
+};
+
 /** مناقصة بلا تحليل تجاري: لم ترد عطاءات، أو عطاء واحد في الإعلان الأول لا يُكشف سعره. التوصية في الحالتين إعادة الإعلان (المادة (20)/ثانياً) */
 export const withoutAnalysis = (project: TenderProject): boolean => noBidsReceived(project) || singleBidFirstAnnouncement(project);
+
+/** ترتيب إعادة الإعلان بحسب رقم الإعلان: « (للمرة الثانية)» بعد الأول، و« (للمرة الثالثة)» بعد الثاني؛ فارغ إن لم يُدخَل الرقم أو بلغ الثالث (لا إعلان بعده في السنة التقويمية) */
+export const reannounceTimes = (project: Pick<TenderProject, 'announcementNo'>): string =>
+  project.announcementNo === 1 ? ' (للمرة الثانية)' : project.announcementNo === 2 ? ' (للمرة الثالثة)' : '';
 
 /** مجهزون مسجَّلون غير الحامل: يُعدّون في الدراسة والعدّاد، ولا يمنع تسجيلَ الصفر منهم إلا من له مبالغ أو سجل */
 export const registeredBiddersCount = (project: TenderProject): number =>
