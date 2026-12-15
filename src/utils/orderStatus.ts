@@ -126,8 +126,33 @@ export function formatSheetDate(iso?: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 }
 
+/**
+ * لون صف الكشف بحسب الموقف الحالي (عرض فقط، طلب أسامة 2026-12-15): المحالة أخضر، وإعادة الإعلان بنفسجي،
+ * وما لم يُنجز بعد (التحليل وما قبل الإحالة) أزرق فاتح؛ و«إجراء آخر» (ومنه الملغاة) أو بلا موقف بلا لون.
+ */
+export type StatusTone = 'referred' | 'readvertise' | 'inProgress' | 'none';
+
+const REFERRED_STAGES: StatusStage[] = ['referred', 'sentToContracts'];
+const IN_PROGRESS_STAGES: StatusStage[] = ['analysis', 'awaitingBidders', 'audit', 'returnedFromAudit', 'reviewCommittee', 'referralPending'];
+
+export function stageTone(stage: string | undefined): StatusTone {
+  if (!stage || !isStage(stage)) return 'none';
+  if (REFERRED_STAGES.includes(stage)) return 'referred';
+  if (stage === 'readvertise') return 'readvertise';
+  return IN_PROGRESS_STAGES.includes(stage) ? 'inProgress' : 'none';
+}
+
+/** ألوان الصفوف: صنف Tailwind للشاشة والطباعة، ولون خلفية Excel (ARGB) */
+export const TONE_STYLES: Record<Exclude<StatusTone, 'none'>, { label: string; className: string; excel: string }> = {
+  referred: { label: 'محالة', className: 'bg-emerald-100', excel: 'FFD1FAE5' },
+  readvertise: { label: 'إعادة إعلان', className: 'bg-violet-100', excel: 'FFEDE9FE' },
+  inProgress: { label: 'قيد التحليل والإجراءات قبل الإحالة', className: 'bg-sky-100', excel: 'FFE0F2FE' }
+};
+
 export interface StatusSheetRow {
   no: number;
+  /** لون الصف من الموقف الحالي (عرض فقط) */
+  tone: StatusTone;
   kind: 'tender' | 'order';
   id: string;
   referenceNumber: string;
@@ -221,6 +246,7 @@ export function statusSheetRows(projects: TenderProject[], orders: StatusOrder[]
       hiddenPrevious: older.filter(o => o.item.hiddenAsPrevious === true).length,
       hiddenPreviousIds: older.filter(o => o.item.hiddenAsPrevious === true).map(o => ({ kind: o.kind, id: o.item.id })),
       no: i + 1,
+      tone: stageTone(s?.stage),
       kind,
       id: p.id,
       referenceNumber: p.referenceNumber ?? '',

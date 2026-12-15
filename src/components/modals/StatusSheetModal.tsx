@@ -5,7 +5,7 @@ import type { StatusOrder, TenderProject } from '../../types/tender';
 import type { createStatusHandlers } from '../../app/statusHandlers';
 import type { createStatusOrderHandlers } from '../../app/statusOrderHandlers';
 import { StatusRowEditor } from './StatusRowEditor';
-import { statusSheetRows, formatSheetDate, type StatusSortKey } from '../../utils/orderStatus';
+import { statusSheetRows, formatSheetDate, TONE_STYLES, type StatusSortKey } from '../../utils/orderStatus';
 import {
   exportStatusSheetToExcel, statusSheetTitle, STATUS_COLUMNS, defaultStatusColumns, shownStatusColumns
 } from '../../utils/statusSheetExcel';
@@ -50,6 +50,7 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
   const effectiveAsOf = dateMissing ? localDate() : asOf;
   const activeCols = chosenCols ?? new Set(defaultStatusColumns(rows));
   const cols = shownStatusColumns(activeCols);
+  const legendTones = (['referred', 'readvertise', 'inProgress'] as const).filter(t => rows.some(r => r.tone === t));
   const toggleCol = (key: OptionalStatusColumnKey) => {
     const next = new Set(activeCols);
     if (next.has(key)) next.delete(key); else next.add(key);
@@ -80,7 +81,7 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
       role="dialog" aria-modal="true" aria-label="كشف موقف الطلبيات"
     >
       {/* الصفحة أفقية للطباعة */}
-      <style>{'@media print { @page { size: A4 landscape; margin: 12mm; } .status-sheet-head th { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }'}</style>
+      <style>{'@media print { @page { size: A4 landscape; margin: 12mm; } .status-sheet-head th, .status-sheet-body tr, .status-sheet-legend span { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }'}</style>
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[95vh] flex flex-col overflow-hidden print:max-w-none print:max-h-none print:overflow-visible print:rounded-none print:shadow-none print:border-0 print:block">
 
         {/* العنوان وزر الإغلاق في سطر، والأدوات تحته: فلا يهبط الإغلاق مع التفاف الأدوات.
@@ -184,9 +185,9 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="status-sheet-body">
                 {rows.map(r => (
-                  <tr key={`${r.kind}-${r.id}`} className="break-inside-avoid">
+                  <tr key={`${r.kind}-${r.id}`} className={`break-inside-avoid${r.tone !== 'none' ? ` ${TONE_STYLES[r.tone].className}` : ''}`}>
                     {cols.map(c => (
                       <td key={c.key} className={`${c.align === 'center' ? `${cell} text-center` : cell}${c.key === 'referenceNumber' ? ' whitespace-nowrap' : c.key === 'action' || c.key === 'note' ? ' whitespace-pre-line' : ''}`}>
                         {c.key === 'no' || c.key === 'announcement' ? r[c.key] : c.align === 'center' ? <bdi>{r[c.key]}</bdi> : r[c.key]}
@@ -236,6 +237,16 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
               رُفع {hiddenIds.length} من المواقف السابقة —{' '}
               <button type="button" onClick={restoreHidden} className="font-bold text-indigo-700 hover:underline cursor-pointer">إعادة إظهارها</button>
             </p>
+          )}
+          {legendTones.length > 0 && (
+            <div className="status-sheet-legend break-inside-avoid flex items-center gap-3 flex-wrap pt-3 text-[11px] text-slate-700" aria-label="دلالة ألوان الصفوف">
+              {legendTones.map(t => (
+                <span key={t} className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={`inline-block w-4 h-3 border border-slate-300 ${TONE_STYLES[t].className}`} />
+                  {TONE_STYLES[t].label}
+                </span>
+              ))}
+            </div>
           )}
           {rows.length > 0 && (
             <div className="break-inside-avoid break-before-avoid flex justify-end pt-8 text-center text-xs font-bold">
