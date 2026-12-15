@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X, FolderOpen, Plus, Trash2, FileDown, ClipboardList } from 'lucide-react';
 import type { TenderProject } from '../../types/tender';
 import { formatNumber, formatPercent } from '../../utils/calculations';
@@ -8,6 +8,7 @@ import { contractTypeInfo } from '../../utils/contractTypes';
 import { noBidsReceived, tenderDetailParts, announcementLabel } from '../../utils/tenderDetails';
 import { savedRecommendationEdit } from '../../utils/recommendationText';
 import { currentStatus, statusLine } from '../../utils/orderStatus';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface ProjectsBrowserModalProps {
   isOpen: boolean;
@@ -45,6 +46,8 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
   onExportRecommendationEdits,
   onOpenStatusSheet
 }) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
   const editedCount = projects.filter(p => savedRecommendationEdit(p)).length;
 
@@ -54,6 +57,7 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="projects-browser-title"

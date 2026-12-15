@@ -1,10 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, MapPin } from 'lucide-react';
 import type { StatusBranch, StatusEntry, StatusStage } from '../../types/tender';
 import { branchesOf, BRANCH_LABELS, STAGE_LABELS, STAGE_ORDER, formatSheetDate, statusLine, statusText } from '../../utils/orderStatus';
 import { localDate } from '../../utils/localDate';
 import type { StatusInput } from '../../app/statusHandlers';
 import { WINNER_DETAIL_STAGES } from '../../utils/statusPreset';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface OrderStatusModalProps {
   isOpen: boolean;
@@ -47,13 +48,9 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
 
   const stageRef = useRef<HTMLSelectElement>(null);
 
-  // Escape يغلق النافذة، كما تُغلق بزر الإغلاق
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  // Escape يغلق النافذة كزر الإغلاق، ويدور Tab داخلها؛ وفوق كشف الموقف (stacked) يصل المفتاحان لها وحدها
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen, onEscape: onClose });
 
   if (!isOpen) return null;
 
@@ -117,7 +114,7 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
   };
 
   return (
-    <div className={`fixed inset-0 ${stacked ? 'z-[60] print:hidden' : 'z-50'} bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4`} role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={dialogRef} className={`fixed inset-0 ${stacked ? 'z-[60] print:hidden' : 'z-50'} bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4`} role="dialog" aria-modal="true" aria-label={title}>
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
 
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">

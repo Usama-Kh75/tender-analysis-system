@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, History, Search, User, Clock, ShieldCheck, ArrowRight } from 'lucide-react';
 import { AuditLogEntry } from '../../types/tender';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface AuditTrailModalProps {
   isOpen: boolean;
@@ -15,6 +16,8 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
 
   const filteredLogs = logs.filter(log => 
@@ -24,7 +27,8 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog" aria-modal="true" aria-labelledby="audit-trail-title">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
@@ -34,7 +38,7 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
               <History className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+              <h2 id="audit-trail-title" className="text-base sm:text-lg font-bold flex items-center gap-2">
                 سجل التتبع والتدقيق التاريخي (Full Audit Trail)
                 <span className="bg-amber-500/30 text-amber-300 text-xs px-2 py-0.5 rounded-full font-mono">
                   {logs.length} عمليات مسجلة

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, Plus, Minus, FileStack } from 'lucide-react';
 import type { BOQItem } from '../../types/tender';
 import { resolvePageStarts, resolvePageNumbers, pagesFromStarts, startItemNos, startPages, previewPageRanges } from '../../utils/pageSummary';
 import { formatNumber } from '../../utils/calculations';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface Props {
   isOpen: boolean;
@@ -25,6 +26,8 @@ export const PageBreaksModal: React.FC<Props> = ({ isOpen, onClose, items, bidde
       ? itemNos.map((itemNo, k) => ({ page: String(pageNos[k]), itemNo }))
       : [{ page: '1', itemNo: String(items[0]?.itemNo ?? '1') }];
   });
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
 
   const starts = resolvePageStarts(items, rows.map(r => r.itemNo));
@@ -42,7 +45,7 @@ export const PageBreaksModal: React.FC<Props> = ({ isOpen, onClose, items, bidde
   });
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="فواصل الصفحات">
+    <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="فواصل الصفحات">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="p-4 bg-slate-950 text-white flex items-center justify-between">
           <div className="flex items-center gap-2 font-bold"><FileStack className="w-5 h-5 text-amber-400" /> فواصل صفحات عطاء ({bidderName})</div>

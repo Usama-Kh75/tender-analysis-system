@@ -16,6 +16,7 @@ import { recommendationPieces, recommendationEditChanges, savedRecommendationEdi
 import { LegalTextsList, ThresholdBasisSentence } from '../LegalTexts';
 import { dissentBlock, cleanDissentNote } from '../../utils/committeeRecords';
 import { LEGAL_TEXTS } from '../../utils/legalTexts';
+import { useDialogFocus } from '../../app/useDialogFocus';
 import { bidBondReasonConflicts, reasonedExclusions, exclusionLegalKeys, exclusionLegalLabels, needsOpinionSource, reasonLine } from '../../utils/exclusionReasons';
 
 interface PrintReportModalProps {
@@ -95,6 +96,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
     onDissentDirtyChange?.(dissentDirty);
     return () => onDissentDirtyChange?.(false);
   }, [dissentDirty, onDissentDirtyChange]);
+  // التركيز يدخل المعاينة ويدور Tab داخلها ويعود عند الإغلاق؛ وEscape في EscapeCloses أدناه لأن معالجه يُعرَّف بعد الخروج المبكر
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
 
   // المحرر لا يُطبع: يُطبع المحفوظ وحده، فيُنبَّه قبل الطباعة إن بقي فيه ما لم يُحفظ
@@ -202,7 +206,8 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   // يُعرض في body مباشرة (لا داخل شجرة الواجهة) فتخفي قاعدة الطباعة في index.css بقية النظام،
   // ويُطبع المحضر وحده بطوله الكامل بدل أن يُقص عند حد النافذة ويتكرر فوق الواجهة
   return createPortal(
-    <div className="print-report-portal fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:block print:bg-white print:p-0 print:backdrop-blur-none">
+    <div ref={dialogRef} className="print-report-portal fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:block print:bg-white print:p-0 print:backdrop-blur-none"
+      role="dialog" aria-modal="true" aria-label="معاينة وطباعة محضر التحليل">
       <EscapeCloses onEscape={handleEscape} />
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[95vh] flex flex-col overflow-hidden print:max-w-none print:max-h-none print:overflow-visible print:rounded-none print:shadow-none print:border-0 print:block">
         

@@ -1,8 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Printer } from 'lucide-react';
 import type { Bidder, TenderProject } from '../../types/tender';
 import { correctionNoticeRows } from '../../utils/correctionNotice';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface CorrectionNoticeModalProps {
   isOpen: boolean;
@@ -17,12 +18,8 @@ const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 3 
 // إشعار تصحيح المجهز للتوقيع (A4 عمودي): ضوابط رقم (4) خامساً/ب/3. وثيقة بصيغة المحضر بلا ترقيم ولا تاريخ مطبوع،
 // فالتاريخ والتوقيع والختم بخط اليد. للعرض والطباعة فقط، ولا يغيّر بيانات المناقصة
 export const CorrectionNoticeModal: React.FC<CorrectionNoticeModalProps> = ({ isOpen, onClose, project, bidder }) => {
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen, onEscape: onClose });
 
   if (!isOpen) return null;
 
@@ -32,6 +29,7 @@ export const CorrectionNoticeModal: React.FC<CorrectionNoticeModalProps> = ({ is
 
   return createPortal(
     <div
+      ref={dialogRef}
       className="print-report-portal fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:block print:bg-white print:p-0 print:backdrop-blur-none"
       role="dialog" aria-modal="true" aria-label="إشعار بالتصحيح الحسابي"
     >

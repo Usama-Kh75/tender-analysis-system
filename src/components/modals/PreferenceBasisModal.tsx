@@ -5,6 +5,7 @@ import type { Bidder, PreferenceRecord, TenderProject } from '../../types/tender
 import { preferenceInitiativeTypes, preferenceReference } from '../../utils/contractTypes';
 import { parseInitiativeValue, preferenceRecordOf } from '../../utils/preferenceBasis';
 import { LEGAL_TEXTS } from '../../utils/legalTexts';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface Props {
   project: TenderProject;
@@ -56,16 +57,8 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
 
   useEffect(() => { dirtyRef.current = dirty; onDirtyChange(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') requestClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [requestClose]);
-  useEffect(() => {
-    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
-    return () => { if (prev && prev.isConnected) prev.focus(); };
-  }, []);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { initialFocus: closeRef, onEscape: requestClose });
 
   // أي تعديل يُسقط رسالة الخطأ السابقة، فلا تبقى أمام اللجنة وهي تصحّح الحقل
   const patch = (id: string, fn: (d: Draft) => Draft) => { setError(null); setDrafts(s => ({ ...s, [id]: fn(s[id]) })); };
@@ -106,7 +99,7 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
   const legal = pref.legalKey ? LEGAL_TEXTS[pref.legalKey] : undefined;
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print"
+    <div ref={dialogRef} className="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print"
       role="dialog" aria-modal="true" aria-labelledby="pref-basis-title">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">

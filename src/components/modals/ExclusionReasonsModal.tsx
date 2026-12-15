@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Gavel, Plus, Trash2 } from 'lucide-react';
 import type { Bidder, ExclusionReason, TechnicalOpinion, TenderProject } from '../../types/tender';
@@ -7,6 +7,7 @@ import {
 } from '../../utils/exclusionReasons';
 import { bidBondExempt } from '../../utils/tenderDetails';
 import { LEGAL_TEXTS } from '../../utils/legalTexts';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface ExclusionReasonsModalProps {
   project: TenderProject;
@@ -41,39 +42,9 @@ export const ExclusionReasonsModal: React.FC<ExclusionReasonsModalProps> = ({ pr
   };
 
   // التركيز يدخل النافذة عند فتحها، ويدور Tab داخلها، ويعود إلى ما فتحها عند إغلاقها
-  const panelRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
-    const onTab = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab' || !panelRef.current) return;
-      const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
-      )).filter(el => el.getClientRects().length > 0);
-      if (!items.length) return;
-      const first = items[0], last = items[items.length - 1];
-      const active = document.activeElement;
-      if (!panelRef.current.contains(active)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
-      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onTab);
-    return () => {
-      document.removeEventListener('keydown', onTab);
-      if (prev && prev.isConnected) prev.focus();
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (dirty && !window.confirm('في النافذة تعديل لم يُحفظ. أتتخلى عنه؟')) return;
-      onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [dirty, onClose]);
+  useDialogFocus(dialogRef, { initialFocus: closeRef, onEscape: requestClose });
 
   const update = (i: number, patch: Partial<ExclusionReason>) => {
     setError(null);
@@ -105,10 +76,11 @@ export const ExclusionReasonsModal: React.FC<ExclusionReasonsModalProps> = ({ pr
 
   return createPortal(
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print"
       role="dialog" aria-modal="true" aria-labelledby="exclusion-reasons-title"
     >
-      <div ref={panelRef} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-rose-500/20 text-rose-300 rounded-lg"><Gavel className="w-5 h-5" /></div>

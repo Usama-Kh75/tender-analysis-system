@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Users } from 'lucide-react';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface CommitteeNameModalProps {
   // required: يظهر تلقائياً عند أول فتح بلا اسم محفوظ، فلا إغلاق ولا إلغاء؛ edit: تعديل الاسم الحالي ويُغلق بلا حفظ
@@ -16,12 +17,9 @@ export const CommitteeNameModal: React.FC<CommitteeNameModalProps> = ({ mode, in
   const canSave = name.trim() !== '';
   const required = mode === 'required';
 
-  useEffect(() => {
-    if (required) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [required, onClose]);
+  // التركيز في حقل الاسم (autoFocus)، ويدور Tab داخل النافذة، وEscape يغلق في التعديل وحده: الإلزامية لا تُغلق
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { onEscape: required ? undefined : onClose });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,6 +34,7 @@ export const CommitteeNameModal: React.FC<CommitteeNameModalProps> = ({ mode, in
 
   return createPortal(
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print"
       role="dialog" aria-modal="true" aria-labelledby="committee-name-title"
     >

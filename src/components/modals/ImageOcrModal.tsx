@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useDialogFocus } from '../../app/useDialogFocus';
 import {
   X,
   Upload,
@@ -600,10 +601,14 @@ export const ImageOcrModal: React.FC<ImageOcrModalProps> = ({
   };
 
   // الخروج المبكر هنا لا في أول المكوّن: كل الخطافات (ومنها useEffect التسليم أعلاه) قبله
+  // التركيز يدخل النافذة ويدور Tab داخلها ويعود إلى ما فتحها؛ لا Escape: فيها قراءة قد تكلّف مالاً ومعاينة لم تُدرج
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-200">
+    <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 animate-in fade-in duration-200"
+      role="dialog" aria-modal="true" aria-labelledby="image-ocr-title">
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
         
         {/* Modal Header */}
@@ -613,7 +618,7 @@ export const ImageOcrModal: React.FC<ImageOcrModalProps> = ({
               <Sparkles className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black flex items-center gap-2">
+              <h2 id="image-ocr-title" className="text-base sm:text-lg font-black flex items-center gap-2">
                 <span>استخراج جداول العطاءات من الصور والمستندات (OCR / AI)</span>
               </h2>
               <p className="text-xs text-slate-400">

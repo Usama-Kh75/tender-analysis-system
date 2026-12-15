@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { RefreshCw, Sparkles, X } from 'lucide-react';
 import { APP_VERSION, CHANGELOG, changesSince, compareVersions, versionLabel } from '../changelog';
 import { applyUpdate, getAvailableUpdate, subscribeUpdate } from '../pwa';
 import { RESUMED_STATE, clearResumeState, saveResumeState, type ResumeState } from '../resume';
+import { useDialogFocus } from '../app/useDialogFocus';
 
 // آخر إصدار رآه المستخدم في هذا المتصفح — لعرض «ما الجديد» مرة واحدة بعد كل تحديث
 const SEEN_KEY = 'tender_analysis_last_seen_version';
@@ -87,12 +88,9 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ manualOpen, onManual
   };
 
   const dialogOpen = entries.length > 0;
-  useEffect(() => {
-    if (!dialogOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+  // «حسناً» تأخذ التركيز (autoFocus)، ويدور Tab داخل النافذة، وEscape يغلقها، ويعود التركيز إلى ما كان عليه
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: dialogOpen, onEscape: close });
 
   return (
     <>
@@ -125,6 +123,7 @@ export const UpdateNotice: React.FC<UpdateNoticeProps> = ({ manualOpen, onManual
       {entries.length > 0 && (
         <div className="no-print fixed inset-0 z-[70] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="whats-new-title"

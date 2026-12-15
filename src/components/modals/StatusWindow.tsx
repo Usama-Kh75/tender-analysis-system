@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import type { TenderProject } from '../../types/tender';
 import type { StatusInput } from '../../app/statusHandlers';
 import { OrderStatusPanel } from '../OrderStatusPanel';
 import type { StatusFormPreset } from '../../utils/statusPreset';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface StatusWindowProps {
   isOpen: boolean;
@@ -41,26 +42,14 @@ export const StatusWindow: React.FC<StatusWindowProps> = ({
     then?.();
   }, [onClose]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') requestClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, requestClose]);
-
   const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!isOpen) return;
-    handoffRef.current = false;
-    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
-    return () => { if (!handoffRef.current && prev && prev.isConnected) prev.focus(); };
-  }, [isOpen]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen, initialFocus: closeRef, handoff: handoffRef, onEscape: () => requestClose() });
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:hidden" role="dialog" aria-modal="true" aria-labelledby="status-window-title">
+    <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:hidden" role="dialog" aria-modal="true" aria-labelledby="status-window-title">
       <div className="bg-slate-50 rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">

@@ -5,6 +5,7 @@ import { parseArabicNumber } from '../../utils/calculations';
 import { auditRowAmounts } from '../../utils/bidderAuditEngine';
 import { estimateMergeConfirmText, EstimateTableRow, planEstimateMerge } from '../../utils/estimateMerge';
 import { ImportMode } from './SmartTableImportModal';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 // إدخال يدوي من الورقة للعطاءات ذات الفقرات القليلة (بلا قراءة آلية مدفوعة). لا يكتب شيئاً بنفسه: يبني
 // Partial<BOQItem>[] ويمرّره إلى handleApplyExtractedItems بالمسار نفسه (الكمية المشتركة، هوية الفقرة، دمج الكلفة
@@ -87,12 +88,9 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ isOpen, onCl
     bodyRef.current?.querySelector<HTMLInputElement>(`[data-r="${p.r}"][data-c="${p.c}"]:not(:disabled)`)?.focus();
   }, [rows.length]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') closeRef.current(); };
-    document.addEventListener('keydown', h);
-    return () => document.removeEventListener('keydown', h);
-  }, [isOpen]);
+  // التركيز يدخل النافذة ويدور Tab داخلها؛ Escape يمرّ بدالة الإغلاق التي تسأل عن المدخلات غير المحفوظة
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen, onEscape: () => closeRef.current() });
 
   const live = useMemo(() => {
     let total = 0, priced = 0;
@@ -211,7 +209,7 @@ export const ManualEntryModal: React.FC<ManualEntryModalProps> = ({ isOpen, onCl
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="manual-entry-title" className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="manual-entry-title" className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
         <div className="p-5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-indigo-600 rounded-2xl shadow-md"><Keyboard className="w-6 h-6" /></div>

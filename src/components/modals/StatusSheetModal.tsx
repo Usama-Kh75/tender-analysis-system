@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Printer, FileSpreadsheet, Plus } from 'lucide-react';
 import type { StatusOrder, TenderProject } from '../../types/tender';
@@ -11,6 +11,7 @@ import {
 } from '../../utils/statusSheetExcel';
 import type { OptionalStatusColumnKey } from '../../utils/statusSheetExcel';
 import { localDate } from '../../utils/localDate';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface StatusSheetModalProps {
   isOpen: boolean;
@@ -37,13 +38,9 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
   // اختيار الأعمدة الاختيارية: null = الافتراضي (ما فيه بيانات). يُعاد عند كل فتح لأن App يركّب الكشف بمفتاح يتغير مع فتحه
   const [chosenCols, setChosenCols] = useState<Set<OptionalStatusColumnKey> | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    // والمحرر مفتوح فهو الذي يستجيب لـ Escape وحده
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !editing) onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose, editing]);
+  // والمحرر مفتوح فوقه فهو الذي يستجيب لـ Escape وTab وحده (النافذة العليا)
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen, onEscape: onClose });
 
   if (!isOpen) return null;
 
@@ -78,6 +75,7 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
 
   return createPortal(
     <div
+      ref={dialogRef}
       className="print-report-portal fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:static print:block print:bg-white print:p-0 print:backdrop-blur-none"
       role="dialog" aria-modal="true" aria-label="كشف موقف الطلبيات"
     >

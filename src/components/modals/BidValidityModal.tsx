@@ -4,6 +4,7 @@ import type { Bidder, TenderProject } from '../../types/tender';
 import { toLatinDigits } from '../../utils/calculations';
 import { bidExpiry, isValidityDays, MAX_VALIDITY_DAYS } from '../../utils/bidValidity';
 import { formatSheetDate } from '../../utils/orderStatus';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface BidValidityModalProps {
   project: TenderProject;
@@ -29,17 +30,8 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
-  useEffect(() => {
-    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    daysRef.current?.focus();
-    return () => { if (prev && prev.isConnected) prev.focus(); };
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { initialFocus: daysRef, onEscape: onClose });
 
   const preview = bidExpiry(project, { ...bidder, validityDays: daysError ? undefined : daysNum, validityExtendedTo: extended || undefined });
   const hasClosing = !!formatSheetDate(project.closingDate);
@@ -52,7 +44,7 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:hidden" role="dialog" aria-modal="true" aria-labelledby="bid-validity-title">
+    <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:hidden" role="dialog" aria-modal="true" aria-labelledby="bid-validity-title">
       <form onSubmit={submit} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">

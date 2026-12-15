@@ -5,6 +5,7 @@ import type { AwardBlockers } from '../../utils/awardBlockers';
 import { LEGAL_TEXTS, type LegalKey } from '../../utils/legalTexts';
 import { itemsCountText, itemsWithErrorsText } from '../../utils/arabicCount';
 import { formatCurrency } from '../../utils/calculations';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface AwardBlockersModalProps {
   chosenName: string;
@@ -68,17 +69,8 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
     onClose();
   }, [onClose]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') requestClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [requestClose]);
-  useEffect(() => {
-    handoffRef.current = false;
-    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeRef.current?.focus();
-    return () => { if (!handoffRef.current && prev && prev.isConnected) prev.focus(); };
-  }, []);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { initialFocus: closeRef, handoff: handoffRef, onEscape: requestClose });
   useEffect(() => { reasonRef.current = reason; onDirtyChange(reason.trim() !== ''); }, [reason, onDirtyChange]);
   useEffect(() => () => onDirtyChange(false), [onDirtyChange]);
 
@@ -92,7 +84,7 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
   const reasonMissing = !!notLowest && reason.trim() === '';
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print"
+    <div ref={dialogRef} className="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print"
       role="dialog" aria-modal="true" aria-labelledby="award-blockers-title">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">

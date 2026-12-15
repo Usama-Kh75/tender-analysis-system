@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, FolderPlus } from 'lucide-react';
 import type { ContractType, BudgetType } from '../../types/tender';
 import { CONTRACT_TYPES, CONTRACT_TYPE_ORDER } from '../../utils/contractTypes';
@@ -6,6 +6,7 @@ import { BUDGET_TYPES, BUDGET_TYPE_ORDER } from '../../utils/budgetTypes';
 import { ANNOUNCEMENT_ORDER, announcementLabel } from '../../utils/tenderDetails';
 import { localDate } from '../../utils/localDate';
 import { toLatinDigits } from '../../utils/calculations';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface NewProjectModalProps {
   isOpen: boolean;
@@ -27,6 +28,8 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
   // عدد العطاءات المستلمة: يتبع عدد الأسماء المكتوبة ما لم يكتب المستخدم فيه بنفسه (null = لم يلمسه)
   const [receivedTyped, setReceivedTyped] = useState<string | null>(null);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
 
   const namesCount = bidderNamesText.split(/\r?\n/).filter(n => n.trim()).length;
@@ -62,7 +65,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div role="dialog" aria-modal="true" aria-labelledby="new-project-title-heading" className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="new-project-title-heading" className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
 
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">

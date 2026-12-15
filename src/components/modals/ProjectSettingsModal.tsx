@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, Settings, Save, ShieldAlert, DownloadCloud, UploadCloud, FileJson2, Trash2, RotateCcw, Plus, Users } from 'lucide-react';
 import type { TenderProject, ContractType, BudgetType, InvitationType } from '../../types/tender';
 import { CONTRACT_TYPES, CONTRACT_TYPE_ORDER, contractTypeInfo } from '../../utils/contractTypes';
@@ -6,6 +6,7 @@ import { BUDGET_TYPES, BUDGET_TYPE_ORDER, budgetTypeInfo } from '../../utils/bud
 import { INVITATION_TYPES, INVITATION_TYPE_ORDER, invitationTypeInfo, ANNOUNCEMENT_ORDER, announcementLabel, analyzedBidsCount, registeredBiddersCount } from '../../utils/tenderDetails';
 import { toLatinDigits } from '../../utils/calculations';
 import { exclusionThresholdOf } from '../../utils/recommendation';
+import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface ProjectSettingsModalProps {
   isOpen: boolean;
@@ -55,6 +56,8 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   const [beneficiaryEntity, setBeneficiaryEntity] = useState(project.beneficiaryEntity ?? '');
   const [receivedBidsCount, setReceivedBidsCount] = useState(typeof project.receivedBidsCount === 'number' && Number.isInteger(project.receivedBidsCount) && project.receivedBidsCount >= 0 ? String(project.receivedBidsCount) : '');
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
 
   // العطاءات المستلمة لا تقل عن المحلَّلة تجارياً، وإلا تناقض المحضر مع جدول «أولاً»
@@ -108,7 +111,8 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog" aria-modal="true" aria-labelledby="project-settings-title">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
@@ -118,7 +122,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
               <Settings className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold">إعدادات المناقصة ومعايير التحليل</h2>
+              <h2 id="project-settings-title" className="text-base sm:text-lg font-bold">إعدادات المناقصة ومعايير التحليل</h2>
               <p className="text-xs text-slate-400">تخصيص نسب الانحراف والبيانات الرسمية</p>
             </div>
           </div>

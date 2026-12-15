@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useDialogFocus } from '../../app/useDialogFocus';
 import {
   X,
   UploadCloud,
@@ -99,6 +100,9 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
     setNewBidderName('');
   }, [initialDocType, isOpen]);
 
+  // التركيز يدخل النافذة ويدور Tab داخلها ويعود إلى ما فتحها؛ لا Escape هنا: في النافذة جدول مستورد لم يُدرج
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
 
   // الكشف الذكي التلقائي عن الأدوار الدقيقة لكافة الأعمدة
@@ -492,7 +496,8 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4"
+      role="dialog" aria-modal="true" aria-labelledby="smart-import-title">
       <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[94vh] flex flex-col overflow-hidden">
         
         {/* Modal Header */}
@@ -502,7 +507,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
               <UploadCloud className="w-6 h-6" />
             </div>
             <div>
-              <h2 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
+              <h2 id="smart-import-title" className="text-lg font-black tracking-tight text-white flex items-center gap-2">
                 معالج الاستيراد والتدقيق الحسابي والقانوني لجداول العطاءات
                 <span className="text-[10px] bg-amber-500 text-slate-950 px-2 py-0.5 rounded-md font-bold">
                   Math & Legal Auditor
