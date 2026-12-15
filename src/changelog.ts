@@ -24,6 +24,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.33.7',
+    date: '2026-12-15',
+    notes: [
+      'تسجيل عدد العطاءات المستلمة لكل طلبية وعرضه في كشف الموقف بعمود اختياري.'
+    ]
+  },
+  {
     version: '1.33.6',
     date: '2026-12-15',
     notes: [
