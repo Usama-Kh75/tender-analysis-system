@@ -9,8 +9,8 @@ const FONT = 'Arial';
 const THIN = { style: 'thin', color: { rgb: 'FF000000' } };
 const BOX = { top: THIN, bottom: THIN, left: THIN, right: THIN };
 
-export type StatusColumnKey = 'no' | 'referenceNumber' | 'title' | 'announcement' | 'receivedAt' | 'action' | 'memoNo' | 'date' | 'note';
-export type OptionalStatusColumnKey = 'announcement' | 'receivedAt' | 'memoNo' | 'date' | 'note';
+export type StatusColumnKey = 'no' | 'referenceNumber' | 'title' | 'announcement' | 'receivedAt' | 'receivedBids' | 'action' | 'memoNo' | 'date' | 'note';
+export type OptionalStatusColumnKey = 'announcement' | 'receivedAt' | 'receivedBids' | 'memoNo' | 'date' | 'note';
 
 export interface StatusColumnDef {
   key: StatusColumnKey;
@@ -27,6 +27,7 @@ export const STATUS_COLUMNS: StatusColumnDef[] = [
   { key: 'title', header: 'الموضوع', wch: 40, align: 'right', optional: false },
   { key: 'announcement', header: 'الإعلان', wch: 14, align: 'center', optional: true },
   { key: 'receivedAt', header: 'تاريخ الاستلام', wch: 14, align: 'center', optional: true },
+  { key: 'receivedBids', header: 'العطاءات المستلمة', wch: 12, align: 'center', optional: true },
   { key: 'action', header: 'الإجراء', wch: 40, align: 'right', optional: false },
   { key: 'memoNo', header: 'رقم المذكرة', wch: 14, align: 'center', optional: true },
   { key: 'date', header: 'التاريخ', wch: 14, align: 'center', optional: true },
@@ -68,7 +69,7 @@ export function buildStatusSheetWorkbook(rows: StatusSheetRow[], asOf: string, c
   aoa.push([], [...pad, 'رئيس اللجنة'], [...pad, 'التوقيع: .....................']);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = cols.map(c => ({ wch: c.wch }));
-  // إعداد الطباعة: A4 أفقي (حتى 9 أعمدة)، ملاءمة العرض، تكرار صف الرؤوس، «صفحة P من N» (تكتبها downloadXlsx)
+  // إعداد الطباعة: A4 أفقي (حتى 10 أعمدة)، ملاءمة العرض، تكرار صف الرؤوس، «صفحة P من N» (تكتبها downloadXlsx)
   ws['!margins'] = { left: 0.4, right: 0.4, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 };
   ws['!print'] = { orientation: 'landscape', repeatRow: o + 1 };
   // توقيع رئيس اللجنة في آخر عمودين (يسار الصفحة في ورقة RTL): كل سطر دمج الأخيرين

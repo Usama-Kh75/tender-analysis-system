@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { StatusOrder, TenderProject } from '../../types/tender';
-import { ANNOUNCEMENT_ORDER, announcementLabel } from '../../utils/tenderDetails';
+import { ANNOUNCEMENT_LIMIT_HINT, announcementOptions, announcementLabel, receivedBidsText } from '../../utils/tenderDetails';
+import { toLatinDigits } from '../../utils/calculations';
 import type { createStatusHandlers } from '../../app/statusHandlers';
 import type { createStatusOrderHandlers } from '../../app/statusOrderHandlers';
 import { OrderStatusModal } from './OrderStatusModal';
@@ -28,11 +29,16 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
   const [title, setTitle] = useState(source?.title ?? '');
   const [announcementNo, setAnnouncementNo] = useState<number | ''>(source?.announcementNo ?? '');
   const [receivedAt, setReceivedAt] = useState(source?.receivedAt ?? '');
+  const [receivedBids, setReceivedBids] = useState(receivedBidsText(source?.receivedBidsCount));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
-    const values = { announcementNo: announcementNo === '' ? undefined : announcementNo, receivedAt: receivedAt || undefined };
+    // الفارغ = غير مُدخل؛ وما ليس عدداً يمرّ كما هو ليرفضه المعالج برسالته (NaN لا يُخزَّن)
+    const countText = toLatinDigits(receivedBids.trim());
+    const count = countText === '' ? undefined : Number(countText);
+    const values = { announcementNo: announcementNo === '' ? undefined : announcementNo, receivedAt: receivedAt || undefined, receivedBidsCount: count };
+    if (count !== undefined && !Number.isInteger(count)) { setSaved(false); setError('أدخل عدداً صحيحاً (0 = لم ترد عطاءات)، أو اتركه فارغاً.'); return; }
     setSaved(false);
     if (mode === 'tender') {
       const r = tenderHandlers!.handleSaveDetails(values);
@@ -77,12 +83,20 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
           <label htmlFor="row-announcement" className={labelClass}>الإعلان</label>
           <select id="row-announcement" value={announcementNo} onChange={(e) => edited(setAnnouncementNo)(e.target.value === '' ? '' : Number(e.target.value))} className={fieldClass}>
             <option value="">— غير محدد —</option>
-            {ANNOUNCEMENT_ORDER.map(no => <option key={no} value={no}>{announcementLabel(no)}</option>)}
+            {announcementOptions(announcementNo).map(no => <option key={no} value={no}>{announcementLabel(no)}</option>)}
           </select>
+          <p className="text-[11px] text-slate-500 mt-1">{ANNOUNCEMENT_LIMIT_HINT}</p>
         </div>
         <div>
           <label htmlFor="row-received" className={labelClass}>تاريخ الاستلام (اختياري)</label>
           <input id="row-received" type="date" value={receivedAt} onChange={(e) => edited(setReceivedAt)(e.target.value)} className={fieldClass} />
+        </div>
+        <div>
+          <label htmlFor="row-received-bids" className={labelClass}>عدد العطاءات المستلمة (اختياري)</label>
+          <input id="row-received-bids" type="text" inputMode="numeric" value={receivedBids} aria-describedby="row-received-bids-hint" onChange={(e) => edited(setReceivedBids)(e.target.value)} className={fieldClass} />
+          <p id="row-received-bids-hint" className="text-[11px] text-slate-500 mt-1">
+            0 = لم ترد عطاءات.{mode === 'tender' ? ' هو نفسه حقل «عدد العطاءات المستلمة» في إعدادات المناقصة.' : ''}
+          </p>
         </div>
       </div>
       {readOnly && <p id="row-readonly-hint" className="text-[11px] text-slate-500">رقم المناقصة وموضوعها يُعدَّلان من إعدادات المناقصة.</p>}

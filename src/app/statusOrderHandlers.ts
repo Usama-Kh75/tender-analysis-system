@@ -9,6 +9,7 @@ export interface StatusOrderDetails {
   title: string;
   announcementNo?: number;
   receivedAt?: string;
+  receivedBidsCount?: number;
 }
 
 // معالجات الطلبيات بلا تحليل: تعيد رسالة عربية عند الخطأ ولا ترمي. لا سجل تدقيق لها: سجل المواقف هو سجلها
@@ -20,13 +21,16 @@ export function createStatusOrderHandlers(orders: StatusOrder[], setOrders: (f: 
     if (!d.referenceNumber.trim() && !d.title.trim()) return 'اكتب رقم الطلبية أو موضوعها';
     if (d.receivedAt && !isValidDate(d.receivedAt)) return 'تاريخ الاستلام غير صالح';
     if (d.announcementNo !== undefined && !announcementLabel(d.announcementNo)) return 'الإعلان غير معروف';
+    // طلبية بلا تحليل: لا مجهزين تُقارَن بهم، فالشرط عدد صحيح غير سالب فقط
+    if (d.receivedBidsCount !== undefined && (!Number.isInteger(d.receivedBidsCount) || d.receivedBidsCount < 0)) return 'أدخل عدداً صحيحاً (0 = لم ترد عطاءات)، أو اتركه فارغاً.';
     return null;
   };
   const tidy = (d: StatusOrderDetails) => ({
     referenceNumber: formatOrderNumber(d.referenceNumber),
     title: d.title.trim(),
     announcementNo: d.announcementNo,
-    receivedAt: d.receivedAt?.trim() || undefined
+    receivedAt: d.receivedAt?.trim() || undefined,
+    receivedBidsCount: d.receivedBidsCount
   });
 
   /** يضيف طلبية ويعيد معرّفها، أو رسالة الخطأ. */

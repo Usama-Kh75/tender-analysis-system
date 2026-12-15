@@ -187,6 +187,7 @@ export interface StatusOrder {
   title: string;
   announcementNo?: number;
   receivedAt?: string;
+  receivedBidsCount?: number;         // العطاءات المستلمة (0 = لم ترد عطاءات)؛ للعرض في الكشف فقط
   statusLog: StatusEntry[];
   hiddenAsPrevious?: true;            // رفع تذكير «السابق» من كشف الموقف؛ لا يُحذف السجل
   createdAt: string;

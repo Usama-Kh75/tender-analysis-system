@@ -3,7 +3,7 @@ import { X, FolderPlus } from 'lucide-react';
 import type { ContractType, BudgetType } from '../../types/tender';
 import { CONTRACT_TYPES, CONTRACT_TYPE_ORDER } from '../../utils/contractTypes';
 import { BUDGET_TYPES, BUDGET_TYPE_ORDER } from '../../utils/budgetTypes';
-import { ANNOUNCEMENT_ORDER, announcementLabel } from '../../utils/tenderDetails';
+import { ANNOUNCEMENT_ORDER, ANNOUNCEMENT_LIMIT_HINT, announcementLabel } from '../../utils/tenderDetails';
 import { localDate } from '../../utils/localDate';
 import { toLatinDigits } from '../../utils/calculations';
 import { useDialogFocus } from '../../app/useDialogFocus';
@@ -175,6 +175,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
               >
                 {ANNOUNCEMENT_ORDER.map(no => <option key={no} value={no}>{announcementLabel(no)}</option>)}
               </select>
+              <p className="text-[11px] mt-1 text-slate-500">{ANNOUNCEMENT_LIMIT_HINT}</p>
             </div>
             <div>
               <label htmlFor="new-project-received" className="block text-xs font-bold text-slate-700 mb-1">تاريخ الاستلام</label>

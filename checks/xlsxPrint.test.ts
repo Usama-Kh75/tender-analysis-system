@@ -81,8 +81,8 @@ test('إعداد الطباعة: استدعاء xlsxBytes مرتين لا يكر
 
 test('كشف الموقف: A4 أفقي وملاءمة العرض وتكرار صف الرؤوس (يتبع اسم اللجنة) والترقيم', () => {
   const rows = [
-    { kind: 'tender', id: 'a', no: 1, referenceNumber: '1 / 26 / 100', title: 'طلبية', announcement: '', receivedAt: '', action: 'قيد التحليل', memoNo: '', date: '', note: '' },
-    { kind: 'tender', id: 'b', no: 2, referenceNumber: '2 / 26 / 100', title: 'طلبية ثانية', announcement: '', receivedAt: '', action: 'تدقيق', memoNo: '', date: '', note: '' }
+    { kind: 'tender', id: 'a', no: 1, referenceNumber: '1 / 26 / 100', title: 'طلبية', announcement: '', receivedAt: '', receivedBids: '', action: 'قيد التحليل', memoNo: '', date: '', note: '' },
+    { kind: 'tender', id: 'b', no: 2, referenceNumber: '2 / 26 / 100', title: 'طلبية ثانية', announcement: '', receivedAt: '', receivedBids: '', action: 'تدقيق', memoNo: '', date: '', note: '' }
   ] as unknown as Parameters<typeof buildStatusSheetWorkbook>[0];
   for (const [committee, headerRow] of [[null, 2], ['لجنة التحليل', 3]] as const) {
     const wb = buildStatusSheetWorkbook(rows, '2026-11-17', undefined, committee);

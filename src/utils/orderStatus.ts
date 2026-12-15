@@ -1,5 +1,5 @@
 import type { StatusBranch, StatusEntry, StatusOrder, StatusStage, TenderProject } from '../types/tender';
-import { announcementLabel } from './tenderDetails';
+import { announcementLabel, receivedBidsText } from './tenderDetails';
 import { compareOrderNumbers, formatOrderNumber } from './orderNumber';
 import { statusLag } from './statusLag';
 import { validityAlert } from './bidValidity';
@@ -134,6 +134,8 @@ export interface StatusSheetRow {
   title: string;
   announcement: string;
   receivedAt: string;
+  /** العطاءات المستلمة: «0» تعني لم ترد عطاءات، وفارغ = غير مُدخل */
+  receivedBids: string;
   action: string;
   memoNo: string;
   date: string;
@@ -225,6 +227,7 @@ export function statusSheetRows(projects: TenderProject[], orders: StatusOrder[]
       title: p.title ?? '',
       announcement: announcementLabel(p.announcementNo) ?? '',
       receivedAt: formatSheetDate(p.receivedAt),
+      receivedBids: receivedBidsText(p.receivedBidsCount),
       action: s ? statusText(s) : '',
       memoNo: s?.memoNo ?? '',
       date: s ? formatSheetDate(s.memoDate) : '',

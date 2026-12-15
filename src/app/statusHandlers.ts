@@ -1,6 +1,6 @@
 import { addAuditLog } from '../utils/storageService';
 import { formatSheetDate, isValidDate, statusLine, validateStatusEntry } from '../utils/orderStatus';
-import { announcementLabel } from '../utils/tenderDetails';
+import { announcementLabel, receivedBidsCountError, receivedBidsText } from '../utils/tenderDetails';
 import type { StatusEntry, TenderProject } from '../types/tender';
 
 export type StatusInput = Omit<StatusEntry, 'id' | 'recordedAt'>;
@@ -89,18 +89,22 @@ export function createStatusHandlers(project: TenderProject, saveProject: (p: Te
   };
 
   // الإعلان وتاريخ الاستلام من كشف الموقف: بصياغة حفظ الإعدادات نفسها، ولا يمسّان statusLog أبداً
-  const handleSaveDetails = (d: { announcementNo?: number; receivedAt?: string }): string | null => {
+  const handleSaveDetails = (d: { announcementNo?: number; receivedAt?: string; receivedBidsCount?: number }): string | null => {
     const receivedAt = d.receivedAt?.trim() || undefined;
     if (receivedAt && !isValidDate(receivedAt)) return 'تاريخ الاستلام غير صالح';
+    // العدد المستلم هو حقل المناقصة نفسه في الإعدادات، فبشروطه نفسها (لا يقل عن المحلَّلة، ولا صفر مع مجهز له سجل)
+    const countError = receivedBidsCountError(project, d.receivedBidsCount);
+    if (countError) return countError;
     const changes: string[] = [];
     const change = (label: string, a?: string, b?: string) => {
       if ((a ?? '') !== (b ?? '')) changes.push(` — ${label}: ${b ?? 'غير محدد'}`);
     };
     change('الإعلان', announcementLabel(project.announcementNo), announcementLabel(d.announcementNo));
     change('تاريخ الاستلام', formatSheetDate(project.receivedAt) || undefined, formatSheetDate(receivedAt) || undefined);
+    change('عدد العطاءات المستلمة', receivedBidsText(project.receivedBidsCount) || undefined, receivedBidsText(d.receivedBidsCount) || undefined);
     if (changes.length === 0) return null;
     const updated = addAuditLog(
-      { ...project, announcementNo: d.announcementNo, receivedAt, updatedAt: new Date().toISOString() },
+      { ...project, announcementNo: d.announcementNo, receivedAt, receivedBidsCount: d.receivedBidsCount, updatedAt: new Date().toISOString() },
       'تعديل إعدادات المناقصة',
       `تم تحديث بيانات المناقصة من كشف الموقف${changes.join('')}`
     );

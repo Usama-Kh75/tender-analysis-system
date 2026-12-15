@@ -197,17 +197,17 @@ test('ورقة Excel: العنوان والرأس والصفوف', () => {
   const ws = wb.Sheets[wb.SheetNames[0]];
   assert.equal(ws.A1.v, 'موقف الطلبيات لغاية 01/11/2026');
   const data = XLSX.utils.sheet_to_json<string[]>(ws, { header: 1 });
-  assert.deepEqual(data[1], ['ت', 'رقم الطلبية', 'الموضوع', 'الإعلان', 'تاريخ الاستلام', 'الإجراء', 'رقم المذكرة', 'التاريخ', 'الملاحظات']);
+  assert.deepEqual(data[1], ['ت', 'رقم الطلبية', 'الموضوع', 'الإعلان', 'تاريخ الاستلام', 'العطاءات المستلمة', 'الإجراء', 'رقم المذكرة', 'التاريخ', 'الملاحظات']);
   // بعد صفوف الطلبيات: سطر فارغ ثم «رئيس اللجنة» ثم سطر التوقيع
   assert.equal(data.length - 2, rows.length + 3);
   // التوقيع في آخر الأعمدة (يسار الصفحة) لا في العمود الأول
   const signRow = 2 + rows.length + 1;
-  assert.equal(ws[XLSX.utils.encode_cell({ r: signRow, c: 7 })].v, 'رئيس اللجنة');
-  assert.equal(ws[XLSX.utils.encode_cell({ r: signRow + 1, c: 7 })].v, 'التوقيع: .....................');
+  assert.equal(ws[XLSX.utils.encode_cell({ r: signRow, c: 8 })].v, 'رئيس اللجنة');
+  assert.equal(ws[XLSX.utils.encode_cell({ r: signRow + 1, c: 8 })].v, 'التوقيع: .....................');
   assert.equal(ws[XLSX.utils.encode_cell({ r: signRow, c: 0 })]?.v ?? '', '');
-  assert.ok(ws['!merges']!.some(m => m.s.r === signRow && m.s.c === 7 && m.e.c === 8));
-  assert.equal(data[2][6], '77');
-  assert.equal(data[2][7], '12/10/2026');
+  assert.ok(ws['!merges']!.some(m => m.s.r === signRow && m.s.c === 8 && m.e.c === 9));
+  assert.equal(data[2][7], '77');
+  assert.equal(data[2][8], '12/10/2026');
   // رقم الطلبية سطر واحد لا يلتفّ (B3)، والموضوع يلتفّ كما كان (C3)
   assert.equal(ws.B3.s.alignment.wrapText, false);
   assert.equal(ws.C3.s.alignment.wrapText, true);
@@ -249,10 +249,10 @@ test('ورقة Excel باسم اللجنة: سطر مدموج فوق العنو�
   assert.equal(data[2][1], 'رقم الطلبية');
   assert.equal(data.length - 3, rows.length + 3);
   const signRow = 3 + rows.length + 1;
-  assert.equal(ws[XLSX.utils.encode_cell({ r: signRow, c: 7 })].v, 'رئيس اللجنة');
-  assert.ok(ws['!merges']!.some(m => m.s.r === 0 && m.e.c === 8));
-  assert.ok(ws['!merges']!.some(m => m.s.r === 1 && m.e.c === 8));
-  assert.ok(ws['!merges']!.some(m => m.s.r === signRow && m.s.c === 7 && m.e.c === 8));
+  assert.equal(ws[XLSX.utils.encode_cell({ r: signRow, c: 8 })].v, 'رئيس اللجنة');
+  assert.ok(ws['!merges']!.some(m => m.s.r === 0 && m.e.c === 9));
+  assert.ok(ws['!merges']!.some(m => m.s.r === 1 && m.e.c === 9));
+  assert.ok(ws['!merges']!.some(m => m.s.r === signRow && m.s.c === 8 && m.e.c === 9));
   // بلا اسم: الورقة كما كانت
   assert.equal(buildStatusSheetWorkbook(rows, '2026-11-01', undefined, '  ').Sheets['موقف الطلبيات'].A1.v, 'موقف الطلبيات لغاية 01/11/2026');
 });

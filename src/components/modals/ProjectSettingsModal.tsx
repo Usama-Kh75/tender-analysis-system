@@ -3,7 +3,7 @@ import { X, Settings, Save, ShieldAlert, DownloadCloud, UploadCloud, FileJson2, 
 import type { TenderProject, ContractType, BudgetType, InvitationType } from '../../types/tender';
 import { CONTRACT_TYPES, CONTRACT_TYPE_ORDER, contractTypeInfo } from '../../utils/contractTypes';
 import { BUDGET_TYPES, BUDGET_TYPE_ORDER, budgetTypeInfo } from '../../utils/budgetTypes';
-import { INVITATION_TYPES, INVITATION_TYPE_ORDER, invitationTypeInfo, ANNOUNCEMENT_ORDER, announcementLabel, analyzedBidsCount, biddersBlockingNoBids } from '../../utils/tenderDetails';
+import { INVITATION_TYPES, INVITATION_TYPE_ORDER, invitationTypeInfo, ANNOUNCEMENT_LIMIT_HINT, announcementOptions, announcementLabel, analyzedBidsCount, receivedBidsCountError } from '../../utils/tenderDetails';
 import { toLatinDigits } from '../../utils/calculations';
 import { exclusionThresholdOf } from '../../utils/recommendation';
 import { useDialogFocus } from '../../app/useDialogFocus';
@@ -64,11 +64,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   const analyzed = analyzedBidsCount(project);
   const receivedText = toLatinDigits(receivedBidsCount.trim());
   const received = receivedText === '' ? undefined : Number(receivedText);
-  const receivedError = received === undefined ? null
-    : !Number.isInteger(received) || received < 0 ? 'أدخل عدداً صحيحاً (0 = لم ترد عطاءات)، أو اتركه فارغاً.'
-    : received < analyzed ? `لا يقل عن عدد العطاءات المحلَّلة تجارياً في هذه المناقصة (${analyzed}).`
-    : received === 0 && biddersBlockingNoBids(project) > 0 ? `لا يكون صفراً وفي المناقصة (${biddersBlockingNoBids(project)}) مجهز له مبالغ أو استبعاد أو سجل: ورد منه عطاء. احذفه أولاً إن لم يرد عطاء فعلاً.`
-    : null;
+  const receivedError = receivedBidsCountError(project, received);
 
   const handleAddMember = () => {
     setCommitteeMembers(prev => [...prev, '']);
@@ -200,10 +196,11 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
                 className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
               >
                 <option value="">— غير محدد —</option>
-                {ANNOUNCEMENT_ORDER.map(no => (
+                {announcementOptions(announcementNo).map(no => (
                   <option key={no} value={no}>{announcementLabel(no)}</option>
                 ))}
               </select>
+              <p className="text-[11px] mt-1 text-slate-500">{ANNOUNCEMENT_LIMIT_HINT}</p>
             </div>
             <div>
               <label htmlFor="settings-received" className="block text-xs font-bold text-slate-700 mb-1">تاريخ الاستلام</label>

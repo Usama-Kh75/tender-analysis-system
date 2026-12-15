@@ -26,12 +26,42 @@ export function invitationTypeInfo(type?: string): { label: string } | undefined
   return type && Object.hasOwn(INVITATION_TYPES, type) ? INVITATION_TYPES[type as InvitationType] : undefined;
 }
 
+// الإعلان للمرة الثالثة والأخيرة في السنة التقويمية، ثم يُلغى ويُعاد في السنة اللاحقة بتسلسل جديد (ضوابط رقم (2) ثالثاً/7)،
+// فالمختار من القوائم 1 إلى 3 فقط (أسامة 2026-12-15). الرابع والخامس يبقيان معروفين للعرض فقط: قيمة خُزّنت قبل هذا لا تُمحى ولا تُهمل
 const ORDINALS = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس'];
-export const ANNOUNCEMENT_ORDER = ORDINALS.map((_, i) => i + 1);
+export const MAX_ANNOUNCEMENTS = 3;
+export const ANNOUNCEMENT_ORDER = Array.from({ length: MAX_ANNOUNCEMENTS }, (_, i) => i + 1);
+export const ANNOUNCEMENT_LIMIT_HINT = 'لا يتجاوز ثلاثة إعلانات في السنة التقويمية (ضوابط رقم (2) ثالثاً/7)';
 
 /** «الإعلان الأول» …؛ undefined لقيمة غير محددة أو خارج القائمة. */
 export function announcementLabel(no?: number): string | undefined {
   return no && Number.isInteger(no) && no >= 1 && no <= ORDINALS.length ? `الإعلان ${ORDINALS[no - 1]}` : undefined;
+}
+
+/** خيارات قائمة الإعلان: 1 إلى 3، ومعها القيمة الحالية إن كانت مخزَّنة بأعلى من ذلك فلا تسقط بصمت عند فتح النافذة */
+export function announcementOptions(current?: number | ''): number[] {
+  return typeof current === 'number' && current > MAX_ANNOUNCEMENTS && announcementLabel(current)
+    ? [...ANNOUNCEMENT_ORDER, current]
+    : ANNOUNCEMENT_ORDER;
+}
+
+/**
+ * عدد العطاءات المستلمة المُدخل (من الإعدادات أو من كشف الموقف): رسالة الخطأ أو null. مصدر واحد للموضعين.
+ * لا يقل عن المحلَّلة تجارياً وإلا تناقض المحضر مع جدول «أولاً»، والصفر لا يُقبل ومعه مجهز له مبالغ أو سجل.
+ */
+export function receivedBidsCountError(project: TenderProject, received: number | undefined): string | null {
+  if (received === undefined) return null;
+  const analyzed = analyzedBidsCount(project);
+  const blocking = biddersBlockingNoBids(project);
+  if (!Number.isInteger(received) || received < 0) return 'أدخل عدداً صحيحاً (0 = لم ترد عطاءات)، أو اتركه فارغاً.';
+  if (received < analyzed) return `لا يقل عن عدد العطاءات المحلَّلة تجارياً في هذه المناقصة (${analyzed}).`;
+  if (received === 0 && blocking > 0) return `لا يكون صفراً وفي المناقصة (${blocking}) مجهز له مبالغ أو استبعاد أو سجل: ورد منه عطاء. احذفه أولاً إن لم يرد عطاء فعلاً.`;
+  return null;
+}
+
+/** العدد المستلم كما يُكتب في كشف الموقف: صفر وما فوقه يُعرض (الصفر «لم ترد عطاءات» معلومة)، وغير المُدخل فارغ */
+export function receivedBidsText(n: unknown): string {
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? String(n) : '';
 }
 
 /** عدد العطاءات التي حُلِّلت تجارياً: من لها مبالغ فقط، كما في المحضر (hasBidAmounts). */

@@ -31,6 +31,7 @@ export function normalizeStatusOrders(raw: unknown): StatusOrder[] {
       title,
       announcementNo: typeof o.announcementNo === 'number' && announcementLabel(o.announcementNo) ? o.announcementNo : undefined,
       receivedAt: isValidDate(o.receivedAt) ? o.receivedAt : undefined,
+      receivedBidsCount: typeof o.receivedBidsCount === 'number' && Number.isInteger(o.receivedBidsCount) && o.receivedBidsCount >= 0 ? o.receivedBidsCount : undefined,
       statusLog: sanitizeStatusLog(o.statusLog),
       ...(o.hiddenAsPrevious === true ? { hiddenAsPrevious: true as const } : {}),
       createdAt: isText(o.createdAt) ? o.createdAt : now,
