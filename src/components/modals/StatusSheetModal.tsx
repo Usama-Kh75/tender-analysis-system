@@ -192,7 +192,7 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
                       <td key={c.key} className={`${c.align === 'center' ? `${cell} text-center` : cell}${c.key === 'referenceNumber' ? ' whitespace-nowrap' : c.key === 'action' || c.key === 'note' ? ' whitespace-pre-line' : ''}`}>
                         {c.key === 'no' || c.key === 'announcement' ? r[c.key] : c.align === 'center' ? <bdi>{r[c.key]}</bdi> : r[c.key]}
                         {c.key === 'action' && r.previous.map(p => (
-                          <span key={`${p.kind}-${p.id}`} className="block text-[11px] text-slate-500 mt-1 no-print print:hidden">{p.text}</span>
+                          <span key={`${p.kind}-${p.id}`} className="block text-[11px] text-slate-600 mt-1 no-print print:hidden">{p.text}</span>
                         ))}
                         {c.key === 'action' && r.validity && (
                           <span className={`block text-[11px] font-bold rounded px-1.5 py-0.5 mt-1 border no-print print:hidden ${r.validity.level === 'warn' ? 'text-amber-900 bg-amber-50 border-amber-200' : 'text-rose-900 bg-rose-50 border-rose-300'}`}>⏳ {r.validity.text}</span>
@@ -239,7 +239,7 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
             </p>
           )}
           {legendTones.length > 0 && (
-            <div className="status-sheet-legend break-inside-avoid flex items-center gap-3 flex-wrap pt-3 text-[11px] text-slate-700" aria-label="دلالة ألوان الصفوف">
+            <div className="status-sheet-legend break-inside-avoid flex items-center gap-3 flex-wrap pt-3 text-[11px] text-slate-700" role="group" aria-label="دلالة ألوان الصفوف">
               {legendTones.map(t => (
                 <span key={t} className="flex items-center gap-1.5">
                   <span aria-hidden="true" className={`inline-block w-4 h-3 border border-slate-300 ${TONE_STYLES[t].className}`} />
