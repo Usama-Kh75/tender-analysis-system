@@ -1,7 +1,7 @@
 import React from 'react';
 import { versionLabel } from '../changelog';
 
-// التذييل الدائم: اسم النظام وزر الإصدار والتوقيع
+// التذييل الدائم: اسم النظام والتوقيع؛ وزر الإصدار هنا تحت sm فقط (من sm صعوداً هو في الشريط العلوي تحت «مناقصة جديدة»)
 export const AppFooter: React.FC<{ onOpenWhatsNew: () => void }> = ({ onOpenWhatsNew }) => (
   <footer className="bg-slate-950 text-slate-400 text-xs py-4 border-t border-slate-800 mt-auto">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3">
@@ -10,7 +10,7 @@ export const AppFooter: React.FC<{ onOpenWhatsNew: () => void }> = ({ onOpenWhat
         <button
           onClick={() => onOpenWhatsNew()}
           title="ما الجديد في هذا الإصدار"
-          className="bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-slate-700 cursor-pointer transition"
+          className="sm:hidden bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-slate-700 cursor-pointer transition"
         >
           {versionLabel()}
         </button>

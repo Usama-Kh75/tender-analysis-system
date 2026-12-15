@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { canInstallApp, installApp, subscribeInstall } from '../pwa';
 import { MoreMenu } from './MoreMenu';
+import { versionLabel } from '../changelog';
 
 interface NavbarProps {
   // عدد المناقصات المحفوظة على زر «المناقصات» (قائمة الاختيار المنسدلة حُذفت، فلا حاجة للمصفوفة نفسها)
@@ -20,6 +21,7 @@ interface NavbarProps {
   onOpenProjectsBrowser: () => void;
   onOpenStatusSheet: () => void;
   onOpenAuditTrail: () => void;
+  onOpenWhatsNew: () => void;
   unsavedCount: number;
   lastBackupAt?: string;
   onBackupAll: () => void;
@@ -36,6 +38,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenProjectsBrowser,
   onOpenStatusSheet,
   onOpenAuditTrail,
+  onOpenWhatsNew,
   unsavedCount,
   lastBackupAt,
   onBackupAll,
@@ -90,15 +93,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
           {/* فعل الإنشاء: يُفصل عن أدوات الحفظ والاستعراض بجانب هوية النظام */}
-          <button
-            onClick={onNewProject}
-            className="flex items-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-100 border border-amber-500/60 text-xs sm:text-sm font-bold px-1.5 max-[360px]:px-1 sm:px-3 py-2 rounded-xl transition cursor-pointer"
-            title="إنشاء مناقصة جديدة"
-            aria-label="مناقصة جديدة"
-          >
-            <Plus className="w-4 h-4 text-amber-400" />
-            <span className="hidden xl:inline">مناقصة جديدة</span>
-          </button>
+          {/* رقم الإصدار تحت الزر (أسامة 2026-12-15، وهو اقتراحه للموضع)؛ يفتح «ما الجديد».
+              تحت sm يبقى في التذييل لأن الشريط يضيق على الهاتف */}
+          <div className="flex flex-col items-center gap-1">
+            <button
+              onClick={onNewProject}
+              className="flex items-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-100 border border-amber-500/60 text-xs sm:text-sm font-bold px-1.5 max-[360px]:px-1 sm:px-3 py-2 rounded-xl transition cursor-pointer"
+              title="إنشاء مناقصة جديدة"
+              aria-label="مناقصة جديدة"
+            >
+              <Plus className="w-4 h-4 text-amber-400" />
+              <span className="hidden xl:inline">مناقصة جديدة</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenWhatsNew}
+              title="ما الجديد في هذا الإصدار"
+              className="hidden sm:block bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] leading-none font-mono px-1.5 py-1 rounded-md border border-slate-700 cursor-pointer transition"
+            >
+              <bdi dir="ltr">{versionLabel()}</bdi>
+            </button>
+          </div>
 
           {/* رقم الطلبية في الشريط الثابت (كان في بطاقة المناقصة وحدها فيغيب مع التمرير)؛ يُخفى تحت md لأن الشريط يفيض دونه،
               ويُقتطع الرقم الطويل غير المنسَّق ويبقى كاملاً في التلميح (مراجعة Antigravity) */}

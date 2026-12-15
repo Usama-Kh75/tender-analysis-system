@@ -328,6 +328,7 @@ export function App() {
         onOpenProjectsBrowser={() => setIsProjectsOpen(true)}
         onOpenStatusSheet={() => setIsStatusSheetOpen(true)}
         onOpenAuditTrail={() => setIsAuditOpen(true)}
+        onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
         unsavedCount={unsaved.length}
         lastBackupAt={lastBackupTime(backupMarks)}
         onBackupAll={handleBackupAll}
