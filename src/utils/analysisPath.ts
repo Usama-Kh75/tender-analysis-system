@@ -30,7 +30,7 @@ function noBidsPath(p: TenderProject): PathStage[] {
   const drafts: { text: string; ok: boolean; actor: PathActor; date?: string }[] = [
     { text: 'استلام الطلبية: لم ترد عطاءات (0)', ok: true, actor: 'اللجنة', date: p.receivedAt },
     { text: 'التوصية بإعادة الإعلان لعدم ورود عطاءات (المادة 20/ثانياً)', ok: true, actor: 'النظام' },
-    { text: 'معاينة المحضر وطباعته', ok: noBidsReportDone(p) || (p.statusLog?.length ?? 0) > 0, actor: 'اللجنة' }
+    { text: 'معاينة المحضر وطباعته', ok: noBidsReportDone(p), actor: 'اللجنة' }
   ];
   let currentTaken = false;
   return [{

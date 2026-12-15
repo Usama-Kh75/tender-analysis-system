@@ -1,5 +1,6 @@
 import type { InvitationType, TenderProject } from '../types/tender';
 import { hasBidAmounts } from './recommendation';
+import { isPlaceholderBidder } from './placeholderBidder';
 
 /**
  * بيانات المناقصة الاختيارية (منذ الإصدار 1.19.0): تُعرض في رأس المحضر وبطاقة المناقصة وملفات Excel، ولا يُطبع منها إلا ما أُدخل.
@@ -42,11 +43,16 @@ export function receivedBidsCountOf(project: TenderProject): number | undefined 
 }
 
 /**
- * لم ترد عطاءات: العدد المستلم صفر صراحةً ولا مجهز له مبالغ (المادة (20)/ثانياً). العدد غير المُدخل لا يعني صفراً.
+ * لم ترد عطاءات: العدد المستلم صفر صراحةً، ولا مجهز إلا الحامل «شركة جديدة» الذي لم يُمسّ (المادة (20)/ثانياً).
+ * مجهز مسمّى أو مستبعد قبل التحليل يعني أن عطاءً ورد، فلا يُعدّ «لم ترد عطاءات» (مراجعة Codex). العدد غير المُدخل لا يعني صفراً.
  * مستنتجة ولا تُخزَّن
  */
-export const noBidsReceived = (project: Pick<TenderProject, 'receivedBidsCount' | 'bidders'>): boolean =>
-  project.receivedBidsCount === 0 && !project.bidders.some(hasBidAmounts);
+export const noBidsReceived = (project: TenderProject): boolean =>
+  project.receivedBidsCount === 0 && project.bidders.every(b => isPlaceholderBidder(project, b));
+
+/** مجهزون مسجَّلون غير الحامل: يمنعون تسجيل العدد المستلم صفراً في الإعدادات */
+export const registeredBiddersCount = (project: TenderProject): number =>
+  project.bidders.filter(b => !isPlaceholderBidder(project, b)).length;
 
 /** الإعلان الثالث فما بعد (ضوابط رقم (2) ثالثاً/5 إلى 7). يُحدَّد رقمه يدوياً فلا يُفترض حين يُترك فارغاً */
 export const isThirdOrLaterAnnouncement = (project: Pick<TenderProject, 'announcementNo'>): boolean => {

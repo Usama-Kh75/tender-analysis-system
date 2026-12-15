@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateBOQMetrics } from '../src/utils/calculations';
 import { createNewTenderProject } from '../src/utils/storageService';
-import { noBidsReceived, bidCountsLabel, tenderDetailParts } from '../src/utils/tenderDetails';
+import { noBidsReceived, bidCountsLabel, tenderDetailParts, registeredBiddersCount } from '../src/utils/tenderDetails';
+import { analysisPath } from '../src/utils/analysisPath';
 import { buildRecommendation } from '../src/utils/recommendation';
 import { recommendationPieces } from '../src/utils/recommendationText';
 import { stageStates, nextStep, stageStep } from '../src/utils/tenderPath';
@@ -83,4 +84,25 @@ test('مسبق الموقف: إعادة إعلان بملاحظة «لم ترد 
   assert.equal(noBidsStatusPreset(tender({ statusLog: [status('readvertise')] })), undefined);
   assert.ok(noBidsStatusPreset(tender({ statusLog: [status('analysis')] })));
   assert.equal(noBidsStatusPreset(tender({ receivedBidsCount: 2 })), undefined);
+});
+
+// مراجعة Codex على 5f991c5: مجهز مسمّى أو مستبعد قبل التحليل يعني أن عطاءً ورد، والمسار لا يعدّ المحضر منتهياً بموقف «قيد التحليل»
+test('noBidsReceived: مجهز مسمّى بلا مبالغ أو مستبعد قبل التحليل يمنعه', () => {
+  const named = tender();
+  named.bidders = [{ ...named.bidders[0], name: 'شركة الرافدين' }];
+  assert.equal(noBidsReceived(named), false);
+  assert.equal(registeredBiddersCount(named), 1);
+  const excluded = tender();
+  excluded.bidders = [{ ...excluded.bidders[0], status: 'disqualified' }];
+  assert.equal(noBidsReceived(excluded), false);
+  assert.equal(registeredBiddersCount(tender()), 0);
+});
+
+test('analysisPath: موقف «قيد التحليل» لا يُنهي خطوة المحضر، و«إعادة إعلان» يُنهيها', () => {
+  const steps = (p: TenderProject) => analysisPath(p).flatMap(s => s.steps);
+  const analysing = tender({ statusLog: [status('analysis')] });
+  assert.equal(steps(analysing).at(-1)?.state, 'current');
+  assert.equal(stageStates(analysing).report, 'current');
+  const done = tender({ statusLog: [status('readvertise')] });
+  assert.ok(steps(done).every(s => s.state === 'done'));
 });
