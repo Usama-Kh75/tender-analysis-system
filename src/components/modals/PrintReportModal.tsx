@@ -697,7 +697,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
           {(() => {
             const dissent = dissentBlock(project);
             return dissent && (
-              <div className="border border-slate-300 rounded-xl p-4 mb-8 text-xs leading-relaxed">
+              <div className="border border-slate-300 rounded-xl p-4 mb-8 text-xs leading-relaxed break-inside-avoid">
                 <h4 className="font-bold text-slate-900 mb-1 text-sm">{dissent.title}:</h4>
                 {dissent.lines.map((l, i) => <p key={i}>{l}</p>)}
                 <p className="mt-2">
@@ -785,8 +785,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
 )}
 
           {/* 4. توقيعات اللجنة (رئيس اللجنة ثابت + عدد الأعضاء حسب حجم اللجنة الفعلي) */}
-          {/* حاوية block تمنع انقسام التواقيع بين صفحتين: break-inside على حاوية grid قد لا يُحترم عند الطباعة */}
-          <div className="break-inside-avoid">
+          {/* حاوية block تمنع انقسام التواقيع بين صفحتين: break-inside على حاوية grid قد لا يُحترم عند الطباعة.
+              break-before-avoid: لا تبدأ التواقيع صفحة وحدها بلا نص معها، فينتقل معها آخر ما قبلها */}
+          <div className="break-inside-avoid break-before-avoid">
           <div
             className="grid gap-6 pt-6 text-center text-xs font-bold"
             style={{ gridTemplateColumns: `repeat(${Math.min(signatories.length, 3)}, minmax(0, 1fr))` }}
