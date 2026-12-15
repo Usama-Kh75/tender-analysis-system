@@ -1,6 +1,6 @@
 import type { InvitationType, TenderProject } from '../types/tender';
 import { hasBidAmounts } from './recommendation';
-import { isPlaceholderBidder } from './placeholderBidder';
+import { isPlaceholderBidder, isUntouchedBidder } from './placeholderBidder';
 
 /**
  * بيانات المناقصة الاختيارية (منذ الإصدار 1.19.0): تُعرض في رأس المحضر وبطاقة المناقصة وملفات Excel، ولا يُطبع منها إلا ما أُدخل.
@@ -43,16 +43,21 @@ export function receivedBidsCountOf(project: TenderProject): number | undefined 
 }
 
 /**
- * لم ترد عطاءات: العدد المستلم صفر صراحةً، ولا مجهز إلا الحامل «شركة جديدة» الذي لم يُمسّ (المادة (20)/ثانياً).
- * مجهز مسمّى أو مستبعد قبل التحليل يعني أن عطاءً ورد، فلا يُعدّ «لم ترد عطاءات» (مراجعة Codex). العدد غير المُدخل لا يعني صفراً.
+ * لم ترد عطاءات: العدد المستلم صفر صراحةً، ولا مجهز إلا فارغاً لم يُمسّ أياً كان اسمه (المادة (20)/ثانياً).
+ * الصفر قول اللجنة الصريح، فمجهز فارغ سمّته «لا توجد عروض» أو غيره لا يمنعه (أسامة 2026-12-15)؛ أما مجهز له مبالغ أو
+ * مستبعد قبل التحليل أو عليه أي سجل فيعني أن عطاءً ورد (مراجعة Codex). العدد غير المُدخل لا يعني صفراً.
  * مستنتجة ولا تُخزَّن
  */
 export const noBidsReceived = (project: TenderProject): boolean =>
-  project.receivedBidsCount === 0 && project.bidders.every(b => isPlaceholderBidder(project, b));
+  project.receivedBidsCount === 0 && project.bidders.every(b => isUntouchedBidder(project, b));
 
-/** مجهزون مسجَّلون غير الحامل: يمنعون تسجيل العدد المستلم صفراً في الإعدادات */
+/** مجهزون مسجَّلون غير الحامل: يُعدّون في الدراسة والعدّاد، ولا يمنع تسجيلَ الصفر منهم إلا من له مبالغ أو سجل */
 export const registeredBiddersCount = (project: TenderProject): number =>
   project.bidders.filter(b => !isPlaceholderBidder(project, b)).length;
+
+/** مجهزون يمنعون تسجيل العدد المستلم صفراً في الإعدادات: كل من ليس فارغاً لم يُمسّ */
+export const biddersBlockingNoBids = (project: TenderProject): number =>
+  project.bidders.filter(b => !isUntouchedBidder(project, b)).length;
 
 /** الإعلان الثالث فما بعد (ضوابط رقم (2) ثالثاً/5 إلى 7). يُحدَّد رقمه يدوياً فلا يُفترض حين يُترك فارغاً */
 export const isThirdOrLaterAnnouncement = (project: Pick<TenderProject, 'announcementNo'>): boolean => {

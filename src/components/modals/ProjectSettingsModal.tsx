@@ -3,7 +3,7 @@ import { X, Settings, Save, ShieldAlert, DownloadCloud, UploadCloud, FileJson2, 
 import type { TenderProject, ContractType, BudgetType, InvitationType } from '../../types/tender';
 import { CONTRACT_TYPES, CONTRACT_TYPE_ORDER, contractTypeInfo } from '../../utils/contractTypes';
 import { BUDGET_TYPES, BUDGET_TYPE_ORDER, budgetTypeInfo } from '../../utils/budgetTypes';
-import { INVITATION_TYPES, INVITATION_TYPE_ORDER, invitationTypeInfo, ANNOUNCEMENT_ORDER, announcementLabel, analyzedBidsCount, registeredBiddersCount } from '../../utils/tenderDetails';
+import { INVITATION_TYPES, INVITATION_TYPE_ORDER, invitationTypeInfo, ANNOUNCEMENT_ORDER, announcementLabel, analyzedBidsCount, biddersBlockingNoBids } from '../../utils/tenderDetails';
 import { toLatinDigits } from '../../utils/calculations';
 import { exclusionThresholdOf } from '../../utils/recommendation';
 import { useDialogFocus } from '../../app/useDialogFocus';
@@ -67,7 +67,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
   const receivedError = received === undefined ? null
     : !Number.isInteger(received) || received < 0 ? 'أدخل عدداً صحيحاً (0 = لم ترد عطاءات)، أو اتركه فارغاً.'
     : received < analyzed ? `لا يقل عن عدد العطاءات المحلَّلة تجارياً في هذه المناقصة (${analyzed}).`
-    : received === 0 && registeredBiddersCount(project) > 0 ? `لا يكون صفراً وفي المناقصة مجهزون مسجَّلون (${registeredBiddersCount(project)}): ورد منهم عطاء، فاحذفهم أولاً إن لم يرد عطاء فعلاً.`
+    : received === 0 && biddersBlockingNoBids(project) > 0 ? `لا يكون صفراً وفي المناقصة (${biddersBlockingNoBids(project)}) مجهز له مبالغ أو استبعاد أو سجل: ورد منه عطاء. احذفه أولاً إن لم يرد عطاء فعلاً.`
     : null;
 
   const handleAddMember = () => {

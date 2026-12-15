@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateBOQMetrics } from '../src/utils/calculations';
 import { createNewTenderProject } from '../src/utils/storageService';
-import { noBidsReceived, bidCountsLabel, tenderDetailParts, registeredBiddersCount } from '../src/utils/tenderDetails';
+import { noBidsReceived, bidCountsLabel, tenderDetailParts, registeredBiddersCount, biddersBlockingNoBids } from '../src/utils/tenderDetails';
 import { analysisPath } from '../src/utils/analysisPath';
 import { buildRecommendation } from '../src/utils/recommendation';
 import { recommendationPieces } from '../src/utils/recommendationText';
@@ -86,15 +86,23 @@ test('مسبق الموقف: إعادة إعلان بملاحظة «لم ترد 
   assert.equal(noBidsStatusPreset(tender({ receivedBidsCount: 2 })), undefined);
 });
 
-// مراجعة Codex على 5f991c5: مجهز مسمّى أو مستبعد قبل التحليل يعني أن عطاءً ورد، والمسار لا يعدّ المحضر منتهياً بموقف «قيد التحليل»
-test('noBidsReceived: مجهز مسمّى بلا مبالغ أو مستبعد قبل التحليل يمنعه', () => {
+// مراجعة Codex على 5f991c5: مجهز له مبالغ أو مستبعد قبل التحليل يعني أن عطاءً ورد. أما المجهز الفارغ الذي لم يُمسّ فالصفر
+// الصريح قول اللجنة، أياً كان اسمه (أسامة 2026-12-15: مناقصة 9015 فيها مجهز سمّاه «لا توجد عروض» فرُفض الصفر)
+test('noBidsReceived: مجهز مستبعد أو ذو مبالغ يمنعه، والفارغ المسمّى لا يمنعه', () => {
   const named = tender();
-  named.bidders = [{ ...named.bidders[0], name: 'شركة الرافدين' }];
-  assert.equal(noBidsReceived(named), false);
+  named.bidders = [{ ...named.bidders[0], name: 'لا توجد عروض' }];
+  assert.equal(noBidsReceived(named), true);
+  assert.equal(biddersBlockingNoBids(named), 0);
   assert.equal(registeredBiddersCount(named), 1);
+  assert.equal(stageStates(named).bids, 'done');
+  assert.equal(buildRecommendation(named).kind, 'retender');
   const excluded = tender();
   excluded.bidders = [{ ...excluded.bidders[0], status: 'disqualified' }];
   assert.equal(noBidsReceived(excluded), false);
+  assert.equal(biddersBlockingNoBids(excluded), 1);
+  const withBid = tender();
+  withBid.bidders = [priced('A', 900)];
+  assert.equal(biddersBlockingNoBids(withBid), 1);
   assert.equal(registeredBiddersCount(tender()), 0);
 });
 

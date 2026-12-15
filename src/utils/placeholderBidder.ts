@@ -5,13 +5,12 @@ import { hasBidAmounts } from './recommendation';
 export const PLACEHOLDER_BIDDER_NAME = 'شركة جديدة';
 
 /**
- * مجهز حامل لم يُمسّ: الكشف التخميني يُحفظ داخل فقرات كل مجهز، فلا تُعرض مناقصة بلا مجهز، ولذلك يضع النظام
- * «شركة جديدة» حاملاً له. يبقى حاملاً ما دام اسمه كما وضعه النظام، بلا مبالغ ولا حالة ولا أسباب استبعاد ولا
- * نفاذية ولا عرض موزون ولا مبادرات ولا ملاحظات. أي شيء من ذلك يجعله مجهزاً حقيقياً لا يُمسّ.
+ * مجهز فارغ لم يُمسّ (أياً كان اسمه): بلا مبالغ ولا حالة ولا أسباب استبعاد ولا نفاذية ولا عرض موزون ولا مبادرات
+ * ولا ملاحظات. أي شيء من ذلك يجعله مجهزاً حقيقياً. يُستعمل حين تقول اللجنة صراحةً إن العدد المستلم صفر، فاسم
+ * الحامل ليس معياراً (أسامة 2026-12-15: مجهز سمّاه «لا توجد عروض» منع تسجيل الصفر).
  */
-export function isPlaceholderBidder(project: TenderProject, bidder: Bidder): boolean {
-  return bidder.name.trim() === PLACEHOLDER_BIDDER_NAME
-    && !hasBidAmounts(bidder)
+export function isUntouchedBidder(project: TenderProject, bidder: Bidder): boolean {
+  return !hasBidAmounts(bidder)
     && !(bidder.statedTotal && bidder.statedTotal > 0)
     && bidder.status === 'pending'
     && !(bidder.exclusionReasons && bidder.exclusionReasons.length > 0)
@@ -21,6 +20,14 @@ export function isPlaceholderBidder(project: TenderProject, bidder: Bidder): boo
     && !bidder.commercialRecord?.trim()
     && !bidder.notes?.trim()
     && !(project.preferenceInitiatives ?? []).some(r => r.bidderId === bidder.id);
+}
+
+/**
+ * مجهز حامل لم يُمسّ: الكشف التخميني يُحفظ داخل فقرات كل مجهز، فلا تُعرض مناقصة بلا مجهز، ولذلك يضع النظام
+ * «شركة جديدة» حاملاً له. يبقى حاملاً ما دام اسمه كما وضعه النظام وهو لم يُمسّ (isUntouchedBidder).
+ */
+export function isPlaceholderBidder(project: TenderProject, bidder: Bidder): boolean {
+  return bidder.name.trim() === PLACEHOLDER_BIDDER_NAME && isUntouchedBidder(project, bidder);
 }
 
 /**
