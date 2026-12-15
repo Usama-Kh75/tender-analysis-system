@@ -20,12 +20,8 @@ const SHELL_FILES = [
   './apple-touch-icon.png'
 ];
 
-// علامة تُكتب في مخزن هذا الإصدار حين تطلب الصفحة «حفظ والتحديث»: الصفحة المحفوظة هي الجديدة
-// وقد نُزّلت للتو، فإعادة التحميل التالية تُسلَّم منها فوراً بدل تنزيلها مرة أخرى (انظر fetch)
-const APPLY_MARK = './__apply';
-
-// زر «حفظ والتحديث»: تأكيد أن الصفحة الجديدة محفوظة قبل إعادة التحميل، فتُفتح الجديدة حتى لو
-// تجاوز الاتصال مهلة الثلاث ثوانٍ وخُدمت الصفحة من المخزن. الرسالة نصٌّ قديم 'refresh-shell'
+// زر «حفظ والتحديث»: تأكيد أن الصفحة الجديدة محفوظة في المخزن قبل إعادة التحميل، فتُفتح الجديدة
+// لأن الصفحة تُخدم من المخزن أولاً (انظر fetch). الرسالة نصٌّ قديم 'refresh-shell'
 // أو كائن {type, version}. حين يكون هذا العامل هو الإصدار المطلوب نفسه تكون صفحته قد نُزّلت
 // عند تثبيته، فلا تُنزَّل ثانية (على اتصال بطيء يفرق هذا بين ثوانٍ ودقيقة)
 self.addEventListener('message', e => {
@@ -49,10 +45,7 @@ self.addEventListener('message', e => {
           reply = { ok: false, reason: 'http', status: res.status };
         }
       }
-      if (ready) {
-        await c.put(APPLY_MARK, new Response(String(Date.now())));
-        reply = true;
-      }
+      if (ready) reply = true;
     } catch { reply = { ok: false, reason: 'storage' }; }
     e.ports[0].postMessage(reply);
   })());
@@ -107,45 +100,41 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // الصفحة: من الشبكة أولاً ليصل آخر إصدار، ومن المخزن إن انقطع الإنترنت.
-  // اتصال ضعيف متقطع لا يرفض الطلب بل يعلّقه طويلاً، فننتظر الشبكة 3 ثوانٍ فقط
-  // ثم نفتح النسخة المحفوظة، ويكمل الجلب في الخلفية فيصل التحديث في الفتحة التالية
+  // الصفحة الرئيسية: من المخزن فوراً متى وُجدت نسخة هذا الإصدار، بلا شبكة. السبب (قياس 2026-12-16 على
+  // اتصال بطيء): الشبكة أولاً بمهلة ثلاث ثوانٍ تفوز بالسباق حين تصل الترويسات فقط، ثم يتدفق جسم الصفحة
+  // (1.2 م.ب) ببطء فتبقى النافذة بيضاء نحو 20 ثانية في كل فتح. والتحديث لا يحتاجها: كل إصدار له
+  // مخزن باسمه وعامل خدمة جديد يُثبَّت بإشعار التحديث (src/pwa.ts) أو بفحص المتصفح لملف sw.js نفسه.
   if (req.mode === 'navigate') {
-    // الرد يُسلَّم فور وصوله، وحفظه منفصل عنه فلا يؤخّره ولا يُفشله. النسخة تُؤخذ
-    // قبل التسليم (بعد بدء قراءته يتعذر نسخه)، ولا تُحفظ إلا الصفحة الرئيسية نفسها
     const isShell = /\/(index\.html)?$/.test(url.pathname);
-    // بعد «حفظ والتحديث» تُسلَّم الصفحة الجديدة المحفوظة فوراً: ترويسات الشبكة تصل سريعة فتفوز بسباق
-    // الثلاث ثوانٍ ثم يتدفق الجسم ببطء على اتصال ضعيف، فكان التحميل يتكرر. العلامة تُستهلك مرة واحدة
-    const appliedShell = async () => {
+    // من مخزن هذا الإصدار وحده: النطاق مشترك مع تطبيقات أخرى
+    // عطل في المخزن يُعامل كغياب النسخة، فنبقى ننتظر الشبكة بدل إسقاط الفتح
+    const cached = async () => {
       try {
         const c = await caches.open(SHELL);
-        const mark = await c.match(APPLY_MARK);
-        if (!mark) return undefined;
-        await c.delete(APPLY_MARK);
-        if (Date.now() - Number(await mark.text()) > 60000) return undefined;
-        return await c.match('./index.html');
+        return (await c.match('./index.html')) || (await c.match('./'));
       } catch { return undefined; }
     };
-    const applied = isShell ? appliedShell() : Promise.resolve(undefined);
-    const network = applied.then(hit => hit ? null : fetch(req)).then(res => {
-      if (res && res.ok && isShell && !res.redirected && (res.headers.get('content-type') || '').includes('text/html')) {
-        const copy = res.clone();
-        e.waitUntil(caches.open(SHELL).then(c => c.put('./index.html', copy)).catch(() => { }));
-      }
-      return res;
-    });
-    e.waitUntil(network.catch(() => { }));
+    // لا نسخة محفوظة بعد (أول فتح) أو مسار غير الرئيسية: من الشبكة أولاً ومن المخزن إن انقطع الإنترنت.
+    // اتصال ضعيف متقطع لا يرفض الطلب بل يعلّقه طويلاً، فننتظر الشبكة 3 ثوانٍ فقط ثم نفتح المحفوظة.
+    // الرد يُسلَّم فور وصوله، وحفظه منفصل عنه فلا يؤخّره ولا يُفشله. النسخة تُؤخذ
+    // قبل التسليم (بعد بدء قراءته يتعذر نسخه)، ولا تُحفظ إلا الصفحة الرئيسية نفسها
+    const fromNetwork = () => {
+      const network = fetch(req).then(res => {
+        if (res && res.ok && isShell && !res.redirected && (res.headers.get('content-type') || '').includes('text/html')) {
+          const copy = res.clone();
+          e.waitUntil(caches.open(SHELL).then(c => c.put('./index.html', copy)).catch(() => { }));
+        }
+        return res;
+      });
+      e.waitUntil(network.catch(() => { }));
+      return network;
+    };
     e.respondWith((async () => {
-      const hit = await applied;
-      if (hit) return hit;
-      // من مخزن هذا الإصدار وحده: النطاق مشترك مع تطبيقات أخرى
-      // عطل في المخزن يُعامل كغياب النسخة، فنبقى ننتظر الشبكة بدل إسقاط الفتح
-      const cached = async () => {
-        try {
-          const c = await caches.open(SHELL);
-          return (await c.match('./index.html')) || (await c.match('./'));
-        } catch { return undefined; }
-      };
+      if (isShell) {
+        const hit = await cached();
+        if (hit) return hit;
+      }
+      const network = fromNetwork();
       const timeout = new Promise(resolve => setTimeout(resolve, 3000));
       try {
         const res = await Promise.race([network, timeout.then(cached)]);
