@@ -1,5 +1,7 @@
 import { analyseRow } from './bidderAuditExcel';
 import { submittedTotal } from './bidderAuditEngine';
+import { isUnpricedRow } from './tableFilters';
+import { hasBidAmounts } from './recommendation';
 import type { AuditLogEntry, BOQItem, TenderProject } from '../types/tender';
 
 // «سجل العطاء» (عرض فقط): أخطاء المجهز كما قدّم عطاءه، وكل تعديل جرى على عطائه. الأخطاء من التحليل نفسه الذي
@@ -9,6 +11,8 @@ export interface BidderError {
   defects: string[];
   explanation: string;
   state: 'pending' | 'corrected';
+  /** مفرد ما بعد التصحيح: المبلغ المعتمد ÷ الكمية، كورقة «العطاء بعد التصحيح» (اعتماد المبلغ يغيّر المفرد ضمناً) */
+  unitAfter: number;
 }
 
 export interface BidderRecord {
@@ -30,8 +34,23 @@ const SHARED_ACTIONS = new Set([
   'حذف فقرة (من جدول كافة المجهزين)',
   'إضافة فقرة (لكل المجهزين)',
   'تكرار فقرة (لكل المجهزين)',
-  'توحيد أرقام الفقرات'
+  'توحيد أرقام الفقرات',
+  'توحيد الكلفة التخمينية تلقائياً'
 ]);
+
+// قيد المبادرات قد يضم أكثر من عطاء وبلا معرّف: يخص المجهز إن تغيّر سجله هو بين القيمتين
+const PREFERENCE_ACTIONS = new Set(['تسجيل مبادرات العطاء', 'تسجيل أساس المفاضلة']);
+const preferenceOf = (value: unknown, bidderId: string) =>
+  JSON.stringify((Array.isArray(value) ? value : []).find(r => r?.bidderId === bidderId) ?? null);
+const touchesPreference = (log: AuditLogEntry, bidderId: string) =>
+  PREFERENCE_ACTIONS.has(log.action) && preferenceOf(log.oldValue, bidderId) !== preferenceOf(log.newValue, bidderId);
+
+// قيد قديم بلا معرّف يُنسب بصيغة تسمّي المجهز، لا بأي ورود لاسمه بين قوسين (عنوان، عدد، مجهز سابق حُذف)
+const namesBidder = (log: AuditLogEntry, name: string) => {
+  if (log.action === 'حذف مجهز') return false;
+  if (log.action === 'تعديل اسم المجهز') return RENAME.exec(log.details)?.[2] === name;
+  return [`عطاء (${name})`, `المجهز (${name})`, `مجهز جديد (${name})`].some(p => log.details.includes(p));
+};
 
 const isShared = (log: AuditLogEntry) => SHARED_ACTIONS.has(log.action)
   || (log.action === 'تصحيح قراءة' && !log.bidderId && log.fieldName === 'quantity')
@@ -48,7 +67,7 @@ function changesOf(logs: AuditLogEntry[], bidderId: string, currentName: string)
       if (log.bidderId === bidderId) out.push({ log, shared: false });
     } else if (isShared(log)) {
       out.push({ log, shared: true });
-    } else if (log.details.includes(`(${name})`)) {
+    } else if (touchesPreference(log, bidderId) || namesBidder(log, name)) {
       out.push({ log, shared: false });
     }
     // تغيير اسمِ مجهز آخر لا يُتّبع: قد يكون هذا أخذ اسمه القديم بعده
@@ -70,8 +89,12 @@ export function bidderRecord(project: TenderProject, bidderId: string): BidderRe
     const row = analyseRow(item, bidderId, logs);
     const defects = row.defects.filter(d => ERROR_DEFECTS.includes(d));
     if (defects.length > 0) {
-      errors.push({ item, defects, explanation: row.explanation.join('؛ '), state: row.corrected && row.pending.length === 0 ? 'corrected' : 'pending' });
-    } else if (item.unpriced) {
+      errors.push({
+        item, defects, explanation: row.explanation.join('؛ '),
+        state: row.corrected && row.pending.length === 0 ? 'corrected' : 'pending',
+        unitAfter: item.quantity > 0 ? Math.round((item.bidderTotal / item.quantity) * 100) / 100 : item.enteredUnitPrice || 0
+      });
+    } else if (item.unpriced || (hasBidAmounts(bidder) && isUnpricedRow(item))) {
       unpriced.push(item);
     }
   }

@@ -207,3 +207,36 @@ test('المجهز المزاح عن الترسية يظهر إلغاء اختي
   assert.equal(s.project.auditLogs[0].action, 'تحديث حالة العطاء');
   assert.equal(s.project.auditLogs[0].bidderId, 'b2');
 });
+
+test('المبادرات تظهر في سجل صاحبها وحده', () => {
+  let p = make([row('1', 500, 5000)]);
+  const rec = { bidderId: 'b1', hasInitiative: false, items: [] };
+  p = addAuditLog(p, 'تسجيل مبادرات العطاء', 'شركة الأولى: لم يقدّم مبادرات', { oldValue: [], newValue: [rec] });
+  p = addAuditLog(p, 'تسجيل أساس المفاضلة', 'شركة الثانية: لم يقدّم مبادرات', { oldValue: [rec], newValue: [rec, { ...rec, bidderId: 'b2' }] });
+  assert.deepEqual(bidderRecord(p, 'b1')!.changes.map(c => c.log.action), ['تسجيل مبادرات العطاء']);
+  assert.deepEqual(bidderRecord(p, 'b2')!.changes.map(c => c.log.action), ['تسجيل أساس المفاضلة']);
+});
+
+test('اسم بين قوسين في قيد عام أو في حذف مجهز سابق لا ينسب القيد إلى المجهز', () => {
+  let p = make([row('1', 500, 5000)]);
+  p = addAuditLog(p, 'حذف مجهز', 'تم حذف المجهز (شركة الأولى) نهائياً من المناقصة');
+  p = addAuditLog(p, 'تعديل عنوان المناقصة', 'تم تعديل عنوان المناقصة من (شركة الأولى) إلى (ط2)');
+  p = addAuditLog(p, 'تعديل إعدادات المناقصة', 'الجهة المستفيدة: (شركة الأولى)');
+  assert.deepEqual(bidderRecord(p, 'b1')!.changes, []);
+});
+
+test('التوحيد التلقائي للكلفة التخمينية تعديل مشترك', () => {
+  const p = addAuditLog(make([row('1', 500, 5000)]), 'توحيد الكلفة التخمينية تلقائياً', 'تمت مزامنتها');
+  assert.deepEqual(bidderRecord(p, 'b1')!.changes.map(c => c.shared), [true]);
+});
+
+test('مفرد ما بعد اعتماد التفقيط مبلغاً للفقرة هو المبلغ ÷ الكمية، كما في Excel', () => {
+  const s = session(make([row('1', 400, 4000, { writtenText: 'خمسة آلاف' })]));
+  s.items().handleUpdateItemFields(0, { bidderTotal: 5000, hasTextDiscrepancy: false }, ADOPTION_ACTIONS.amount);
+  assert.equal(bidderRecord(s.project, 'b1')!.errors[0].unitAfter, 500);
+});
+
+test('فقرة لها كلفة تخمينية بلا مبلغ تُعدّ غير مسعّرة ولو لم تُقرأ «-»، كعدّاد المجهز', () => {
+  const r = bidderRecord(make([row('1', 500, 5000), row('2', 0, 0)]), 'b1')!;
+  assert.deepEqual(r.unpriced.map(i => i.itemNo), ['2']);
+});

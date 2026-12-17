@@ -35,7 +35,7 @@ export const BidderRecordModal: React.FC<Props> = ({ project, bidderId, onClose 
       role="dialog" aria-modal="true" aria-labelledby="bidder-record-title">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-3">
-          <h2 id="bidder-record-title" className="text-base sm:text-lg font-bold min-w-0">
+          <h2 id="bidder-record-title" className="text-base sm:text-lg font-bold min-w-0 break-words [overflow-wrap:anywhere]">
             سجل العطاء: <bdi>{bidder.name}</bdi>
           </h2>
           <button type="button" onClick={onClose} aria-label="إغلاق" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
@@ -54,7 +54,8 @@ export const BidderRecordModal: React.FC<Props> = ({ project, bidderId, onClose 
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-3">
+        {/* key: كل قسم يبدأ من أعلاه */}
+        <div key={tab} className="flex-1 overflow-y-auto p-4 bg-slate-50 space-y-3">
           {tab === 'errors' ? (
             <>
               {errors.length === 0 && !sumGap && (
@@ -72,7 +73,7 @@ export const BidderRecordModal: React.FC<Props> = ({ project, bidderId, onClose 
                   </p>
                 </div>
               )}
-              {errors.map(({ item, defects, explanation, state }, i) => {
+              {errors.map(({ item, defects, explanation, state, unitAfter }, i) => {
                 const was = asSubmitted(item);
                 return (
                   <div key={`${item.id}-${i}`} className="bg-white rounded-xl p-3.5 border border-slate-200">
@@ -85,14 +86,15 @@ export const BidderRecordModal: React.FC<Props> = ({ project, bidderId, onClose 
                         {state === 'corrected' ? '✓ صحّحتها اللجنة' : 'بانتظار قرار اللجنة'}
                       </span>
                     </div>
-                    <p className="text-xs font-bold text-slate-900 mt-1.5 line-clamp-2" dir="auto" title={item.description}>{item.description}</p>
+                    <p className="text-xs font-bold text-slate-900 mt-1.5" dir="auto">{item.description}</p>
                     <p className="text-xs text-slate-600 mt-1">{explanation}</p>
                     {state === 'corrected' && (
                       <p className="text-xs text-slate-700 mt-2 bg-emerald-50/60 border border-emerald-100 rounded-lg px-2 py-1.5">
-                        بعد التصحيح: سعر المفرد <bdi className="font-mono font-bold">{num(item.enteredUnitPrice || 0)}</bdi>
-                        {Math.abs((item.enteredUnitPrice || 0) - was.unit) > 0.01 && was.unit > 0 && <> (كان <bdi className="font-mono">{num(was.unit)}</bdi>)</>}
+                        بعد التصحيح: سعر المفرد <bdi className="font-mono font-bold">{num(unitAfter)}</bdi>
+                        {Math.abs(unitAfter - was.unit) > 0.01 && was.unit > 0 && <> (كان <bdi className="font-mono">{num(was.unit)}</bdi>)</>}
                         ، ومبلغ الفقرة <bdi className="font-mono font-bold">{num(item.bidderTotal)}</bdi>
                         {Math.abs(item.bidderTotal - was.total) > 0.01 && <> (كان <bdi className="font-mono">{num(was.total)}</bdi>)</>}
+                        {item.originalWrittenText !== undefined && <>، والتفقيط المعتمد «{item.writtenText}» (كتب المجهز «{item.originalWrittenText}»)</>}
                       </p>
                     )}
                   </div>
@@ -117,7 +119,7 @@ export const BidderRecordModal: React.FC<Props> = ({ project, bidderId, onClose 
                       <span className="text-[10px] font-black text-slate-700 bg-slate-100 border border-slate-300 rounded-full px-2 py-0.5">يسري على كل المجهزين</span>
                     )}
                   </div>
-                  <time className="text-[11px] text-slate-400 font-mono" dateTime={log.timestamp}>
+                  <time className="text-[11px] text-slate-500 font-mono" dateTime={log.timestamp}>
                     {new Date(log.timestamp).toLocaleString('ar-EG')}
                   </time>
                 </div>
