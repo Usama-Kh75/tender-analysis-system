@@ -95,7 +95,10 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50 space-y-3">
           {filteredLogs.length === 0 ? (
             <div className="text-center py-12 text-slate-400 text-xs sm:text-sm">
-              لا توجد سجلات مطابقة للبحث
+              {searchTerm ? 'لا توجد سجلات مطابقة للبحث'
+                : kind === 'committee' ? 'لا توجد تصحيحات لجنة مسجلة في هذه المناقصة'
+                : kind === 'reading' ? 'لا توجد تصحيحات قراءة مسجلة في هذه المناقصة'
+                : 'لا توجد عمليات مسجلة'}
             </div>
           ) : (
             filteredLogs.map((log) => (
