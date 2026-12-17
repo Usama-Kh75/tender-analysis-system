@@ -51,7 +51,8 @@ function changesOf(logs: AuditLogEntry[], bidderId: string, currentName: string)
     } else if (log.details.includes(`(${name})`)) {
       out.push({ log, shared: false });
     }
-    if (log.action === 'تعديل اسم المجهز') {
+    // تغيير اسمِ مجهز آخر لا يُتّبع: قد يكون هذا أخذ اسمه القديم بعده
+    if (log.action === 'تعديل اسم المجهز' && (!log.bidderId || log.bidderId === bidderId)) {
       const m = RENAME.exec(log.details);
       if (m && m[2] === name) name = m[1];
     }

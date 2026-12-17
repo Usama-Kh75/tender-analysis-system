@@ -106,7 +106,7 @@ export function createItemHandlers(ctx: EditContext) {
       // الوصف ورقم الفقرة يُحفظان مع كل حرف: ما يُكتب متتابعاً في الخانة نفسها سطر واحد، من قيمته الأولى إلى الأخيرة
       const last = updatedProj.auditLogs?.[0];
       const typing = (f === 'description' || f === 'itemNo') && last && last.action === action && last.fieldName === f
-        && last.newValue === before[f] && (f === 'itemNo' || last.itemNo === before.itemNo)
+        && last.newValue === before[f] && last.itemId === before.id
         && Date.now() - Date.parse(last.timestamp) < 5 * 60_000 ? last : undefined;
       if (typing) updatedProj = { ...updatedProj, auditLogs: updatedProj.auditLogs.slice(1) };
       const from = typing ? typing.oldValue : (before as any)[f];
@@ -118,7 +118,7 @@ export function createItemHandlers(ctx: EditContext) {
         updatedProj,
         action,
         `تم تعديل (${fieldLabels[f]}) للفقرة رقم (${rowNo})${isShared ? '' : ` في عطاء (${activeBidder.name})`} من (${shown(from)}) إلى (${shown((patch as any)[f])})${unitNote}`,
-        { itemNo: rowNo, bidderId: isShared ? undefined : activeBidder.id, fieldName: f === 'description' || f === 'itemNo' ? f : undefined, oldValue: from, newValue: (patch as any)[f] }
+        { itemNo: rowNo, itemId: before.id, bidderId: isShared ? undefined : activeBidder.id, fieldName: f === 'description' || f === 'itemNo' ? f : undefined, oldValue: from, newValue: (patch as any)[f] }
       );
     });
 

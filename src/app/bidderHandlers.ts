@@ -221,6 +221,12 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
       updatedAt: new Date().toISOString()
     };
 
+    // لكل مزاح سطره بمعرّفه، فيظهر إلغاء اختياره في «سجل العطاء» عنده
+    displaced.forEach(b => {
+      updatedProj = addAuditLog(updatedProj, 'إلغاء اختيار العطاء للترسية',
+        `أُلغي اختيار المجهز (${b.name}) للترسية باختيار (${targetBidder?.name})`, { bidderId: b.id });
+    });
+
     updatedProj = addAuditLog(
       updatedProj,
       'تحديث حالة العطاء',

@@ -182,3 +182,28 @@ test('الدمج لا يبتلع تعديل فقرة أخرى ولا تعديل�
   s.items().handleUpdateItem(1, 'description', 'صص');
   assert.equal(s.project.auditLogs.length, 4);
 });
+
+test('تتبّع الاسم القديم لا يتبع تغيير اسم مجهز آخر أخذ هذا اسمه بعده', () => {
+  let p = make([row('1', 500, 5000)]);
+  p = addAuditLog(p, 'تحديث أسعار مجهز', 'تم تحديث وتعبئة أسعار المجهز (الاسم الأقدم) لـ (1) فقرة');
+  p = addAuditLog(p, 'تعديل اسم المجهز', 'تم تعديل اسم المجهز من (الاسم الأقدم) إلى (شركة الأولى)', { bidderId: 'b2' });
+  assert.deepEqual(bidderRecord(p, 'b1')!.changes, []);
+});
+
+test('الدمج لا يخلط تعديل رقم فقرتين مختلفتين ولو بدأت الثانية بما انتهت إليه الأولى', () => {
+  const s = session(make([row('1', 500, 5000), row('2', 500, 5000)]));
+  s.items().handleUpdateItem(0, 'itemNo', '2');
+  s.items().handleUpdateItem(1, 'itemNo', '3');
+  assert.deepEqual(s.project.auditLogs.map(l => [l.oldValue, l.newValue]), [['2', '3'], ['1', '2']]);
+});
+
+test('المجهز المزاح عن الترسية يظهر إلغاء اختياره في سجله هو', () => {
+  const s = session(make([row('1', 500, 5000)]));
+  s.bidders().handleUpdateBidderStatus('b1', 'recommended');
+  s.bidders().handleUpdateBidderStatus('b2', 'recommended');
+  const [first] = bidderRecord(s.project, 'b1')!.changes;
+  assert.equal(first.log.action, 'إلغاء اختيار العطاء للترسية');
+  assert.equal(first.log.bidderId, 'b1');
+  assert.equal(s.project.auditLogs[0].action, 'تحديث حالة العطاء');
+  assert.equal(s.project.auditLogs[0].bidderId, 'b2');
+});

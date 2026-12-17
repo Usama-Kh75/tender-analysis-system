@@ -130,6 +130,7 @@ export interface AuditLogEntry {
   action: string;
   details: string;
   itemNo?: number | string;
+  itemId?: string;        // صف الفقرة، لدمج الكتابة المتتالية في خانة صف بعينه
   bidderId?: string;      // المجهز الذي يخصه تعديل سعر (منذ 1.12.0)، ليُنسب اعتماد اللجنة إلى عطائه في التصدير
   fieldName?: string;
   oldValue?: any;
