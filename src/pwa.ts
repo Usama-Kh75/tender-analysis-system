@@ -36,22 +36,24 @@ export function setupPwa(): void {
     notify();
   });
 
-  // فحص توفر إصدار أحدث: بعد الفتح بقليل، وكل 5 دقائق، وكلما عاد المستخدم إلى النافذة
-  // (التطبيق المثبَّت يبقى مفتوحاً أياماً، والنافذة المفتوحة لا تتبدل وحدها). الملف 21 بايتاً،
-  // وكان الفحص كل ساعة فيتأخر الإشعار عن النشر ساعة كاملة في نافذة تبقى ظاهرة بلا تبديل
+  // فحص توفر إصدار أحدث: بعد الفتح بقليل، وكل دقيقة، وكلما عاد المستخدم إلى النافذة
+  // (التطبيق المثبَّت يبقى مفتوحاً أياماً، والنافذة المفتوحة لا تتبدل وحدها). الملف 21 بايتاً.
+  // النافذة الظاهرة بجانب برنامج آخر لا يصلها visibilitychange عند النقر عليها، فمعه focus
   setTimeout(checkForUpdate, 5000);
   setInterval(checkForUpdate, CHECK_EVERY);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkForUpdate();
   });
+  window.addEventListener('focus', checkForUpdate);
   window.addEventListener('online', checkForUpdate);
 }
 
 // version.json يُنشر مع كل إصدار (vite.config.ts) ولا يُخزَّن في عامل الخدمة.
-// المهلة تُحسب من آخر فحص ناجح فقط: فشل عابر لا يؤجل الفحص التالي. أقصر من دورة الفحص
-// بدقيقة حتى لا يُتخطى فحص الدورة لأن الفرق بينهما أقل من المهلة بأجزاء من الثانية
-const CHECK_EVERY = 5 * 60 * 1000;
-const CHECK_MIN_GAP = 4 * 60 * 1000;
+// المهلة تُحسب من آخر فحص ناجح فقط: فشل عابر لا يؤجل الفحص التالي. تبقى قصيرة: غرضها ألا
+// تتكرر الطلبات مع نقرات متتالية فقط، ومهلة 4 دقائق كانت تُسقط فحص العودة إلى النافذة
+// فيتأخر الإشعار 5–9 دقائق عن نشرٍ يكتمل في أقل من دقيقة
+const CHECK_EVERY = 60 * 1000;
+const CHECK_MIN_GAP = 10 * 1000;
 let lastSuccessfulCheck = 0;
 let checking = false;
 async function checkForUpdate(): Promise<void> {
