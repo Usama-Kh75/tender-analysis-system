@@ -16,6 +16,8 @@ interface BidderCardsProps {
   onSelect: (id: string) => void;
   onRename: (name: string) => void;
   onAdd: () => void;
+  /** فتح «سجل العطاء»: أخطاء المجهز كما قدّمه والتعديلات على عطائه */
+  onOpenRecord: (bidderId: string) => void;
   /** فتح نافذة نفاذية العطاء للمجهز */
   onEditValidity: (bidderId: string) => void;
   /** فتح نافذة المبادرات المقدَّمة مع العطاء (ضوابط رقم (5)) */
@@ -29,7 +31,7 @@ interface BidderCardsProps {
 }
 
 // الشركات في قائمة منسدلة (الاسم — المبلغ — حالة التدقيق) وتحتها سطر ملخص للمختارة: المبلغ بعد التدقيق، الحالة (أخضر مدقّق، كهرماني فيها أخطاء، رمادي لم يُدخل)، وشارتا الترسية والاستبعاد
-export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onEditValidity, onEditInitiatives, onAddExcluded, onOpenSettings, onGapDirtyChange }) => {
+export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onOpenRecord, onEditValidity, onEditInitiatives, onAddExcluded, onOpenSettings, onGapDirtyChange }) => {
   // الشركة الجاري تعديل اسمها (بمعرّفها): لا يتسرب التعديل إلى بطاقة أخرى عند اختيارها
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tempName, setTempName] = useState('');
@@ -146,6 +148,16 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
               </button>
             )}
           </>
+        )}
+        {active && (
+          <button
+            type="button"
+            onClick={() => onOpenRecord(active.id)}
+            className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg cursor-pointer transition"
+            title="أخطاء المجهز كما قدّم عطاءه، وكل تعديل جرى على العطاء"
+          >
+            سجل العطاء
+          </button>
         )}
         {active && (
           <button

@@ -35,6 +35,7 @@ import { ManualEntryModal } from './components/modals/ManualEntryModal';
 import { ImageOcrModal, OcrHandoff } from './components/modals/ImageOcrModal';
 import { MultiBidderMatrix } from './components/modals/MultiBidderMatrix';
 import { AuditTrailModal } from './components/modals/AuditTrailModal';
+import { BidderRecordModal } from './components/modals/BidderRecordModal';
 import { CorrectionNoticeModal } from './components/modals/CorrectionNoticeModal';
 import { CommitteeNameModal } from './components/modals/CommitteeNameModal';
 import { ExclusionReasonsModal } from './components/modals/ExclusionReasonsModal';
@@ -85,6 +86,8 @@ export function App() {
   const [isMultiBidderOpen, setIsMultiBidderOpen] = useState(false);
   const [isAuditOpen, setIsAuditOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  // نافذة «سجل العطاء» (المجهز المعني)؛ عرض بلا إدخال: خارج blockingWork
+  const [recordBidderId, setRecordBidderId] = useState<string | null>(null);
   // نافذة الموقف (تفتح من زر الموقف في رأس المناقصة)
   const [isStatusOpen, setIsStatusOpen] = useState(false);
   // نموذج الموقف المعبّأ بعد اختيار الترسية؛ يُمسح بإغلاق النافذة
@@ -367,6 +370,7 @@ export function App() {
           onSelect={handlePickBidder}
           onRename={handleUpdateBidderName}
           onAdd={handleAddNewBidder}
+          onOpenRecord={setRecordBidderId}
           onEditValidity={setValidityBidderId}
           onEditInitiatives={setInitiativesBidderId}
           onAddExcluded={(name) => { const id = handleAddExcludedBeforeAnalysis(name); if (id) setExclusionBidderId(id); }}
@@ -590,6 +594,10 @@ export function App() {
           onSave={(bidderId, reasons, opinion) => { handleSaveExclusionReasons(bidderId, reasons, opinion); setExclusionBidderId(null); }}
           onClose={() => setExclusionBidderId(null)}
         />
+      )}
+
+      {recordBidderId && currentProject.bidders.some(b => b.id === recordBidderId) && (
+        <BidderRecordModal project={currentProject} bidderId={recordBidderId} onClose={() => setRecordBidderId(null)} />
       )}
 
       <AuditTrailModal

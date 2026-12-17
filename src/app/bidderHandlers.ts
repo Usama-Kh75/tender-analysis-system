@@ -41,7 +41,8 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
     updatedProj = addAuditLog(
       updatedProj,
       'تعديل اسم المجهز',
-      `تم تعديل اسم المجهز من (${oldName}) إلى (${newName})`
+      `تم تعديل اسم المجهز من (${oldName}) إلى (${newName})`,
+      { bidderId: activeBidder.id }
     );
 
     saveProject(updatedProj);
@@ -89,7 +90,8 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
       updatedProj,
       'إضافة مجهز جديد',
       `تمت إضافة المجهز (${targetName}) بنجاح إلى المناقصة`
-        + (placed.replaced ? ` في موضع المجهز الفارغ (${placed.replaced}) الذي وضعه النظام عند الإنشاء` : '')
+        + (placed.replaced ? ` في موضع المجهز الفارغ (${placed.replaced}) الذي وضعه النظام عند الإنشاء` : ''),
+      { bidderId: newBidder.id }
     );
 
     saveProject(updatedProj);
@@ -226,7 +228,8 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
         + (displaced.length ? ` — وأُلغي اختيار (${displaced.map(b => b.name).join('، ')}) للترسية` : '')
         + selectionSignatureNote
         // مبرر اختيار غير الأوطأ: في سجل التدقيق وحده، لا يُطبع (المادة 10/أولاً/هـ)
-        + (status === 'recommended' && reason?.trim() ? ` — مبرر اختيار غير الأوطأ (المادة 10/أولاً/هـ): ${reason.trim()}` : '')
+        + (status === 'recommended' && reason?.trim() ? ` — مبرر اختيار غير الأوطأ (المادة 10/أولاً/هـ): ${reason.trim()}` : ''),
+      { bidderId }
     );
 
     saveProject(updatedProj);
@@ -331,7 +334,8 @@ ${exclusionLock}`);
       updatedAt: new Date().toISOString()
     };
     updatedProj = addAuditLog(updatedProj, 'تعديل نفاذية العطاء',
-      `نفاذية عطاء (${target.name}): ${show(target.validityDays, target.validityExtendedTo)} ← ${show(v.validityDays, v.validityExtendedTo)}`);
+      `نفاذية عطاء (${target.name}): ${show(target.validityDays, target.validityExtendedTo)} ← ${show(v.validityDays, v.validityExtendedTo)}`,
+      { bidderId });
     saveProject(updatedProj);
   };
 

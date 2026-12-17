@@ -129,11 +129,12 @@ export function createImportHandlers(ctx: EditContext) {
       };
 
       updatedProj = manual
-        ? addAuditLog(updatedProj, 'إدخال يدوي', `إدخال يدوي من الورقة لمجهز جديد (${newBidder.name}): (${count}) فقرة${placedNote}`)
+        ? addAuditLog(updatedProj, 'إدخال يدوي', `إدخال يدوي من الورقة لمجهز جديد (${newBidder.name}): (${count}) فقرة${placedNote}`, { bidderId: newBidder.id })
         : addAuditLog(
           updatedProj,
           'استيراد عطاء شركة جديدة',
-          `تم إنشاء المجهز (${newBidder.name}) واستيراد (${extracted.length}) فقرة${statedNote}${placedNote}`
+          `تم إنشاء المجهز (${newBidder.name}) واستيراد (${extracted.length}) فقرة${statedNote}${placedNote}`,
+          { bidderId: newBidder.id }
         );
 
       saveProject(updatedProj);
@@ -269,11 +270,12 @@ export function createImportHandlers(ctx: EditContext) {
       };
 
       updatedProj = manual
-        ? addAuditLog(updatedProj, 'إدخال يدوي', `إدخال يدوي من الورقة لأسعار المجهز (${activeBidder.name}): (${count}) فقرة`)
+        ? addAuditLog(updatedProj, 'إدخال يدوي', `إدخال يدوي من الورقة لأسعار المجهز (${activeBidder.name}): (${count}) فقرة`, { bidderId: activeBidder.id })
         : addAuditLog(
           updatedProj,
           'تحديث أسعار مجهز',
-          `تم تحديث وتعبئة أسعار المجهز (${activeBidder.name}) لـ (${extracted.length}) فقرة${statedNote}`
+          `تم تحديث وتعبئة أسعار المجهز (${activeBidder.name}) لـ (${extracted.length}) فقرة${statedNote}`,
+          { bidderId: activeBidder.id }
         );
 
       saveProject(updatedProj);

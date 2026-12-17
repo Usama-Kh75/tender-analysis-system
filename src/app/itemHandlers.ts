@@ -52,7 +52,8 @@ export function createItemHandlers(ctx: EditContext) {
     updatedProj = addAuditLog(
       updatedProj,
       'تصفير مبالغ مجهز',
-      `تم تصفير مبالغ المجهز (${activeBidder.name})`
+      `تم تصفير مبالغ المجهز (${activeBidder.name})`,
+      { bidderId: activeBidder.id }
     );
 
     saveProject(updatedProj);
@@ -95,18 +96,29 @@ export function createItemHandlers(ctx: EditContext) {
       updatedAt: new Date().toISOString()
     };
 
-    const fieldLabels: Partial<Record<keyof BOQItem, string>> = { estimatedTotal: 'المبلغ التخميني', bidderTotal: 'مبلغ المجهز', description: 'الوصف' };
+    const fieldLabels: Partial<Record<keyof BOQItem, string>> = { itemNo: 'رقم الفقرة', estimatedTotal: 'المبلغ التخميني', bidderTotal: 'مبلغ المجهز', description: 'الوصف' };
     const shown = (v: unknown) => v === undefined || v === '' ? '—' : typeof v === 'number' ? v.toLocaleString('en-US') : String(v);
-    fields.filter(f => ['estimatedTotal', 'bidderTotal', 'description'].includes(f as string)).forEach(f => {
+    fields.filter(f => ['itemNo', 'estimatedTotal', 'bidderTotal', 'description'].includes(f as string)).forEach(f => {
+      if (f === 'itemNo' && patch.itemNo === before.itemNo) return;
       const isShared = SHARED_ESTIMATE_FIELDS.includes(f);
+      const action = logAction || (f === 'itemNo' ? 'تعديل رقم فقرة (مشترك لكل المجهزين)'
+        : isShared ? 'تعديل الكلفة التخمينية (مشتركة لكل المجهزين)' : 'تعديل قيمة مالية');
+      // الوصف ورقم الفقرة يُحفظان مع كل حرف: ما يُكتب متتابعاً في الخانة نفسها سطر واحد، من قيمته الأولى إلى الأخيرة
+      const last = updatedProj.auditLogs?.[0];
+      const typing = (f === 'description' || f === 'itemNo') && last && last.action === action && last.fieldName === f
+        && last.newValue === before[f] && (f === 'itemNo' || last.itemNo === before.itemNo)
+        && Date.now() - Date.parse(last.timestamp) < 5 * 60_000 ? last : undefined;
+      if (typing) updatedProj = { ...updatedProj, auditLogs: updatedProj.auditLogs.slice(1) };
+      const from = typing ? typing.oldValue : (before as any)[f];
+      const rowNo = typing?.itemNo ?? before.itemNo;
       // اعتماد يصحّح المفرد (التفقيط مفرداً، أو العلامة العشرية وفيها المبلغ لا يتغير): يُذكر المفرد قبله وبعده
       const unitNote = f === 'bidderTotal' && patch.enteredUnitPrice !== undefined && patch.enteredUnitPrice !== before.enteredUnitPrice
         ? `، وسعر المفرد من (${shown(before.enteredUnitPrice || undefined)}) إلى (${shown(patch.enteredUnitPrice)})` : '';
       updatedProj = addAuditLog(
         updatedProj,
-        logAction || (isShared ? 'تعديل الكلفة التخمينية (مشتركة لكل المجهزين)' : 'تعديل قيمة مالية'),
-        `تم تعديل (${fieldLabels[f]}) للفقرة رقم (${before.itemNo})${isShared ? '' : ` في عطاء (${activeBidder.name})`} من (${shown((before as any)[f])}) إلى (${shown((patch as any)[f])})${unitNote}`,
-        { itemNo: before.itemNo, bidderId: isShared ? undefined : activeBidder.id, oldValue: (before as any)[f], newValue: (patch as any)[f] }
+        action,
+        `تم تعديل (${fieldLabels[f]}) للفقرة رقم (${rowNo})${isShared ? '' : ` في عطاء (${activeBidder.name})`} من (${shown(from)}) إلى (${shown((patch as any)[f])})${unitNote}`,
+        { itemNo: rowNo, bidderId: isShared ? undefined : activeBidder.id, fieldName: f === 'description' || f === 'itemNo' ? f : undefined, oldValue: from, newValue: (patch as any)[f] }
       );
     });
 
@@ -212,7 +224,7 @@ export function createItemHandlers(ctx: EditContext) {
         updatedProj,
         'إلغاء تصحيح اللجنة لتصحيح قراءة',
         `أُلغي التصحيح الحسابي للفقرة رقم (${before.itemNo}) في عطاء (${b.name}) لتصحيح قراءة ${label}: عاد مبلغها من (${fmt(it.bidderTotal)}) إلى ما دوّنه المجهز (${fmt(it.enteredBidderTotal)})${it.originalUnitPrice !== undefined ? `، وسعر مفردها من (${fmt(it.enteredUnitPrice)}) إلى (${fmt(it.originalUnitPrice)})` : ''}${it.bidderSignedAt ? '، وسقط معه تأشير توقيع المجهز إزاءه' : ''}`,
-        { itemNo: before.itemNo, oldValue: it.bidderTotal, newValue: it.enteredBidderTotal }
+        { itemNo: before.itemNo, bidderId: b.id, oldValue: it.bidderTotal, newValue: it.enteredBidderTotal }
       );
     });
     updatedProj = addAuditLog(
@@ -403,7 +415,7 @@ export function createItemHandlers(ctx: EditContext) {
       updatedProj,
       'تسجيل المبلغ المدون في العطاء',
       `المبلغ الإجمالي المدون في عطاء (${activeBidder.name}) من (${old?.toLocaleString('en-US') ?? '—'}) إلى (${next?.toLocaleString('en-US') ?? '—'})`,
-      { oldValue: old, newValue: next }
+      { bidderId: activeBidder.id, oldValue: old, newValue: next }
     );
     saveProject(updatedProj);
   };
@@ -472,11 +484,12 @@ export function createItemHandlers(ctx: EditContext) {
       return { ...b, items: recalculation.items, totals: recalculation.totals };
     });
 
-    const updatedProj: TenderProject = {
-      ...currentProject,
-      bidders: updatedBidders,
-      updatedAt: new Date().toISOString()
-    };
+    const updatedProj = addAuditLog(
+      { ...currentProject, bidders: updatedBidders },
+      'إضافة فقرة (لكل المجهزين)',
+      `أُضيفت فقرة فارغة برقم (${nextNo}) في آخر الجدول`,
+      { itemNo: nextNo }
+    );
 
     saveProject(updatedProj);
   };
@@ -539,11 +552,13 @@ export function createItemHandlers(ctx: EditContext) {
       return { ...b, items: recalculation.items, totals: recalculation.totals };
     });
 
-    const updatedProj: TenderProject = {
-      ...currentProject,
-      bidders: updatedBidders,
-      updatedAt: new Date().toISOString()
-    };
+    const sourceNo = activeBidder.items[index]?.itemNo;
+    const updatedProj = addAuditLog(
+      { ...currentProject, bidders: updatedBidders },
+      'تكرار فقرة (لكل المجهزين)',
+      `كُرّرت الفقرة رقم (${sourceNo}) في آخر الجدول`,
+      { itemNo: sourceNo }
+    );
 
     saveProject(updatedProj);
   };

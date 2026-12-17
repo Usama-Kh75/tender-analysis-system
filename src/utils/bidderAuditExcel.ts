@@ -168,7 +168,7 @@ export function buildSheet(rows: Cell[][], layout: SheetLayout): XLSX.WorkSheet 
   return ws;
 }
 
-interface RowAnalysis {
+export interface RowAnalysis {
   item: BOQItem;
   corrected: boolean;
   adoption?: AuditLogEntry;
@@ -180,7 +180,7 @@ interface RowAnalysis {
   pending: string[];         // علامات قائمة في النظام لم تحسمها اللجنة
 }
 
-function analyseRow(item: BOQItem, bidderId: string, logs: AuditLogEntry[]): RowAnalysis {
+export function analyseRow(item: BOQItem, bidderId: string, logs: AuditLogEntry[]): RowAnalysis {
   const corrected = isCommitteeCorrected(item);
   const adoption = corrected ? findAdoption(item, bidderId, logs) : undefined;
   // أرقام المجهز كما دوّنها (asSubmitted): اعتماد اللجنة تفقيطاً بعد إضافة «آلاف» يحفظ الأصل في originalWrittenText
