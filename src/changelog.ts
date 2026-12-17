@@ -24,6 +24,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.33.15',
+    date: '2026-12-17',
+    notes: [
+      'فتح «سجل العطاء» لأي مجهز: أخطاؤه كما قدّم عطاءه، وكل تعديل جرى على العطاء.'
+    ]
+  },
+  {
     version: '1.33.8',
     date: '2026-12-15',
     notes: [
