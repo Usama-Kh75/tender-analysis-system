@@ -95,12 +95,17 @@ export function createItemHandlers(ctx: EditContext) {
       updatedAt: new Date().toISOString()
     };
 
+    const fieldLabels: Partial<Record<keyof BOQItem, string>> = { estimatedTotal: 'المبلغ التخميني', bidderTotal: 'مبلغ المجهز', description: 'الوصف' };
+    const shown = (v: unknown) => v === undefined || v === '' ? '—' : typeof v === 'number' ? v.toLocaleString('en-US') : String(v);
     fields.filter(f => ['estimatedTotal', 'bidderTotal', 'description'].includes(f as string)).forEach(f => {
       const isShared = SHARED_ESTIMATE_FIELDS.includes(f);
+      // اعتماد يصحّح المفرد (التفقيط مفرداً، أو العلامة العشرية وفيها المبلغ لا يتغير): يُذكر المفرد قبله وبعده
+      const unitNote = f === 'bidderTotal' && patch.enteredUnitPrice !== undefined && patch.enteredUnitPrice !== before.enteredUnitPrice
+        ? `، وسعر المفرد من (${shown(before.enteredUnitPrice || undefined)}) إلى (${shown(patch.enteredUnitPrice)})` : '';
       updatedProj = addAuditLog(
         updatedProj,
         logAction || (isShared ? 'تعديل الكلفة التخمينية (مشتركة لكل المجهزين)' : 'تعديل قيمة مالية'),
-        `تم تعديل حقل (${String(f)}) للفقرة رقم (${before.itemNo})${isShared ? '' : ` في عطاء (${activeBidder.name})`} من (${(before as any)[f]}) إلى (${(patch as any)[f]})`,
+        `تم تعديل (${fieldLabels[f]}) للفقرة رقم (${before.itemNo})${isShared ? '' : ` في عطاء (${activeBidder.name})`} من (${shown((before as any)[f])}) إلى (${shown((patch as any)[f])})${unitNote}`,
         { itemNo: before.itemNo, bidderId: isShared ? undefined : activeBidder.id, oldValue: (before as any)[f], newValue: (patch as any)[f] }
       );
     });

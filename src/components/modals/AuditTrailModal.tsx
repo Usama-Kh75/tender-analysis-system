@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { X, History, Search, User, Clock, ShieldCheck, ArrowRight } from 'lucide-react';
 import { AuditLogEntry } from '../../types/tender';
 import { useDialogFocus } from '../../app/useDialogFocus';
+import { correctionKind, CorrectionKind } from '../../utils/correctionLog';
 
 interface AuditTrailModalProps {
   isOpen: boolean;
@@ -15,16 +16,22 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
   logs
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
+  const [kind, setKind] = useState<CorrectionKind | 'all'>('all');
 
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, { active: isOpen });
   if (!isOpen) return null;
 
-  const filteredLogs = logs.filter(log => 
+  const filteredLogs = logs.filter(log => (kind === 'all' || correctionKind(log.action) === kind) && (
     log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
     log.details.toLowerCase().includes(searchTerm.toLowerCase()) ||
     log.userName.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  ));
+  const kinds = [
+    ['all', 'الكل', logs.length],
+    ['committee', 'تصحيحات اللجنة', logs.filter(l => correctionKind(l.action) === 'committee').length],
+    ['reading', 'تصحيحات القراءة', logs.filter(l => correctionKind(l.action) === 'reading').length]
+  ] as const;
 
   return (
     <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4"
@@ -56,8 +63,23 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
         </div>
 
         {/* Search */}
-        <div className="p-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-3">
-          <div className="relative flex-1">
+        <div className="p-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="نوع السجلات">
+            {kinds.map(([value, label, count]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setKind(value)}
+                aria-pressed={kind === value}
+                className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer border ${
+                  kind === value ? 'bg-slate-800 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                {label} ({count})
+              </button>
+            ))}
+          </div>
+          <div className="relative flex-1 min-w-[12rem]">
             <Search className="w-4 h-4 text-slate-400 absolute right-3 top-2.5" />
             <input
               type="text"
