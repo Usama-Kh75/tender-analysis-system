@@ -1,11 +1,12 @@
 import { addAuditLog } from '../utils/storageService';
-import { cleanDissentNote, candidatesCheckDateOf } from '../utils/committeeRecords';
+import { cleanDissentNote, candidatesCheckDateOf, awardJustificationOf } from '../utils/committeeRecords';
+import { buildRecommendation } from '../utils/recommendation';
 import { formatSheetDate } from '../utils/orderStatus';
 import type { TenderProject } from '../types/tender';
 
 /**
- * سجلان صغيران للجنة (تسجيل فقط، لا يمسان حساباً ولا ترتيباً ولا توصية):
- * تاريخ إيعاز التحقق من المرشحين الثلاثة الأوائل، وأوجه الخلاف في الرأي. كلاهما يعيد رسالة خطأ عربية أو null.
+ * سجلات صغيرة للجنة (تسجيل فقط، لا تمس حساباً ولا ترتيباً ولا اختياراً):
+ * تاريخ إيعاز التحقق من المرشحين الثلاثة الأوائل، وأوجه الخلاف في الرأي، ومبرر اختيار غير الأوطأ. كلها تعيد رسالة خطأ عربية أو null.
  */
 export function createCommitteeRecordHandlers(project: TenderProject, saveProject: (p: TenderProject) => void) {
   /** date فارغ = مسح التاريخ؛ بلا تغيير لا يُكتب شيء */
@@ -43,5 +44,26 @@ export function createCommitteeRecordHandlers(project: TenderProject, saveProjec
     return null;
   };
 
-  return { handleSaveCandidatesCheck, handleSaveDissent };
+  /** مسوغات اختيار غير الأوطأ (المادة (10)/أولاً/هـ)؛ نص فارغ بعد القص = مسح */
+  const handleSaveAwardJustification = (text: string): string | null => {
+    const rec = buildRecommendation(project);
+    if (!rec.chosenNotLowest || !rec.primary) return 'لا يُسجَّل المبرر إلا حين تختار اللجنة عطاءً غير الأوطأ';
+    const value = cleanDissentNote(text);
+    const old = awardJustificationOf(project, rec);
+    if (value === old) return null;
+    const { awardJustification: _drop, ...rest } = project;
+    void _drop;
+    const next: TenderProject = {
+      ...rest, ...(value ? { awardJustification: { bidderId: rec.primary.id, text: value } } : {}), updatedAt: new Date().toISOString()
+    };
+    saveProject(addAuditLog(
+      next,
+      'تسجيل مبرر اختيار غير الأوطأ',
+      value ? `مبرر اختيار (${rec.primary.name}): ${value}` : `مُسح مبرر اختيار (${rec.primary.name})`,
+      { bidderId: rec.primary.id, oldValue: old ?? null, newValue: value ?? null }
+    ));
+    return null;
+  };
+
+  return { handleSaveCandidatesCheck, handleSaveDissent, handleSaveAwardJustification };
 }

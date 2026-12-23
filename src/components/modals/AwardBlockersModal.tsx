@@ -173,7 +173,7 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
                 <Legal k={notLowest.legalKey} shown={shown} setShown={setShown} />
               </div>
               <label htmlFor="ab-reason" className="block text-xs font-black text-slate-800 mt-2 mb-1">
-                مبرر اختيار عطاء غير الأوطأ (يُحفظ في سجل التتبع ولا يُطبع)
+                مبرر اختيار عطاء غير الأوطأ (يُطبع في توصية المحضر ويُحفظ في سجل التتبع)
               </label>
               <textarea id="ab-reason" required aria-required="true" value={reason} onChange={e => setReason(e.target.value)} rows={3}
                 className="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white" />

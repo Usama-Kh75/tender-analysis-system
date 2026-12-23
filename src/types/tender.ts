@@ -91,6 +91,9 @@ export interface Bidder {
   // نفاذية العطاء (المادة 13/أولاً): مدة بالأيام من تاريخ غلق المناقصة، وتمديد إن طُلب من المجهز. عرض فقط (utils/bidValidity.ts)
   validityDays?: number;
   validityExtendedTo?: string;        // YYYY-MM-DD
+  // يُذكران في توصية المحضر (ضوابط رقم (4) أحد عشر/7)؛ لا يدخلان حساباً ولا ترتيباً
+  nationality?: string;
+  executionDays?: number;             // مدة التنفيذ أو التجهيز بالأيام
 }
 
 export interface PreferenceItem {
@@ -212,6 +215,8 @@ export interface TenderProject {
   hiddenAsPrevious?: true;            // رفع تذكير «السابق» من كشف الموقف؛ لا يُحذف السجل
   candidatesCheckDate?: string;       // تاريخ (YYYY-MM-DD) إيعاز اللجنة لتشكيلات العقود بالتحقق من المرشحين الثلاثة الأوائل (ضوابط (4) أحد عشر/4 و5)؛ تسجيل وتذكير فقط
   dissentNote?: string;               // أوجه الخلاف في الرأي بين أعضاء اللجنة (ضوابط (4) أحد عشر/6)؛ تُطبع في المحضر إن كُتبت، ولا تدخل حساباً
+  // مسوغات اختيار اللجنة عطاءً غير الأوطأ (المادة (10)/أولاً/هـ)؛ تُطبع في التوصية ما دام صاحبها هو المختار
+  awardJustification?: { bidderId: string; text: string };
   analyseSingleBid?: boolean;       // طلب اللجنة تحليل عطاء واحد في الإعلان الأول بكشف سعره (الأصل: لا يُكشف ولا يُحلَّل)؛ true أو غائب
   splitAllowed?: boolean;         // شروط المناقصة تجيز الإرساء على أكثر من متقدم أو تجزئة الكميات (15/رابعاً، الملحق 1/د)؛ عرض فقط، true أو غائب
   statusLog?: StatusEntry[];          // موقف الطلبية؛ الحالي هو آخر عنصر

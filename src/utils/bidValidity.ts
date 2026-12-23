@@ -80,6 +80,24 @@ export function validityMissing(project: TenderProject): number {
   return candidates(project).filter(b => bidExpiry(project, b) === null).length;
 }
 
+/** تنظيف الجنسية ومدة التنفيذ عند التحميل: نص غير فارغ بعد القص، وعدد أيام صالح؛ بلا تغيير updatedAt ولا سجل */
+export function sanitizeBidData(project: TenderProject): TenderProject {
+  if (!Array.isArray(project.bidders)) return project;
+  const nationalityOf = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const bad = (b: Bidder) => (b.nationality !== undefined && nationalityOf(b.nationality) !== b.nationality)
+    || (b.executionDays !== undefined && !isValidityDays(b.executionDays));
+  if (!project.bidders.some(bad)) return project;
+  return {
+    ...project,
+    bidders: project.bidders.map(b => {
+      if (!bad(b)) return b;
+      const { nationality, executionDays, ...rest } = b;
+      const n = nationalityOf(nationality);
+      return { ...rest, ...(n ? { nationality: n } : {}), ...(isValidityDays(executionDays) ? { executionDays } : {}) };
+    })
+  };
+}
+
 /** تنظيف عند التحميل: تاريخ غير صالح أو مدة غير موجبة صحيحة تُهمل، بلا تغيير updatedAt ولا سجل */
 export function sanitizeBidValidity(project: TenderProject): TenderProject {
   let next = project;

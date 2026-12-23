@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { X, Printer, PenLine, RotateCcw } from 'lucide-react';
 import { TenderProject, Bidder, RecommendationEdit } from '../../types/tender';
 import { formatNumber, formatPercent, formatCurrency } from '../../utils/calculations';
+import { evaluateBids } from '../../utils/bidEvaluation';
+import { tenderPath } from '../../utils/tenderPath';
+import { itemsCountText, itemsWithErrorsText } from '../../utils/arabicCount';
 import { equalPriceBids, hasBidAmounts, isCommerciallyExcluded, PREFERENCE_BAND_PERCENT } from '../../utils/recommendation';
 import { contractTypeInfo } from '../../utils/contractTypes';
 import { preferenceRecordOf } from '../../utils/preferenceBasis';
@@ -34,6 +37,10 @@ interface PrintReportModalProps {
   onSaveDissent?: (text: string) => string | null;
   // نص أوجه خلاف مكتوب لم يُحفظ: يمنع App التحديث (blockingWork)
   onDissentDirtyChange?: (dirty: boolean) => void;
+  // يحفظ مبرر اختيار غير الأوطأ (فارغ = مسح)؛ يعيد رسالة خطأ عربية أو null. يُطبع في التوصية
+  onSaveAwardJustification?: (text: string) => string | null;
+  // مبرر مكتوب لم يُحفظ: يمنع App التحديث (blockingWork)
+  onJustificationDirtyChange?: (dirty: boolean) => void;
 }
 
 // كلمات الشرط: التوصية لا تُقيَّد بشروط (قرار أسامة 2026-10-23)، فيُسأل عنها إن لم تكن في صياغة النظام
@@ -77,7 +84,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   onSaveRecommendationEdit,
   onEditingChange,
   onSaveDissent,
-  onDissentDirtyChange
+  onDissentDirtyChange,
+  onSaveAwardJustification,
+  onJustificationDirtyChange
 }) => {
   // تجاوز المستخدم لطباعة جدول الأسعار الموزونة؛ null = القيمة الافتراضية (تتبع نص التوصية)
   const [weightedOverride, setWeightedOverride] = useState<boolean | null>(null);
@@ -96,6 +105,14 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
     onDissentDirtyChange?.(dissentDirty);
     return () => onDissentDirtyChange?.(false);
   }, [dissentDirty, onDissentDirtyChange]);
+  // مبرر غير الأوطأ: مسودة كأوجه الخلاف
+  const [justificationDraft, setJustificationDraft] = useState<string | null>(null);
+  const justificationSaved = cleanDissentNote(project.awardJustification?.text) ?? '';
+  const justificationDirty = justificationDraft !== null && (cleanDissentNote(justificationDraft) ?? '') !== justificationSaved;
+  useEffect(() => {
+    onJustificationDirtyChange?.(justificationDirty);
+    return () => onJustificationDirtyChange?.(false);
+  }, [justificationDirty, onJustificationDirtyChange]);
   // التركيز يدخل المعاينة ويدور Tab داخلها ويعود عند الإغلاق؛ وEscape في EscapeCloses أدناه لأن معالجه يُعرَّف بعد الخروج المبكر
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, { active: isOpen });
@@ -105,13 +122,14 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   const handlePrint = () => {
     if (draftDirty && !window.confirm('في محرر الصياغة تعديل لم يُحفظ، فيُطبع المحضر بالصياغة المحفوظة. أتطبع مع ذلك؟')) return;
     if (dissentDirty && !window.confirm('في مربع أوجه الخلاف نص لم يُحفظ، فيُطبع المحضر بالمحفوظ. أتطبع مع ذلك؟')) return;
+    if (justificationDirty && !window.confirm('في مربع مبرر اختيار غير الأوطأ نص لم يُحفظ، فيُطبع المحضر بالمحفوظ. أتطبع مع ذلك؟')) return;
     window.print();
   };
 
   // التوصية وما يتبعها من مصدر واحد (utils/recommendationText.ts)
   const {
     rec, subject, threshold, exclusion, pref, balance, offer, offerFinal, weightingNeeded, showWeighted,
-    approval, legalKeys, blocks, systemText, basis
+    approval, justification, candidates, missingBidData, legalKeys, blocks, systemText, basis
   } = recommendationPieces(project, activeBidder, weightedOverride);
   const money = (b: Bidder) => formatCurrency(b.totals.totalBidderAmount, project.currency);
   // المبلغ قبل التصحيح الحسابي وبعده: عمودان متى سُجّل المبلغ المدون لأي عطاء. الترتيب والتوصية على
@@ -139,6 +157,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   const withReasons = excluded.filter(b => (b.exclusionReasons?.length ?? 0) > 0);
   const withoutReasons = excluded.filter(b => (b.exclusionReasons?.length ?? 0) === 0);
   const exclusionKeys = exclusionLegalKeys(project);
+  const pendingErrors = tenderPath(project).audit.pending;
 
   // صياغة اللجنة تُطبع بدل صياغة النظام ما دامت هناك توصية (لا قبل الكلفة التخمينية)
   const savedEdit = rec.kind !== 'no-estimate' ? savedRecommendationEdit(project) : undefined;
@@ -177,6 +196,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   const handleClose = () => {
     if (draftDirty && !window.confirm('في محرر الصياغة تعديل لم يُحفظ. أتغلق المحضر وتتركه؟')) return;
     if (dissentDirty && !window.confirm('في مربع أوجه الخلاف نص لم يُحفظ. أتغلق المحضر وتتركه؟')) return;
+    if (justificationDirty && !window.confirm('في مربع مبرر اختيار غير الأوطأ نص لم يُحفظ. أتغلق المحضر وتتركه؟')) return;
     onClose();
   };
 
@@ -302,6 +322,13 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             <h3 className="font-black text-slate-900 text-xs mb-2 bg-slate-100 p-2 rounded border border-slate-300">
               أولاً: خلاصة العروض التجارية المقدمة وموقف الاستبعاد والتوصية:
             </h3>
+            {pendingErrors > 0 && (
+              <div className="no-print mb-2 p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-bold text-[11px]">
+                {pendingErrors === 2
+                  ? `بقيت ${itemsCountText(2)} فيهما أخطاء لم تقرر فيهما اللجنة`
+                  : `بقيت ${itemsWithErrorsText(pendingErrors)} لم تقرر فيها اللجنة`}، فالمبالغ والترتيب في هذا المحضر قد تتغير بعد التدقيق. (هذه الملاحظة لا تظهر في الطباعة)
+              </div>
+            )}
 
             <table className="w-full text-xs text-right border-collapse border border-slate-400 mb-4">
               <thead className="bg-slate-200 font-bold border-b border-slate-400">
@@ -322,7 +349,8 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
               </thead>
               <tbody>
                 {/* شركة بلا مبالغ ليست عطاءً فلا تُدرج في المحضر (انظر hasBidAmounts) */}
-                {project.bidders.filter(hasBidAmounts).map((b, idx) => {
+                {/* بالمبلغ بعد التصحيح تصاعدياً والمستبعد آخراً (utils/bidEvaluation.ts) */}
+                {evaluateBids(project).map((b, idx) => {
                   // معيار الاستبعاد التجاري وفق الجدول المعتمد: تجاوز الانحراف الكلي للحد المعتمد فقط
                   // (الانحراف الجزئي مؤشر استرشادي في الجدول المعتمد ولا يُستخدم فيه كسبب استبعاد مستقل)
                   const isExcluded = isCommerciallyExcluded(b, exclusion);
@@ -584,6 +612,35 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 : <RecommendationBlocks blocks={blocks} />}
             </div>
 
+            {/* خارج نص التوصية: لا تحذفهما صياغة اللجنة */}
+            {justification && (
+              <div className="mt-2">
+                <strong>مسوغات اختيار اللجنة (المادة (10)/أولاً/هـ):</strong>
+                <p className="whitespace-pre-line">{justification}</p>
+              </div>
+            )}
+            {candidates.length > 0 && (
+              <div className="mt-2 break-inside-avoid">
+                <strong>المناقصون المرشحون بالتسلسل (ضوابط رقم (4) أحد عشر/10):</strong>
+                <ol className="list-decimal pr-6">
+                  {candidates.map((b, i) => (
+                    <li key={b.id}>
+                      <bdi>{b.name}</bdi>
+                      {b.nationality && <> — الجنسية: {b.nationality}</>}
+                      {' '}— المبلغ: {money(b)} — الانحراف: <bdi>{formatPercent(b.totals.totalDeviationPercent, 2, exclusion)}</bdi>
+                      {i === 0 && <strong> — الموصى بالإحالة عليه</strong>}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
+
+            {missingBidData.length > 0 && rec.primary && (
+              <div className="no-print mt-2 p-2.5 bg-sky-50 border border-sky-300 rounded-lg text-sky-900 font-bold text-[11px]">
+                💡 لم تُدخل ({missingBidData.join(' و')}) للعطاء الموصى به ({rec.primary.name})، وتوجب ضوابط رقم (4) أحد عشر/7 ذكرها في التوصية: أدخلها من «بيانات العطاء» في تبويب «العطاءات والتدقيق». (هذه الملاحظة لا تظهر في الطباعة)
+              </div>
+            )}
+
             {approval?.kind === 'missing' && (
               <div className="no-print mt-2 p-2.5 bg-sky-50 border border-sky-300 rounded-lg text-sky-900 font-bold text-[11px]">
                 💡 حدّد نوع الموازنة (استثمارية أو تشغيلية) في إعدادات المناقصة لتذكر التوصية صلاحية قبول العطاء الذي يزيد على الكلفة التخمينية والموافقة المطلوبة له (ضوابط رقم (2) رابعاً). (هذه الملاحظة لا تظهر في الطباعة)
@@ -605,7 +662,25 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             {/* تذكير للجنة لا أساس للإحالة: يظهر في المعاينة ولا يُطبع (قرار المستخدم 2026-10-21). ملاحظة المفاضلة بعده تُطبع */}
             {rec.kind === 'award' && rec.chosenNotLowest && rec.eligible[0] && (
               <div className="no-print mt-2 p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-bold text-[11px]">
-                📌 <strong>ملاحظة (المادة 10/أولاً/هـ):</strong> العطاء الموصى به ليس أوطأ العطاءات المؤهلة (الأوطأ: {rec.eligible[0].name} بمبلغ {money(rec.eligible[0])}). جهة التعاقد غير ملزمة بقبول أوطأ العطاءات، ويجب تثبيت مسوغات اختيار اللجنة في التقرير النهائي. (هذه الملاحظة لا تظهر في الطباعة)
+                📌 <strong>ملاحظة (المادة 10/أولاً/هـ):</strong> العطاء الموصى به ليس أوطأ العطاءات المؤهلة (الأوطأ: {rec.eligible[0].name} بمبلغ {money(rec.eligible[0])}). جهة التعاقد غير ملزمة بقبول أوطأ العطاءات، ويجب تثبيت مسوغات اختيار اللجنة في التقرير النهائي: ما يُحفظ في المربع أدناه يُطبع بعد نص التوصية. (هذه الملاحظة لا تظهر في الطباعة)
+              </div>
+            )}
+            {rec.chosenNotLowest && onSaveAwardJustification && (
+              <div className="no-print mt-2 p-3 bg-white border border-indigo-300 rounded-xl space-y-2">
+                <label htmlFor="award-justification" className="block font-black text-slate-900">مسوغات اختيار اللجنة عطاءً غير الأوطأ</label>
+                <textarea id="award-justification" dir="rtl" rows={3}
+                  aria-describedby={justification ? undefined : 'award-justification-missing'}
+                  value={justificationDraft ?? justification ?? ''}
+                  onChange={e => setJustificationDraft(e.target.value)}
+                  className="w-full resize-y text-xs leading-relaxed p-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+                {!justification && (
+                  <p id="award-justification-missing" className="text-[11px] font-bold text-amber-800">لم يُحفظ مبرر، فيُطبع المحضر بلا مسوغات.</p>
+                )}
+                <button type="button" disabled={!justificationDirty}
+                  onClick={() => { const err = onSaveAwardJustification(justificationDraft ?? ''); if (err) window.alert(err); else setJustificationDraft(null); }}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                  حفظ المبرر
+                </button>
               </div>
             )}
 

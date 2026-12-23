@@ -14,6 +14,7 @@ import { Bidder, BOQItem, TenderProject } from '../types/tender';
 import { EditContext } from './editContext';
 import { withoutBidderPrices } from './itemFields';
 import { addOrReplacePlaceholder } from '../utils/placeholderBidder';
+import { daysWord, executionWord } from '../utils/recommendationText';
 
 /** العدد المستلم كما أُدخل (الصفر عدد صحيح: لم ترد عطاءات)، وغير الصالح أو الفارغ غير محدد */
 const rawCount = (n: number | undefined): string | undefined => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? String(n) : undefined);
@@ -151,6 +152,7 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
       activeBidderId: wasActive ? remainingBidders[0].id : currentProject.activeBidderId,
       updatedAt: new Date().toISOString()
     };
+    if (updatedProj.awardJustification?.bidderId === bidderId) delete updatedProj.awardJustification;
 
     updatedProj = addAuditLog(
       updatedProj,
@@ -186,6 +188,7 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
       activeBidderId: freshBidder.id,
       updatedAt: new Date().toISOString()
     };
+    delete updatedProj.awardJustification;
 
     updatedProj = addAuditLog(
       updatedProj,
@@ -221,6 +224,12 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
       updatedAt: new Date().toISOString()
     };
 
+    // مبرر غير الأوطأ يتبع صاحبه: يُحفظ مع اختياره، ويُمحى باختيار غيره أو بخروج صاحبه من الاختيار
+    const chosenNow = status === 'recommended' || status === 'awarded';
+    const oldJustified = currentProject.awardJustification?.bidderId;
+    if (status === 'recommended' && reason?.trim()) updatedProj.awardJustification = { bidderId, text: reason.trim() };
+    else if ((status === 'recommended' && oldJustified !== bidderId) || (!chosenNow && oldJustified === bidderId)) delete updatedProj.awardJustification;
+
     // لكل مزاح سطره بمعرّفه، فيظهر إلغاء اختياره في «سجل العطاء» عنده
     displaced.forEach(b => {
       updatedProj = addAuditLog(updatedProj, 'إلغاء اختيار العطاء للترسية',
@@ -233,7 +242,7 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
       `تم تعديل حالة المجهز (${targetBidder?.name}) إلى (${status})`
         + (displaced.length ? ` — وأُلغي اختيار (${displaced.map(b => b.name).join('، ')}) للترسية` : '')
         + selectionSignatureNote
-        // مبرر اختيار غير الأوطأ: في سجل التدقيق وحده، لا يُطبع (المادة 10/أولاً/هـ)
+        // مبرر اختيار غير الأوطأ: يُثبت في السجل، ويُطبع في توصية المحضر من awardJustification (المادة 10/أولاً/هـ)
         + (status === 'recommended' && reason?.trim() ? ` — مبرر اختيار غير الأوطأ (المادة 10/أولاً/هـ): ${reason.trim()}` : ''),
       { bidderId }
     );
@@ -328,20 +337,33 @@ ${exclusionLock}`);
     saveProject(updatedProj);
   };
 
-  // نفاذية عطاء (المادة 13/أولاً): مدة بالأيام وتمديد، عرض فقط، بقيد واحد في السجل
-  const handleSaveBidValidity = (bidderId: string, v: { validityDays?: number; validityExtendedTo?: string }) => {
+  // بيانات عطاء: الجنسية ومدة التنفيذ (تُذكران في التوصية)، ونفاذيته (المادة 13/أولاً، عرض فقط)، بقيد واحد في السجل
+  const handleSaveBidValidity = (bidderId: string, v: { validityDays?: number; validityExtendedTo?: string; nationality?: string; executionDays?: number }) => {
     const target = currentProject.bidders.find(b => b.id === bidderId);
     if (!target) return;
-    if (target.validityDays === v.validityDays && target.validityExtendedTo === v.validityExtendedTo) return;
+    const nationality = v.nationality?.trim() || undefined;
+    const validityChanged = target.validityDays !== v.validityDays || target.validityExtendedTo !== v.validityExtendedTo;
+    const dataChanged = target.nationality !== nationality || target.executionDays !== v.executionDays;
+    if (!validityChanged && !dataChanged) return;
     const show = (d?: number, e?: string) => `${d ? `${d} يوماً` : 'بلا مدة'}${e ? `، ممدَّدة لغاية ${formatSheetDate(e)}` : ''}`;
+    const next: Bidder = { ...target, validityDays: v.validityDays, validityExtendedTo: v.validityExtendedTo, nationality, executionDays: v.executionDays };
+    if (nationality === undefined) delete next.nationality;
+    if (v.executionDays === undefined) delete next.executionDays;
     let updatedProj: TenderProject = {
       ...currentProject,
-      bidders: currentProject.bidders.map(b => b.id === bidderId ? { ...b, validityDays: v.validityDays, validityExtendedTo: v.validityExtendedTo } : b),
+      bidders: currentProject.bidders.map(b => b.id === bidderId ? next : b),
       updatedAt: new Date().toISOString()
     };
-    updatedProj = addAuditLog(updatedProj, 'تعديل نفاذية العطاء',
-      `نفاذية عطاء (${target.name}): ${show(target.validityDays, target.validityExtendedTo)} ← ${show(v.validityDays, v.validityExtendedTo)}`,
-      { bidderId });
+    const validity = `${show(target.validityDays, target.validityExtendedTo)} ← ${show(v.validityDays, v.validityExtendedTo)}`;
+    const days = (d?: number) => d ? `${d} ${daysWord(d)}` : 'غير محددة';
+    const changes = [
+      target.nationality !== nationality && `الجنسية: ${target.nationality ?? 'غير محددة'} ← ${nationality ?? 'غير محددة'}`,
+      target.executionDays !== v.executionDays && `مدة ${executionWord(currentProject.contractType)}: ${days(target.executionDays)} ← ${days(v.executionDays)}`,
+      validityChanged && `النفاذية: ${validity}`
+    ].filter(Boolean);
+    updatedProj = dataChanged
+      ? addAuditLog(updatedProj, 'تعديل بيانات العطاء', `بيانات عطاء (${target.name}): ${changes.join('؛ ')}`, { bidderId })
+      : addAuditLog(updatedProj, 'تعديل نفاذية العطاء', `نفاذية عطاء (${target.name}): ${validity}`, { bidderId });
     saveProject(updatedProj);
   };
 

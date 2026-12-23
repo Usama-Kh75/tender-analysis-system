@@ -1,7 +1,8 @@
-// سجلان صغيران للجنة، تسجيل وعرض فقط، لا يدخلان حساباً ولا ترتيباً ولا توصية:
+// سجلات صغيرة للجنة، تسجيل وعرض فقط، لا تدخل حساباً ولا ترتيباً ولا توصية:
 // (1) إيعاز التحقق من المرشحين الثلاثة الأوائل (ضوابط رقم (4) أحد عشر/4 و5): تاريخ اختياري وتذكير على الشاشة، لا يُطبع ولا يُصدَّر.
 // (2) أوجه الخلاف في الرأي بين أعضاء اللجنة (أحد عشر/6): نص حر يُطبع في المحضر إن كُتب وحده.
 import type { TenderProject } from '../types/tender';
+import type { Recommendation } from './recommendation';
 import { formatSheetDate } from './orderStatus';
 import type { LegalKey } from './legalTexts';
 
@@ -40,6 +41,24 @@ export function sanitizeDissentNote(project: TenderProject): TenderProject {
   const { dissentNote: _drop, ...rest } = project;
   void _drop;
   return (clean === undefined ? rest : { ...rest, dissentNote: clean }) as TenderProject;
+}
+
+// (3) مسوغات اختيار غير الأوطأ (المادة (10)/أولاً/هـ): تُطبع في توصية المحضر.
+/** عند التحميل: بنية صحيحة ونص غير فارغ لمجهز موجود، وإلا يُحذف بلا updatedAt ولا قيد سجل */
+export function sanitizeAwardJustification(project: TenderProject): TenderProject {
+  if (project.awardJustification === undefined) return project;
+  const j = project.awardJustification as Partial<NonNullable<TenderProject['awardJustification']>> | null;
+  if (j && typeof j.text === 'string' && j.text.trim()
+    && Array.isArray(project.bidders) && project.bidders.some(b => b.id === j.bidderId)) return project;
+  const { awardJustification: _drop, ...rest } = project;
+  void _drop;
+  return rest as TenderProject;
+}
+
+/** نص المبرر حين يكون الموصى به هو صاحبه وهو غير الأوطأ، وإلا undefined */
+export function awardJustificationOf(project: TenderProject, rec: Recommendation): string | undefined {
+  const j = project.awardJustification;
+  return j && rec.chosenNotLowest && j.bidderId === rec.primary?.id ? cleanDissentNote(j.text) : undefined;
 }
 
 export interface DissentBlock {

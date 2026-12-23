@@ -111,6 +111,7 @@ export function App() {
   // تاريخ إيعاز التحقق من المرشحين (الدراسة) وأوجه الخلاف (معاينة المحضر): إدخال لم يُحفظ يمنع التحديث
   const [isCheckDirty, setIsCheckDirty] = useState(false);
   const [isDissentDirty, setIsDissentDirty] = useState(false);
+  const [isJustificationDirty, setIsJustificationDirty] = useState(false);
   const [chartsOpen, setChartsOpen] = useState(false);
   // عرض التدقيق على الجدول: يُفتح لمناقصة بعينها (يُغلق بتبديلها)، بمرشح ابتدائي وفقرة يُنزَل إليها
   const [auditProjectId, setAuditProjectId] = useState<string | null>(null);
@@ -121,7 +122,7 @@ export function App() {
   const [auditFocusItemId, setAuditFocusItemId] = useState<string | undefined>(undefined);
   // العطاء الذي تُسجَّل أسباب استبعاده في نافذة «أسباب الاستبعاد»؛ null = مغلقة
   const [exclusionBidderId, setExclusionBidderId] = useState<string | null>(null);
-  // نافذة نفاذية العطاء (المجهز المعني) وفيها إدخال لم يُحفظ (يمنع التحديث)
+  // نافذة بيانات العطاء (المجهز المعني) وفيها إدخال لم يُحفظ (يمنع التحديث)
   const [validityBidderId, setValidityBidderId] = useState<string | null>(null);
   const [isValidityDirty, setIsValidityDirty] = useState(false);
   // نافذة المبادرات المقدَّمة مع العطاء (المجهز المعني) وفيها إدخال لم يُحفظ
@@ -142,12 +143,13 @@ export function App() {
     : isNewProjectOpen ? 'مناقصة جديدة'
     : isPageBreaksOpen ? 'فواصل الصفحات'
     : isPrintOpen && isRecEditing ? 'صياغة التوصية'
-    : validityBidderId && isValidityDirty ? 'نفاذية العطاء'
+    : validityBidderId && isValidityDirty ? 'بيانات العطاء'
     : initiativesBidderId && isInitiativesDirty ? 'المبادرات'
     : exclusionBidderId ? 'أسباب الاستبعاد'
     : isGapNameDirty ? 'اسم الشركة المستبعدة قبل التحليل'
     : isCheckDirty ? 'تاريخ إيعاز التحقق من المرشحين'
     : isPrintOpen && isDissentDirty ? 'أوجه الخلاف'
+    : isPrintOpen && isJustificationDirty ? 'مبرر اختيار غير الأوطأ'
     : isStudyDirty ? 'أساس المفاضلة أو مبرر الترسية'
     : null;
 
@@ -263,7 +265,7 @@ export function App() {
   const { handleSaveRecommendationEdit } = createRecommendationHandlers(ctx);
   const { handleSaveExclusionReasons } = createExclusionHandlers(currentProject, ctx.saveProject);
   const { handleSavePreferenceInitiatives } = createPreferenceHandlers(currentProject, ctx.saveProject);
-  const { handleSaveCandidatesCheck, handleSaveDissent } = createCommitteeRecordHandlers(currentProject, ctx.saveProject);
+  const { handleSaveCandidatesCheck, handleSaveDissent, handleSaveAwardJustification } = createCommitteeRecordHandlers(currentProject, ctx.saveProject);
   const exclusionBidder = exclusionBidderId ? currentProject.bidders.find(b => b.id === exclusionBidderId) : undefined;
   const { handleAddStatus, handleEditStatus, handleDeleteStatus } = createStatusHandlers(currentProject, ctx.saveProject);
   const orderHandlers = createStatusOrderHandlers(statusOrders, setStatusOrders);
@@ -698,6 +700,8 @@ export function App() {
         onEditingChange={setIsRecEditing}
         onSaveDissent={handleSaveDissent}
         onDissentDirtyChange={setIsDissentDirty}
+        onSaveAwardJustification={handleSaveAwardJustification}
+        onJustificationDirtyChange={setIsJustificationDirty}
       />
 
       {committeeNameModal}

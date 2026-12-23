@@ -164,9 +164,9 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
             type="button"
             onClick={() => onEditValidity(active.id)}
             className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg cursor-pointer transition"
-            title="مدة نفاذية العطاء وتمديدها (المادة 13/أولاً)"
+            title="الجنسية ومدة التنفيذ أو التجهيز، ونفاذية العطاء وتمديدها"
           >
-            نفاذية العطاء
+            بيانات العطاء
           </button>
         )}
         {active && (

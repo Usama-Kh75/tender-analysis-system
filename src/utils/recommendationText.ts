@@ -1,12 +1,13 @@
 import type { Bidder, RecommendationBasis, RecommendationEdit, TenderProject } from '../types/tender';
 import { formatCurrency, formatNumber, formatPercent, tafqeetArabic } from './calculations';
-import { buildRecommendation, equalPriceBids, exclusionThresholdOf, PREFERENCE_BAND_PERCENT, type Recommendation } from './recommendation';
+import { awardCandidates, buildRecommendation, equalPriceBids, exclusionThresholdOf, PREFERENCE_BAND_PERCENT, type Recommendation } from './recommendation';
 import { preferenceReference } from './contractTypes';
 import { budgetApprovalNote } from './budgetTypes';
 import { isThirdOrLaterAnnouncement, reannounceTimes } from './tenderDetails';
 import { assessBalance, correctedBalanceRows, isOfferFinal, pricingClause } from './weightedOffer';
 import { uniqueLegalKeys } from './legalTexts';
 import { allExcludedHaveReasons } from './exclusionReasons';
+import { awardJustificationOf } from './committeeRecords';
 
 /**
  * نص توصية المحضر (ثالثاً) مصدراً واحداً: منه يُطبع المحضر، ومنه تبدأ صياغة اللجنة، وبه تُقارن صياغتها بعد ذلك.
@@ -18,6 +19,14 @@ export interface Run { text: string; strong?: boolean; underline?: boolean }
 export type RecommendationBlock = { type: 'p'; runs: Run[] } | { type: 'list'; items: string[] };
 
 const strong = (text: string): Run => ({ text, strong: true });
+
+/** «مدة التجهيز» لعقد التجهيز و«مدة التنفيذ» لغيره */
+export const executionWord = (contractType: TenderProject['contractType']): string => contractType === 'supply' ? 'تجهيز' : 'تنفيذ';
+/** تمييز الأيام: (3–10) «أيام»، و(0–2) بعد المئات «يوم»، وغيرها «يوماً» */
+export const daysWord = (n: number): string => {
+  const r = n % 100;
+  return r >= 3 && r <= 10 ? 'أيام' : r <= 2 ? 'يوم' : 'يوماً';
+};
 const para = (...runs: (Run | string | false | undefined)[]): RecommendationBlock =>
   ({ type: 'p', runs: runs.filter((r): r is Run | string => !!r).map(r => typeof r === 'string' ? { text: r } : r) });
 
@@ -60,13 +69,17 @@ function recommendationBlocks({ project, rec, subject, exclusion, pricingText, a
     const x = rec.primary;
     return [para(
       'بعد التحليل التجاري والمالي للعطاءات والتدقيق الحسابي لجداول الكميات ومقارنتها بالكلفة التخمينية، واستناداً إلى المادة (13)/ثالثاً/أ، توصي لجنة التحليل',
-      strong(` بإحالة المناقصة على العطاء المقدم من (${x.name}) `),
-      'بمبلغ إجمالي قدره ', strong(`(${money(x)})`), ' ', { text: `(${words(x)})`, strong: true, underline: true },
+      strong(` بإحالة المناقصة على العطاء المقدم من (${x.name})`),
+      x.nationality && `، جنسيته (${x.nationality})،`,
+      ' بمبلغ إجمالي قدره ', strong(`(${money(x)})`), ' ', { text: `(${words(x)})`, strong: true, underline: true },
+      !!x.executionDays && `، ومدة ${executionWord(project.contractType)} قدرها (${x.executionDays}) ${daysWord(x.executionDays)}`,
       rec.chosenNotLowest
         ? '، وهو العطاء الذي اختارته اللجنة من بين العطاءات المؤهلة'
         : rec.chosenByCommittee && rec.closeBids.length > 1
           ? `، وهو العطاء الذي اختارته اللجنة من بين العطاءات ${rec.exactTie ? 'المتساوية' : 'المتقاربة'} في مبالغها`
           : '، لكونه أوطأ العطاءات المؤهلة',
+      // بعد سبب الاختيار لا قبله، فلا يُقرأ «لكونه أوطأ» تعليلاً للانحراف
+      `، ومبلغه ضمن الحدود المقبولة للكلفة التخمينية بانحراف (${pct(x)})`,
       `، مع مراعاة نتائج التقييم الفني والقانوني${x.id === subject.id ? pricingText : ''}. وتُرفع هذه التوصية إلى الجهة المخولة بالمصادقة على الإحالة وفق المادة (13)/أولاً.`,
       approval?.kind === 'note' && ` ${approval.text}`
     )];
@@ -165,9 +178,15 @@ export function recommendationPieces(project: TenderProject, activeBidder: Bidde
   const pricingText = pricingClause(balance.verdict, { final: offerFinal, origin: offer?.origin, tableShown: showWeighted });
   const approval = rec.kind === 'award' && rec.primary
     ? budgetApprovalNote(project.budgetType, rec.primary.totals.totalDeviationPercent) : null;
+  // ما يُطبع بعد نص التوصية خارج blocks (فلا تحذفه صياغة اللجنة): مسوغات غير الأوطأ والمرشحون الثلاثة
+  const justification = awardJustificationOf(project, rec);
+  const candidates = awardCandidates(rec);
+  const missingBidData = rec.kind === 'award' && rec.primary
+    ? [!rec.primary.nationality && 'الجنسية', !rec.primary.executionDays && `مدة ال${executionWord(project.contractType)}`].filter((v): v is string => !!v)
+    : [];
   // الفقرات المذكورة في قسم ثالثاً بترتيب ورودها، لتُطبع نصوصها الرسمية تحت التوصية
   const legalKeys = uniqueLegalKeys(
-    rec.kind === 'award' ? ['art13_3a', pricingText.includes('سادساً/5') && 'ann4_6_5', 'art13_1', approval?.kind === 'note' && approval.ref, rec.closeBids.length > 1 && pref.legalKey]
+    rec.kind === 'award' ? ['art13_3a', pricingText.includes('سادساً/5') && 'ann4_6_5', 'art13_1', approval?.kind === 'note' && approval.ref, rec.closeBids.length > 1 && pref.legalKey, !!justification && 'art10_1_h', candidates.length > 0 && 'ann4_11_10']
     : rec.kind === 'tie' ? [pref.legalKey, equalPriceBids(rec.closeBids).length > 1 && 'art15_4a']
     : rec.kind === 'referral' ? ['art13_3a', 'art13_3b', 'art20_1']
     : rec.kind === 'retender' ? [...(rec.retenderReason === 'lowest-below' ? ['art13_3a', 'art13_3b', 'art20_4'] as const : (rec.retenderReason === 'no-bids' || rec.retenderReason === 'single-bid') ? ['art20_2'] as const : ['art20_3'] as const), isThirdOrLaterAnnouncement(project) && 'ann2_3_7' as const]
@@ -176,7 +195,7 @@ export function recommendationPieces(project: TenderProject, activeBidder: Bidde
   const blocks = recommendationBlocks({ project, rec, subject, exclusion, pricingText, approval });
   return {
     rec, subject, threshold, exclusion, pref, balance, offer, offerFinal, weightingNeeded, showWeighted,
-    pricingText, approval, legalKeys, blocks, systemText: blocksToText(blocks), basis: recommendationBasis(rec)
+    pricingText, approval, justification, candidates, missingBidData, legalKeys, blocks, systemText: blocksToText(blocks), basis: recommendationBasis(rec)
   };
 }
 

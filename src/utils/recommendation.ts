@@ -162,6 +162,13 @@ export function buildRecommendation(project: TenderProject): Recommendation {
   return { ...none, kind: 'award', eligible, primary: lowest };
 }
 
+/** المرشحون الثلاثة (ضوابط رقم (4) أحد عشر/10): الموصى به ثم بقية المؤهلين من الأوطأ؛ للإحالة وحدها ومع مؤهلَين فأكثر */
+export function awardCandidates(rec: Recommendation): Bidder[] {
+  const first = rec.primary;
+  if (rec.kind !== 'award' || !first || rec.eligible.length < 2) return [];
+  return [first, ...rec.eligible.filter(b => b.id !== first.id)].slice(0, 3);
+}
+
 /** العطاء الفائز الذي يجوز له العرض الموزون (ضوابط (4) سادساً/5: «العطاء المستجيب والأنسب سعراً»،
  *  وتعديل الأسعار «بنفس نسبة مبلغ العطاء الفائز»): الموصى به في توصية ترسية وحدها، أي الأدنى المؤهل
  *  أو مختار اللجنة. لا شيء في التساوي قبل اختيارها، ولا في الإحالة بالتفاوض أو إعادة الطرح */
