@@ -12,7 +12,7 @@ import { evaluateBids } from '../utils/bidEvaluation';
 import { bidderAuditState, tenderPath, unpricedCount } from '../utils/tenderPath';
 import { isPreAwardStatus } from '../utils/statusLag';
 import { statusBadgeText } from '../utils/orderStatus';
-import { errorsCountText, unpricedCountText } from '../utils/arabicCount';
+import { errorsCountText, unpricedCountText, companiesCountText, offersCountText } from '../utils/arabicCount';
 import { unresolvedEmptyBidders } from '../utils/exclusionReasons';
 import { awardBlockers, needsAwardDialog } from '../utils/awardBlockers';
 import { LEGAL_TEXTS } from '../utils/legalTexts';
@@ -196,21 +196,21 @@ export const StudyView: React.FC<StudyViewProps> = ({
           <div className="bg-slate-800/60 p-3 rounded-2xl border border-slate-700">
             <div className="text-slate-400 font-semibold mb-1">إجمالي العروض المستلمة</div>
             <div className="text-base sm:text-lg font-black text-white font-mono">
-              {sortedBidders.length} شركات
+              {companiesCountText(sortedBidders.length)}
             </div>
           </div>
 
           <div className="bg-slate-800/60 p-3 rounded-2xl border border-slate-700">
             <div className="text-slate-400 font-semibold mb-1">العطاءات المؤهلة</div>
             <div className={`text-base sm:text-lg font-black font-mono ${noEstimate ? 'text-slate-400' : 'text-emerald-400'}`}>
-              {noEstimate ? 'بانتظار التخميني' : `${counts?.eligible ?? 0} عروض`}
+              {noEstimate ? 'بانتظار التخميني' : offersCountText(counts?.eligible ?? 0)}
             </div>
           </div>
 
           <div className="bg-slate-800/60 p-3 rounded-2xl border border-slate-700">
             <div className="text-slate-400 font-semibold mb-1">المستبعدة</div>
             <div className={`text-base sm:text-lg font-black font-mono ${noEstimate ? 'text-slate-400' : 'text-rose-400'}`}>
-              {noEstimate ? 'بانتظار التخميني' : `${counts?.excluded ?? 0} عروض`}
+              {noEstimate ? 'بانتظار التخميني' : offersCountText(counts?.excluded ?? 0)}
             </div>
           </div>
         </div>

@@ -10,7 +10,7 @@ import { statusLag } from '../utils/statusLag';
 import { stageStates, type NextStepAction, type StageState } from '../utils/tenderPath';
 import { itemsWithErrorsText } from '../utils/arabicCount';
 import { validityAlert, validityMissing } from '../utils/bidValidity';
-import { localDate } from '../utils/localDate';
+import { localDate, displayDate } from '../utils/localDate';
 import { LEGAL_TEXTS } from '../utils/legalTexts';
 import { NextStepBar } from './NextStepBar';
 import { StageGuidance } from './StageGuidance';
@@ -205,7 +205,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
         </div>
 
         <div className="text-xs text-slate-500 font-semibold">
-          تاريخ آخر تحديث: {new Date(currentProject.updatedAt).toLocaleDateString('ar-EG')}
+          تاريخ آخر تحديث: {displayDate(currentProject.updatedAt)}
         </div>
       </div>
 

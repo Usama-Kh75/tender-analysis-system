@@ -5,6 +5,7 @@ import { useDialogFocus } from '../../app/useDialogFocus';
 import { bidderRecord } from '../../utils/bidderRecord';
 import { asSubmitted } from '../../utils/bidderAuditEngine';
 import { formatNumber } from '../../utils/calculations';
+import { displayDateTime } from '../../utils/localDate';
 
 interface Props {
   project: TenderProject;
@@ -120,7 +121,7 @@ export const BidderRecordModal: React.FC<Props> = ({ project, bidderId, onClose 
                     )}
                   </div>
                   <time className="text-[11px] text-slate-500 font-mono" dateTime={log.timestamp}>
-                    {new Date(log.timestamp).toLocaleString('ar-EG')}
+                    {displayDateTime(log.timestamp)}
                   </time>
                 </div>
                 <p className="text-xs text-slate-600 mt-1">{log.details}</p>

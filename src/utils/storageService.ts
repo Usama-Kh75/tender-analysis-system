@@ -2,6 +2,7 @@ import { TenderProject, Bidder, AuditLogEntry, BOQItem, StatusOrder } from '../t
 import { calculateBOQMetrics, normalizeItemNo } from './calculations';
 import { auditRowAmounts, isCommitteeCorrected } from './bidderAuditEngine';
 import { localDate } from './localDate';
+import { getCommitteeName } from './committeeName';
 import { formatOrderNumber } from './orderNumber';
 import { exclusionThresholdOf } from './recommendation';
 import { recommendationEditsExport } from './recommendationText';
@@ -63,14 +64,14 @@ export function createDefaultProject(): TenderProject {
   const initialLog: AuditLogEntry = {
     id: 'log-seed-1',
     timestamp: new Date().toISOString(),
-    userName: 'المهندس أسامة خليل هاشم',
+    userName: 'مستخدم النظام',
     action: 'إنشاء المناقصة',
     details: 'تم استيراد الكلفة التخمينية وعطاءات المجهزين الأولية بنجاح'
   };
 
   return {
     id: 'project-1',
-    title: 'مشروع تطوير وتجهيز محطات العزل والضخ المركزية',
+    title: 'مثال تجريبي: مشروع تطوير وتجهيز محطات العزل والضخ المركزية',
     referenceNumber: 'TND-2026-084',
     entityName: 'الجهة المتعاقدة',
     committeeChairman: 'المهندس أسامة خليل هاشم (رئيس لجنة التحليل والتقييم)',
@@ -650,6 +651,9 @@ export function parseProjectBackupFile(file: File): Promise<TenderProject> {
   });
 }
 
+/** منفّذ العملية في سجل التتبع: البرنامج تستعمله لجان عدة، فيُكتب اسم اللجنة المحفوظ لا اسم مُعدّ البرنامج */
+export const operatorName = (): string => getCommitteeName() || 'مستخدم النظام';
+
 export function addAuditLog(
   project: TenderProject,
   action: string,
@@ -659,7 +663,7 @@ export function addAuditLog(
   const newLog: AuditLogEntry = {
     id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
     timestamp: new Date().toISOString(),
-    userName: extra?.userName || 'م. أسامة خليل هاشم',
+    userName: extra?.userName || operatorName(),
     action,
     details,
     itemNo: extra?.itemNo,

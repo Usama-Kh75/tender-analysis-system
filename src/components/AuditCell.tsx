@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, Flag, Pencil, RotateCcw, Signature } from 
 import { BOQItem, ReadingField } from '../types/tender';
 import { readingHint } from '../utils/readingHints';
 import { committeeResolvedTextMismatch, hasNumericCommitteeCorrection, isCommitteeCorrected, parseArabicTextToNumber, readMissingThousands, writtenAmountTarget } from '../utils/bidderAuditEngine';
+import { displayDate } from '../utils/localDate';
 
 // تصحيح قراءة التفقيط: يُعتمد النص عند مغادرة الحقل أو Enter، وEscape يلغي. يُكتب كما في العطاء ولا
 // يُولَّد من الرقم، لأن المكتوب كتابةً هو ما يُعتد به (ضوابط رقم (4) خامساً/ب/1).
@@ -97,7 +98,7 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                             <div className="flex items-start gap-1.5">
                               <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0 mt-0.5" />
                               <div>
-                                <span className="font-black text-rose-900">🚨 خطأ ضرب:</span> المدون في العطاء ({item.enteredBidderTotal?.toLocaleString() || item.bidderTotal.toLocaleString()} د.ع) ≠ حاصل (المفرد <bdi dir="ltr" className="whitespace-nowrap">{item.enteredUnitPrice?.toLocaleString()} × {item.quantity.toLocaleString()} = {((item.enteredUnitPrice || 0) * (item.quantity || 1)).toLocaleString()}</bdi> د.ع)
+                                <span className="font-black text-rose-900">🚨 خطأ ضرب:</span> المدون في العطاء ({item.enteredBidderTotal?.toLocaleString('en-US') || item.bidderTotal.toLocaleString('en-US')} د.ع) ≠ حاصل (المفرد <bdi dir="ltr" className="whitespace-nowrap">{item.enteredUnitPrice?.toLocaleString('en-US')} × {item.quantity.toLocaleString('en-US')} = {((item.enteredUnitPrice || 0) * (item.quantity || 1)).toLocaleString('en-US')}</bdi> د.ع)
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5 mt-1 mr-5">
@@ -112,7 +113,7 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                                 className="bg-rose-700 hover:bg-rose-800 text-white text-[10px] font-black px-2 py-0.5 rounded shadow-2xs transition cursor-pointer"
                                 title="تصحيح مبلغ الفقرة لحاصل ضرب المفرد في الكمية"
                               >
-                                🔢 اعتماد حاصل الضرب ({((item.enteredUnitPrice || 0) * (item.quantity || 1)).toLocaleString()})
+                                🔢 اعتماد حاصل الضرب ({((item.enteredUnitPrice || 0) * (item.quantity || 1)).toLocaleString('en-US')})
                               </button>
                               {/* استثناء ضوابط رقم (4) خامساً/ب/2: إن رأت اللجنة خطأً فادحاً في العلامة العشرية بسعر المفرد
                                   اعتمدت المبلغ كما هو وصحّحت المفرد. الأصل يُحفظ في originalUnitPrice كاعتماد التفقيط مفرداً */}
@@ -122,9 +123,9 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                                   const qty = item.quantity || 1;
                                   const unit = item.enteredUnitPrice || 0;
                                   if (!(amount > 0)) return;
-                                  if (!window.confirm(`استثناء ضوابط رقم (4) خامساً/ب/2: هل ترى اللجنة أن في سعر المفرد المدون (${unit.toLocaleString()}) خطأً فادحاً في العلامة العشرية؟
+                                  if (!window.confirm(`استثناء ضوابط رقم (4) خامساً/ب/2: هل ترى اللجنة أن في سعر المفرد المدون (${unit.toLocaleString('en-US')}) خطأً فادحاً في العلامة العشرية؟
 
-سيُعتمد مبلغ الفقرة كما دوّنه المجهز (${amount.toLocaleString()}) ويُصحَّح سعر المفرد إلى ${(amount / qty).toLocaleString()}.`)) return;
+سيُعتمد مبلغ الفقرة كما دوّنه المجهز (${amount.toLocaleString('en-US')}) ويُصحَّح سعر المفرد إلى ${(amount / qty).toLocaleString('en-US')}.`)) return;
                                   onUpdateFields(index, {
                                     originalUnitPrice: item.originalUnitPrice ?? unit,
                                     enteredUnitPrice: amount / qty,
@@ -145,7 +146,7 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                                   className={`bg-white hover:bg-rose-50 text-rose-900 border border-slate-400 ${paperBtn}`}
                                   title="طابقتَ الورقة فوجدت المبلغ مكتوباً بحاصل الضرب، وأن القراءة هي التي أخطأت: يُعتمد دون أن يُحسب خطأ مجهز"
                                 >
-                                  📄 الورقة تقول: المبلغ = <bdi dir="ltr" className="whitespace-nowrap">{(item.quantity || 1).toLocaleString()} × {(item.enteredUnitPrice || 0).toLocaleString()} = {((item.enteredUnitPrice || 0) * (item.quantity || 1)).toLocaleString()}</bdi> (خطأ قراءة)
+                                  📄 الورقة تقول: المبلغ = <bdi dir="ltr" className="whitespace-nowrap">{(item.quantity || 1).toLocaleString('en-US')} × {(item.enteredUnitPrice || 0).toLocaleString('en-US')} = {((item.enteredUnitPrice || 0) * (item.quantity || 1)).toLocaleString('en-US')}</bdi> (خطأ قراءة)
                                 </button>
                               )}
                             </div>
@@ -213,8 +214,8 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                                 <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
                                 <div className="flex-1">
                                   <span className="font-black text-amber-900">⚠️ تفقيط ناقص «آلاف»:</span> المكتوب كتابةً ({item.writtenText})
-                                  والصواب ({missing.corrected}) = <bdi>{missing.value.toLocaleString()}</bdi> د.ع،
-                                  ويوافق {matchesUnit ? 'سعر المفرد' : 'مبلغ الفقرة'} المدون ({(matchesUnit ? unit : enteredTotal).toLocaleString()} د.ع)
+                                  والصواب ({missing.corrected}) = <bdi>{missing.value.toLocaleString('en-US')}</bdi> د.ع،
+                                  ويوافق {matchesUnit ? 'سعر المفرد' : 'مبلغ الفقرة'} المدون ({(matchesUnit ? unit : enteredTotal).toLocaleString('en-US')} د.ع)
                                 </div>
                                 <EditTextButton rowId={item.id} itemNo={item.itemNo} onClick={() => onEditText(item.id)} />
                               </div>
@@ -224,7 +225,7 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                                   className={`${solid} text-[10px] font-black px-2 py-0.5 rounded shadow-2xs transition cursor-pointer`}
                                   title="اعتماد التفقيط بعد إضافة «آلاف» الناقصة بقرار اللجنة؛ لا يتغير أي رقم، ويبقى ما كتبه المجهز مسجلاً"
                                 >
-                                  ⚖️ اعتماد التفقيط (<bdi>{missing.value.toLocaleString()}</bdi>)
+                                  ⚖️ اعتماد التفقيط (<bdi>{missing.value.toLocaleString('en-US')}</bdi>)
                                 </button>
                               </div>
                             </div>
@@ -236,8 +237,8 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                               <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
                               <div className="flex-1">
                                 <span className="font-black text-amber-900">⚠️ تعارض تفقيط:</span> المكتوب كتابةً ({item.writtenText}) يختلف عن {ambiguous
-                                  ? <>سعر المفرد المدون ({unit.toLocaleString()} د.ع) وعن مبلغ الفقرة المدون ({enteredTotal.toLocaleString()} د.ع)</>
-                                  : <>الرقم المدون ({enteredTotal.toLocaleString()} د.ع)</>}
+                                  ? <>سعر المفرد المدون ({unit.toLocaleString('en-US')} د.ع) وعن مبلغ الفقرة المدون ({enteredTotal.toLocaleString('en-US')} د.ع)</>
+                                  : <>الرقم المدون ({enteredTotal.toLocaleString('en-US')} د.ع)</>}
                               </div>
                               <EditTextButton rowId={item.id} itemNo={item.itemNo} onClick={() => onEditText(item.id)} />
                             </div>
@@ -253,14 +254,14 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                                   title="التفقيط لسعر المفرد: يُعتمد مفرداً ويُضرب بالكمية، بقرار اللجنة"
                                 >
                                   {/* المعادلة باتجاه اليسار ومتصلة: في سياق عربي كانت تنقلب «= 50,300» إلى أول السطر */}
-                                  ⚖️ اعتماده سعراً للمفرد (<bdi dir="ltr" className="whitespace-nowrap">{written.toLocaleString()} × {qty.toLocaleString()} = {(written * qty).toLocaleString()}</bdi>)
+                                  ⚖️ اعتماده سعراً للمفرد (<bdi dir="ltr" className="whitespace-nowrap">{written.toLocaleString('en-US')} × {qty.toLocaleString('en-US')} = {(written * qty).toLocaleString('en-US')}</bdi>)
                                 </button>
                                 <button
                                   onClick={adoptAsTotal}
                                   className={`${hint ? outline : likelyUnit ? outline : solid} text-[10px] font-black px-2 py-0.5 rounded shadow-2xs transition cursor-pointer`}
                                   title="التفقيط لمبلغ الفقرة: يُعتمد مبلغاً لها، بقرار اللجنة"
                                 >
-                                  ⚖️ اعتماده مبلغاً للفقرة ({written.toLocaleString()})
+                                  ⚖️ اعتماده مبلغاً للفقرة ({written.toLocaleString('en-US')})
                                 </button>
                                 {onReadingFromPaper && (<>
                                   {(hint ? paperUnitLead : likelyUnit) && (<button
@@ -268,14 +269,14 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                                     className={paperClass(paperUnitLead)}
                                     title="طابقتَ الورقة فوجدت المفرد مكتوباً كما في التفقيط وأن القراءة هي التي أخطأت: يُعتمد دون أن يُحسب خطأ مجهز"
                                   >
-                                    📄 الورقة تقول: المفرد <bdi dir="ltr" className="whitespace-nowrap">{written.toLocaleString()} × {qty.toLocaleString()} = {(written * qty).toLocaleString()}</bdi> (خطأ قراءة)
+                                    📄 الورقة تقول: المفرد <bdi dir="ltr" className="whitespace-nowrap">{written.toLocaleString('en-US')} × {qty.toLocaleString('en-US')} = {(written * qty).toLocaleString('en-US')}</bdi> (خطأ قراءة)
                                   </button>)}
                                   {(hint ? paperTotalLead : !likelyUnit) && (<button
                                     onClick={() => onReadingFromPaper(index, { total: written })}
                                     className={paperClass(paperTotalLead)}
                                     title="طابقتَ الورقة فوجدت مبلغ الفقرة مكتوباً كما في التفقيط وأن القراءة هي التي أخطأت: يبقى المفرد كما هو"
                                   >
-                                    📄 الورقة تقول: المبلغ {written.toLocaleString()} (خطأ قراءة)
+                                    📄 الورقة تقول: المبلغ {written.toLocaleString('en-US')} (خطأ قراءة)
                                   </button>)}
                                 </>)}
                               </>) : (<>
@@ -292,7 +293,7 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                                     className={paperClass(paperTotalLead)}
                                     title="طابقتَ الورقة فوجدت المبلغ مكتوباً كما في التفقيط وأن القراءة هي التي أخطأت: يُعتمد دون أن يُحسب خطأ مجهز"
                                   >
-                                    📄 الورقة تقول: المبلغ {written.toLocaleString()} (خطأ قراءة)
+                                    📄 الورقة تقول: المبلغ {written.toLocaleString('en-US')} (خطأ قراءة)
                                   </button>
                                 )}
                               </>)}
@@ -312,8 +313,8 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                               <AlertTriangle className="w-3 h-3 text-slate-500 shrink-0 mt-0.5" />
                               <span className="flex-1">
                                 <strong className="text-slate-900 font-bold">تفقيط المجهز لا يطابق المعتمد:</strong> {item.writtenText}
-                                {' '}(<bdi>{resolved.written.toLocaleString()}</bdi>) — المفرد المعتمد <bdi>{resolved.unit.toLocaleString()}</bdi>،
-                                والمبلغ <bdi>{resolved.total.toLocaleString()}</bdi> بقرار اللجنة
+                                {' '}(<bdi>{resolved.written.toLocaleString('en-US')}</bdi>) — المفرد المعتمد <bdi>{resolved.unit.toLocaleString('en-US')}</bdi>،
+                                والمبلغ <bdi>{resolved.total.toLocaleString('en-US')}</bdi> بقرار اللجنة
                               </span>
                               <EditTextButton rowId={item.id} itemNo={item.itemNo} onClick={() => onEditText(item.id)} />
                             </div>
@@ -389,7 +390,7 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                         {onMarkBidderSigned && isCommitteeCorrected(item) && (item.bidderSignedAt ? (
                           <div className="bg-teal-50 text-teal-900 border border-teal-300 px-2 py-0.5 rounded-lg text-[11px] font-bold flex items-start gap-1">
                             <Signature className="w-3 h-3 text-teal-600 shrink-0 mt-0.5" />
-                            <span className="flex-1">وقّع المجهز وختم إزاء التصحيح ({new Date(item.bidderSignedAt).toLocaleDateString('ar-EG')})</span>
+                            <span className="flex-1">وقّع المجهز وختم إزاء التصحيح ({displayDate(item.bidderSignedAt)})</span>
                             <button type="button" onClick={() => onMarkBidderSigned(index, false)}
                               className="shrink-0 px-1 rounded text-teal-700 hover:bg-white cursor-pointer" aria-label={`إزالة تأشير توقيع المجهز عن الفقرة ${item.itemNo}`}>✕</button>
                           </div>

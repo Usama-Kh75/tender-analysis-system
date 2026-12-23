@@ -10,6 +10,7 @@ import { summarizePages } from './pageSummary';
 import { assessBalance, correctedBalanceRows, isOfferFinal } from './weightedOffer';
 import { tenderDetailParts } from './tenderDetails';
 import { downloadXlsx } from './xlsxPrint';
+import { displayDate } from './localDate';
 
 /**
  * تصدير عطاء مجهز واحد إلى Excel بثلاث أوراق:
@@ -239,7 +240,7 @@ const projectLine = (project: TenderProject) =>
   + (project.referenceNumber ? ` — رقم المناقصة: ${project.referenceNumber}` : '')
   + (project.entityName ? ` — الجهة: ${project.entityName}` : '')
   + tenderDetailParts(project).map(part => ` — ${part}`).join('')
-  + ` — تاريخ التصدير: ${new Date().toLocaleDateString('ar-EG')}`;
+  + ` — تاريخ التصدير: ${displayDate()}`;
 
 const HEADER_ROWS = 4; // عنوان، مناقصة، شرح، سطر فارغ، ثم رؤوس الأعمدة
 const FIRST = HEADER_ROWS + 2; // أول صف بيانات بترقيم Excel

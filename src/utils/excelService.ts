@@ -5,6 +5,7 @@ import { percentDecimals } from './calculations';
 import { tenderDetailParts } from './tenderDetails';
 import { downloadXlsx } from './xlsxPrint';
 import { buildOfferApprovalSheet, offerSheetTarget, buildSheet, amount, unitCell, markRtl, type Cell } from './bidderAuditExcel';
+import { displayDate, displayDateTime } from './localDate';
 
 // أسماء أوراق Excel محدودة بـ 31 محرفاً ولا تقبل الرموز \ / ? * [ ]
 function sanitizeSheetName(name: string, usedNames: Set<string>): string {
@@ -91,7 +92,7 @@ function buildBidderDetailSheet(project: TenderProject, bidder: Bidder, isActive
 
   const ws = buildSheet([
     [`مشروع: ${project.title} - رقم الطلبية/المناقصة: ${project.referenceNumber}${tenderDetailParts(project).map(part => ` — ${part}`).join('')}`],
-    [`المجهز: ${bidder.name}${isActive ? ' (النشط حالياً)' : ''} - تاريخ التحليل: ${new Date().toLocaleDateString('ar-EG')}`],
+    [`المجهز: ${bidder.name}${isActive ? ' (النشط حالياً)' : ''} - تاريخ التحليل: ${displayDate()}`],
     [],
     headers,
     ...rows
@@ -172,7 +173,7 @@ export function buildTenderWorkbook(project: TenderProject, activeBidder: Bidder
   if (project.auditLogs && project.auditLogs.length > 0) {
     const auditHeaders = ['التاريخ والوقت', 'المستخدم / العضو', 'نوع الإجراء', 'التفاصيل'];
     const auditRows: Cell[][] = project.auditLogs.map(log => [
-      new Date(log.timestamp).toLocaleString('ar-EG'),
+      displayDateTime(log.timestamp),
       log.userName,
       log.action,
       log.details

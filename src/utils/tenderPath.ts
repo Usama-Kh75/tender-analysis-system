@@ -3,7 +3,7 @@
 // وإن رجعت اللجنة عن خطوة (ألغت اختيار الترسية) رجع الشريط إليها.
 import type { Bidder, TenderProject } from '../types/tender';
 import { isPending, isUnpricedRow } from './tableFilters';
-import { itemsCountText } from './arabicCount';
+import { itemsWithErrorsText } from './arabicCount';
 import { buildRecommendation, hasBidAmounts, hasNoEstimate } from './recommendation';
 import { currentStatus } from './orderStatus';
 import { excludedBeforeAnalysisCount, isThirdOrLaterAnnouncement, reannounceTimes, singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
@@ -214,7 +214,7 @@ export function nextStep(p: TenderProject): NextStep | null {
     if (path.audit.firstBidderId) action.bidderId = path.audit.firstBidderId;
     return {
       kind: 'audit',
-      text: `الخطوة التالية: ${itemsCountText(path.audit.pending)} فيها أخطاء لم تُعالج`,
+      text: `الخطوة التالية: ${itemsWithErrorsText(path.audit.pending)} لم تُعالج`,
       actions: [action]
     };
   }

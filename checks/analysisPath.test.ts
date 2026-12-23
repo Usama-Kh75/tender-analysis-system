@@ -54,7 +54,10 @@ test('إحالة مختارة بلا سجل موقف: المعاينة هي ال
   assert.equal(find(p, 'اختيار الإحالة').state, 'done');
   assert.match(find(p, 'اختيار الإحالة').text, /أ/);
   assert.equal(find(p, 'معاينة المحضر').state, 'current');
+  // «قيد التحليل» يُسجَّل عند الإنشاء فلا يُنجز المحضر؛ يُنجزه خروج الطلبية من اللجنة
   p = { ...p, statusLog: [{ id: 's', stage: 'analysis', recordedAt: '2026-11-01T00:00:00.000Z' }] };
+  assert.equal(find(p, 'معاينة المحضر').state, 'current');
+  p = { ...p, statusLog: [{ id: 's', stage: 'referralPending', recordedAt: '2026-11-01T00:00:00.000Z' }] };
   assert.ok(states(p).every(s => s === 'done'));
 });
 

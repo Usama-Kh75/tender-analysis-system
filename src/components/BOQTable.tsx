@@ -378,7 +378,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
               title="استيراد جدول أسعار المجهز أو الكلفة التخمينية من ملف Excel أو PDF أو صورة، أو بلصق جدول من Word"
             >
               <FileSpreadsheet className="w-4 h-4 text-indigo-200" />
-              <span>استيراد جدول <bdi dir="ltr">(Excel / Word / PDF)</bdi> أو صورة</span>
+              <span>استيراد جدول <bdi dir="ltr">(Excel / PDF / صورة)</bdi></span>
             </button>
           )}
           {onOpenManualEntry && !locked && (
@@ -559,7 +559,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                 nf === 'savings' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-50'
               }`}
             >
-              مطابقة ({items.filter(i => deviationView(i).diffAmount < 0).length})
+              أقل من التخميني ({items.filter(i => deviationView(i).diffAmount < 0).length})
             </button>
 
             {unpricedN > 0 && (
@@ -608,7 +608,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
               <tr>
                 <th className="p-3 w-12 text-center border-l border-slate-800">ت</th>
                 <th className="p-3 min-w-[160px] border-l border-slate-800">اسم المادة / وصف الفقرة{!asSub && ' ✏️'}</th>
-                <th className="p-3 w-16 text-center border-l border-slate-800 bg-slate-800">العدد{!asSub && ' ✏️'}</th>
+                <th className="p-3 w-16 text-center border-l border-slate-800 bg-slate-800">الكمية{!asSub && ' ✏️'}</th>
                 <th className="p-3 w-28 text-center border-l border-slate-800 bg-indigo-950 text-indigo-200">{locked && !asSub ? 'سعر المفرد — العرض الموزون' : asSub ? 'سعر المفرد للمجهز' : 'سعر المفرد للمجهز ✏️'}</th>
                 <th className="p-3 w-32 text-center border-l border-slate-800 bg-indigo-900 text-indigo-100">{locked && !asSub ? 'مبلغ العرض الموزون' : 'مبلغ المجهز الإجمالي 💰'}</th>
                 {auditMode ? (
@@ -622,7 +622,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                     <th className="p-3 w-28 text-center border-l border-slate-800">التقييم</th>
                   </>
                 )}
-                <th className="p-3 w-16 text-center">حذف</th>
+                <th className="p-3 w-24 text-center whitespace-nowrap">نسخ / حذف</th>
                 </>)}
               </tr>
             </thead>
@@ -638,7 +638,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                       </>) : (<>
                       <p className="text-base text-slate-700 font-black">الجدول فارغ حالياً</p>
                       <p className="text-xs text-slate-500">
-                        استورد جدول الإكسل من الأعلى عبر <strong>[ استيراد جدول (Excel / Word) ]</strong> أو انقر <strong>(+ إضافة فقرة)</strong>.
+                        استورد جدول الإكسل من الأعلى عبر <strong>[ استيراد جدول (Excel / PDF / صورة) ]</strong> أو انقر <strong>(+ إضافة فقرة)</strong>.
                       </p>
                       </>)}
                     </div>
@@ -650,6 +650,8 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                 const view = deviationView(item);
                 const isDeviated = view.isDeviated;
                 const isSaving = view.diffAmount < 0;
+                // فقرة بلا سعر من المجهز ليست منحرفة: تُعرض «غير مسعّرة» رمادية (عرض فقط، والأعداد كما هي)
+                const unpricedRow = hasAmounts && isUnpricedRow(locked ? { ...item, bidderTotal: item.offerTotal ?? item.bidderTotal } : item);
                 const sub = asSubmitted(item);
                 // «كما قدّمه»: عيوب الورقة من أرقام المجهز لا من العلامات الحالية (كورقة «واقع الحال»)، فتبقى المصحَّحة بعيبها الأصلي
                 const unitLost = asSub && unitLostOf(item, findAdoption(item, bidderId, auditLogs));
@@ -670,7 +672,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                     className={`hover:bg-blue-50/50 transition group ${
                       auditMode && auditFocusItemId === item.id ? 'ring-2 ring-inset ring-blue-500' : ''
                     } ${
-                      handled ? 'bg-emerald-50/60' : subFlags ? (subFlags.hasMathError ? 'bg-rose-50/50' : subFlags.hasTextDiscrepancy ? 'bg-amber-50/60' : '') : hasError ? 'bg-rose-50/50' : !auditMode && isDeviated ? 'bg-rose-50/20' : !auditMode && isSaving ? 'bg-emerald-50/15' : ''
+                      handled ? 'bg-emerald-50/60' : subFlags ? (subFlags.hasMathError ? 'bg-rose-50/50' : subFlags.hasTextDiscrepancy ? 'bg-amber-50/60' : '') : hasError ? 'bg-rose-50/50' : !auditMode && isDeviated && !unpricedRow ? 'bg-rose-50/20' : !auditMode && isSaving ? 'bg-emerald-50/15' : ''
                     }`}
                   >
                     {/* Item No
@@ -842,7 +844,9 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                     {/* Deviation % */}
                     <td className="p-2 text-center border-l border-slate-200">
                       <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black ${
-                        isDeviated 
+                        unpricedRow
+                          ? 'bg-slate-100 text-slate-500'
+                          : isDeviated
                           ? 'bg-rose-100 text-rose-800 border border-rose-300' 
                           : isSaving 
                           ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
@@ -871,6 +875,10 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                       {item.estimatedTotal === 0 ? (
                         <span className="text-[11px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
                           بانتظار التخميني
+                        </span>
+                      ) : unpricedRow ? (
+                        <span className="text-[11px] font-black text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-300">
+                          غير مسعّرة
                         </span>
                       ) : isDeviated ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-black text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200">
@@ -932,16 +940,16 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                 <td className="p-3 text-center border-l border-slate-800 font-mono text-slate-400">
                   -
                 </td>
-                <td className="p-3 text-center border-l border-slate-800 font-mono text-indigo-300 text-xs">
-                  {(asSub ? submittedTotal(items) : locked ? items.reduce((s, i) => s + (i.offerTotal ?? i.bidderTotal), 0) : items.reduce((s, i) => s + i.bidderTotal, 0)).toLocaleString()} د.ع
+                <td className="p-3 text-center border-l border-slate-800 font-mono text-indigo-300 text-[11px] whitespace-nowrap">
+                  {(asSub ? submittedTotal(items) : locked ? items.reduce((s, i) => s + (i.offerTotal ?? i.bidderTotal), 0) : items.reduce((s, i) => s + i.bidderTotal, 0)).toLocaleString('en-US')} د.ع
                 </td>
                 {auditMode ? (
                   <td className="p-3 text-right text-amber-300">
                     {pendingItems.length > 0 ? `⚠ (${pendingItems.length}) فقرة تحتاج مراجعة واعتماد تصحيح` : 'كافة الفقرات سليمة ✓'}
                   </td>
                 ) : (<>
-                <td className="p-3 text-center border-l border-slate-800 font-mono text-blue-300 text-xs">
-                  {items.reduce((s, i) => s + i.estimatedTotal, 0).toLocaleString()} د.ع
+                <td className="p-3 text-center border-l border-slate-800 font-mono text-blue-300 text-[11px] whitespace-nowrap">
+                  {items.reduce((s, i) => s + i.estimatedTotal, 0).toLocaleString('en-US')} د.ع
                 </td>
                 {hasEstimate && (
                   <td className="p-3 text-center border-l border-slate-800 font-mono text-rose-300">

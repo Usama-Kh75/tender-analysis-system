@@ -141,3 +141,18 @@ test('manual: جدول جديد بفقرتين ينشئ الصفوف', () => {
   assert.equal(it[1].unpriced, true);
   assert.ok(!it[0].hasMathError);
 });
+
+test('estimated_only: وحدة الملف تحل محل وحدة الجدول لدى كل المجهزين، وبلا عمود وحدة تبقى القائمة', () => {
+  const out = run(mkProject(), [
+    { itemNo: 1, description: 'أ', unit: 'طن', quantity: 10, estimatedTotal: 1000 },
+    { itemNo: 2, description: 'ب', quantity: 5, estimatedTotal: 500 }
+  ], 'estimated_only');
+  assert.ok(out);
+  for (const b of out.bidders) assert.deepEqual(b.items.map(i => i.unit), ['طن', 'م', 'م']);
+});
+
+test('bidder_only: وحدة الجدول تبقى ولو حمل الملف غيرها', () => {
+  const out = run(mkProject(), [{ itemNo: 1, unit: 'طن', enteredUnitPrice: 100, enteredBidderTotal: 1000, bidderTotal: 1000 }], 'bidder_only');
+  assert.ok(out);
+  assert.equal(out.bidders[0].items[0].unit, 'م');
+});

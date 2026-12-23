@@ -5,7 +5,7 @@ import { bidCountsLabel } from '../src/utils/tenderDetails';
 import type { TenderProject } from '../src/types/tender';
 
 const bidder = (amount: number, dev: number, status = 'submitted') =>
-  ({ id: `b${amount}${dev}`, status, totals: { totalBidderAmount: amount, totalEstimatedAmount: amount ? 100 : 100, totalDeviationPercent: dev } });
+  ({ id: `b${amount}${dev}`, name: 'شركة', status, totals: { totalBidderAmount: amount, totalEstimatedAmount: amount ? 100 : 100, totalDeviationPercent: dev } });
 const proj = (bidders: unknown[], extra: object = {}) =>
   ({ deviationThreshold: 20, bidders, ...extra }) as unknown as TenderProject;
 
@@ -16,7 +16,7 @@ test('أعداد المؤهلة وغير المؤهلة (بطاقتا الملخ
 
 test('ملصق الرأس: المستلمة والمحلَّلة تجارياً وما لم يُحلَّل (بلا سبب مسجَّل)، بلا مؤهلة/غير مؤهلة', () => {
   const p = proj([bidder(100, 5), bidder(110, 8), bidder(150, 50), bidder(90, 1, 'disqualified'), bidder(0, 0)], { receivedBidsCount: 6 });
-  assert.equal(bidCountsLabel(p), 'العطاءات: 6 مستلمة · 4 محلَّلة تجارياً · 2 لم يُسجَّل سببه');
+  assert.equal(bidCountsLabel(p), 'العطاءات: 6 مستلمة · 4 محلَّلة تجارياً · 1 لم تُدخل أسعارها بعد · 1 لم يُسجَّل سببه');
 });
 
 test('المستلمة تُحذف إن لم تُدخل، وما لم يُحلَّل يُحذف عند التساوي', () => {

@@ -9,6 +9,7 @@ import { TenderProject, Bidder } from '../../types/tender';
 import { formatPercent, formatCurrency } from '../../utils/calculations';
 import { useDialogFocus } from '../../app/useDialogFocus';
 import { hasBidAmounts, hasNoEstimate, isCommerciallyExcluded, exclusionThresholdOf } from '../../utils/recommendation';
+import { companiesCountText } from '../../utils/arabicCount';
 
 interface MultiBidderMatrixProps {
   isOpen: boolean;
@@ -78,7 +79,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
               <h2 id="bidder-matrix-title" className="text-base sm:text-lg font-bold flex items-center gap-2">
                 مصفوفة المقارنة الشاملة للمناقصين والعطاءات
                 <span className="bg-indigo-500/30 text-indigo-300 text-xs px-2 py-0.5 rounded-full font-mono">
-                  {project.bidders.length} شركات
+                  {companiesCountText(project.bidders.length)}
                 </span>
               </h2>
               <p className="text-xs text-slate-400">

@@ -178,7 +178,12 @@ export function bidCountsLabel(project: TenderProject): string | null {
   if (received && received > analyzed) {
     const excluded = Math.min(excludedBeforeAnalysisCount(project), received - analyzed);
     if (excluded > 0) parts.push(`${excluded} استُبعدت قبل التحليل`);
-    if (received - analyzed - excluded > 0) parts.push(`${received - analyzed - excluded} لم يُسجَّل سببه`);
+    // المجهز المسجَّل بلا مبالغ (غير المستبعد والحامل) سببه معروف: لم تُدخل أسعاره بعد
+    const waiting = Math.min(
+      project.bidders.filter(b => b.status !== 'disqualified' && !hasBidAmounts(b) && !isPlaceholderBidder(project, b)).length,
+      received - analyzed - excluded);
+    if (waiting > 0) parts.push(`${waiting} لم تُدخل أسعارها بعد`);
+    if (received - analyzed - excluded - waiting > 0) parts.push(`${received - analyzed - excluded - waiting} لم يُسجَّل سببه`);
   }
   return parts.length ? `العطاءات: ${parts.join(' · ')}` : null;
 }

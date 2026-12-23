@@ -550,6 +550,7 @@ export function App() {
         onClose={() => setIsSmartImportOpen(false)}
         onApplyExtractedItems={handleApplyExtractedItems}
         currentBidderName={activeBidder.name}
+        currentBidder={activeBidder}
         initialDocType={smartImportDocType}
         tableRows={referenceRows}
         onReadWithAi={(files, docType) => {

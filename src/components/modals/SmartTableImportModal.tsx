@@ -14,7 +14,11 @@ import {
   FileCheck2
 } from 'lucide-react';
 import * as XLSX from 'xlsx-js-style'; // SheetJS 0.18.5 نفسها، ومعها كتابة التنسيق (bidderAuditExcel)
-import { BOQItem } from '../../types/tender';
+import { Bidder, BOQItem } from '../../types/tender';
+import { hasBidAmounts } from '../../utils/recommendation';
+import { isCommitteeCorrected } from '../../utils/bidderAuditEngine';
+import { autoDetectRoles, duplicateRoleMessage, ColumnRole, ImportDocType } from '../../utils/importColumns';
+import { casesCountText, itemsCountGenitive, itemsCountText, itemsWithErrorsText } from '../../utils/arabicCount';
 import { normalizeItemNo, parseArabicNumber } from '../../utils/calculations';
 import { auditBidderRows, auditRowAmounts, BidderAuditReport, quantityMismatches } from '../../utils/bidderAuditEngine';
 import { isPdfFile } from '../../utils/pdfService';
@@ -27,7 +31,7 @@ const SUMMARY_WORD = /(^|\P{Script=Arabic})(ال)?(مجموع|إجمالي|اج�
 // صف عنوانه عبارة مجموع وحدها («المجموع»، «المجموع الكلي»، «مجموع الصفحة»، «Grand Total») ليس فقرة ولو رُقّم وفيه مبلغ
 const TOTAL_LABEL = /^(ال)?(مجموع|إجمالي|اجمالي)(\s+(ال)?(كلي|عام|فرعي|نهائي|صفحة|جدول))?$|^(grand\s+|sub\s*)?total$/iu;
 
-export type ImportDocType = 'bidder' | 'estimated' | 'both';
+export type { ImportDocType };
 export type ImportMode = 'estimated_only' | 'bidder_only' | 'new_bidder' | 'full_replace';
 
 interface SmartTableImportModalProps {
@@ -39,6 +43,8 @@ interface SmartTableImportModalProps {
     bidderName?: string
   ) => void;
   currentBidderName: string;
+  // المجهز الذي ستُدرج فيه الأسعار: يُسأل قبل استبدال أسعاره أو تصحيحات اللجنة عليها
+  currentBidder: Bidder;
   initialDocType?: ImportDocType;
   // مدخل استيراد واحد لكل أنواع الملفات: PDF والصور تُسلَّم لنافذة القراءة بالذكاء الاصطناعي بنوع الجدول المختار
   onReadWithAi?: (files: File[], docType: 'bidder' | 'estimated') => void;
@@ -50,13 +56,12 @@ interface SmartTableImportModalProps {
 // PDF أو صورة: تُقرأ بالذكاء الاصطناعي لا بمطابقة الأعمدة
 const isAiReadable = (f: File) => isPdfFile(f) || f.type.startsWith('image/');
 
-type ColumnRole = 'itemNo' | 'estimatedTotal' | 'unitPrice' | 'quantity' | 'bidderTotal' | 'writtenText' | 'description' | 'ignore';
-
 export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
   isOpen,
   onClose,
   onApplyExtractedItems,
   currentBidderName,
+  currentBidder,
   initialDocType = 'bidder',
   onReadWithAi,
   tableRows = []
@@ -73,6 +78,9 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
   const [, setIsProcessing] = useState<boolean>(false);
   const [auditReport, setAuditReport] = useState<BidderAuditReport | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // يزيد مع كل ملف أو نص مقروء، فتُمرَّر النافذة إلى أول نتيجة (المعاينة تحت الحافة)
+  const [loadSeq, setLoadSeq] = useState(0);
+  const resultsRef = useRef<HTMLDivElement>(null);
   // نوع الجدول الحالي لقراءة ملف Excel غير المتزامنة: إن غيّره المستخدم أثناء القراءة لا تُبنى الأعمدة بالنوع القديم.
   // يُحدَّث مع كل تغيير للنوع عبر chooseDocType
   const docTypeRef = useRef(initialDocType);
@@ -103,97 +111,10 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
   // التركيز يدخل النافذة ويدور Tab داخلها ويعود إلى ما فتحها؛ لا Escape هنا: في النافذة جدول مستورد لم يُدرج
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, { active: isOpen });
+  useEffect(() => {
+    if (loadSeq > 0) resultsRef.current?.scrollIntoView({ block: 'start' });
+  }, [loadSeq]);
   if (!isOpen) return null;
-
-  // الكشف الذكي التلقائي عن الأدوار الدقيقة لكافة الأعمدة
-  const autoDetectRoles = (headers: string[], selectedDocType: ImportDocType): ColumnRole[] => {
-    return headers.map((h) => {
-      const clean = h.trim().toLowerCase();
-      
-      // 1. رقم الفقرة
-      if (
-        /^(ت|رقم|الرقم|فقرة|الفقرة|تسلسل|م|item|no|itemno|#|id)$/i.test(clean) || 
-        clean.includes('تسلسل') || 
-        clean.includes('رقم الفقرة')
-      ) {
-        return 'itemNo';
-      }
-
-      // 2. الوصف / اسم المادة
-      if (
-        clean.includes('اسم المادة') || 
-        clean.includes('المادة') || 
-        clean.includes('وصف') || 
-        clean.includes('بيان') || 
-        clean.includes('description') || 
-        clean.includes('تفاصيل')
-      ) {
-        return 'description';
-      }
-
-      // الترتيب مقصود: «سعر المفرد كتابةً» تفقيط لا سعر، و«الكمية × المفرد» و«المفرد التخميني» ليسا سعر المجهز.
-      // كان سعر المفرد يُفحص أولاً، فيصير التفقيط سعراً ولا يُستورد، ويحل حاصل الضرب محل السعر إن سبقه
-
-      // أعمدة محسوبة لا تُستورد: حاصل الضرب والفرق والنسب والأسعار الموزونة
-      if (/[×*]|\sx\s/.test(clean) || ['حاصل', 'فرق', 'نسبة', 'انحراف', 'منحرف', 'موزون', 'جديد'].some(w => clean.includes(w))) {
-        return 'ignore';
-      }
-
-      // التفقيط / المبلغ كتابةً
-      if (
-        clean.includes('كتابة') ||
-        clean.includes('كتابةً') ||
-        clean.includes('تفقيط') ||
-        clean.includes('words')
-      ) {
-        return 'writtenText';
-      }
-
-      // الكلفة التخمينية: مبلغها فقط (لا دور لمفردها، فيُشتق من المبلغ والكمية)
-      if (clean.includes('تخمين') || clean.includes('estimated')) {
-        return clean.includes('مفرد') || clean.includes('unit') ? 'ignore' : 'estimatedTotal';
-      }
-
-      // 3. سعر المفرد
-      if (
-        clean.includes('سعر المفرد') || 
-        clean.includes('المفرد') || 
-        clean.includes('سعر مفرد') || 
-        clean.includes('unit price') || 
-        clean.includes('rate')
-      ) {
-        return 'unitPrice';
-      }
-
-      // 4. العدد / الكمية
-      if (
-        clean.includes('عدد') || 
-        clean.includes('العدد') || 
-        clean.includes('كمية') || 
-        clean.includes('الكمية') || 
-        clean.includes('qty') || 
-        clean.includes('quantity')
-      ) {
-        return 'quantity';
-      }
-
-      // 5. مبلغ الفقرة رقماً
-      if (
-        clean.includes('مبلغ الفقرة') || 
-        clean.includes('مبلغ') || 
-        clean.includes('رقما') || 
-        clean.includes('رقماً') || 
-        clean.includes('الإجمالي') || 
-        clean.includes('مجهز') || 
-        clean.includes('عطاء') || 
-        clean.includes('total')
-      ) {
-        return selectedDocType === 'estimated' ? 'estimatedTotal' : 'bidderTotal';
-      }
-
-      return 'ignore';
-    });
-  };
 
   // خوارزمية اكتشاف صف العناوين الحقيقي
   const findBestHeaderRowIndex = (data: string[][]): number => {
@@ -237,6 +158,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
     const bidIdx = roles.indexOf('bidderTotal');
     const descIdx = roles.indexOf('description');
     const writtenIdx = roles.indexOf('writtenText');
+    const unitIdx = roles.indexOf('unit');
     let keptCount = 0;
 
     return rows.map((row, idx) => {
@@ -248,6 +170,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
       const writtenBid = bidIdx !== -1 ? parseArabicNumber(row[bidIdx]) : null;
       const descVal = descIdx !== -1 && row[descIdx] ? row[descIdx] : `فقرة ${itemNoVal}`;
       const writtenVal = writtenIdx !== -1 && row[writtenIdx] ? String(row[writtenIdx]).trim() : undefined;
+      const unitVal = unitIdx !== -1 ? String(row[unitIdx] ?? '').trim() : '';
 
       const hasBidAmount = selectedDoc !== 'estimated' && (writtenBid !== null ? writtenBid > 0 : unitPriceVal > 0);
       // صف مجاميع لا فقرة: «مجموع» أو «إجمالي» كلمةً مستقلة (لا «مجموعة») في صف بلا رقم فقرة أو بلا مبلغ، أو عبارة
@@ -275,6 +198,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
         // الكلفة التخمينية تُطابَق برقم الفقرة، فلا يُختلق لها رقم من موضع الصف في الملف
         itemNo: selectedDoc === 'estimated' ? itemNoCell : itemNoVal,
         description: descVal,
+        ...(unitVal ? { unit: unitVal } : {}),
         // بلا كمية في الملف (عمود مبالغ ملصوق مثلاً) تبقى كمية الجدول: كانت 1 تحل محلها في كل الفقرات.
         // الجدول المتكامل يستبدل الجدول كله فيبقى 1 فيه
         quantity: fileQty > 0 ? fileQty : (selectedDoc === 'both' ? 1 : undefined),
@@ -401,6 +325,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
       setAllRawData(stringData);
       const bestHeaderIdx = findBestHeaderRowIndex(stringData);
       applyHeaderRow(stringData, bestHeaderIdx, docTypeRef.current);
+      setLoadSeq(n => n + 1);
 
       const cleanFileName = file.name.replace(/\.[^/.]+$/, '').replace(/جدول|عطاء|مناقصة|تحليل|BOQ|أسعار|مواد|سيناريو|اختبار/gi, '').trim();
       if (cleanFileName) {
@@ -428,6 +353,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
     const bestHeaderIdx = findBestHeaderRowIndex(stringData);
     applyHeaderRow(stringData, bestHeaderIdx, docType);
     setSourceFileName('جدول منسوخ من الحافظة (Word / Excel)');
+    setLoadSeq(n => n + 1);
   };
 
   // تغيير دور العمود يدوياً — الفحص خارج دالة التحديث، لأن دالة setState يجب ألا تُحدِّث حالة أخرى
@@ -442,6 +368,13 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
   const handleConfirmImport = () => {
     if (rawRows.length === 0) {
       alert('لا توجد بيانات للاستيراد.');
+      return;
+    }
+
+    // عمودان بالدور نفسه يُقرأ أولهما وحده، فيُطلب إبقاء واحد
+    const duplicate = duplicateRoleMessage(rawHeaders, columnMappings);
+    if (duplicate) {
+      alert(duplicate);
       return;
     }
 
@@ -471,6 +404,17 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
     const mergeText = docType === 'estimated' && estimateMergeConfirmText(planEstimateMerge(extractedItems, tableRows));
     if (mergeText && !window.confirm(mergeText)) return;
 
+    // لا تُستبدل أسعار مُدخلة ولا تصحيحات اللجنة عليها بصمت
+    const corrections = currentBidder.items.filter(isCommitteeCorrected).length;
+    const correctionsNote = corrections > 0 ? `، ومعها تصحيحات اللجنة عليها (${corrections})` : '';
+    const total = currentBidder.items.reduce((s, i) => s + (i.bidderTotal || 0), 0).toLocaleString('en-US');
+    if (docType === 'bidder' && hasBidAmounts(currentBidder)
+      && !window.confirm(`لعطاء (${currentBidderName}) أسعار مُدخلة بمجموع (${total})، وسيحل محلها هذا الجدول${correctionsNote}. هل تتابع؟`)) return;
+    if (docType === 'both' && currentBidder.items.some(i => i.estimatedTotal > 0 || i.bidderTotal > 0)) {
+      const estimate = currentBidder.items.reduce((s, i) => s + (i.estimatedTotal || 0), 0).toLocaleString('en-US');
+      if (!window.confirm(`في الجدول مبالغ مُدخلة (التخميني ${estimate}، وعطاء (${currentBidderName}) ${total})، وسيحل محلها هذا الجدول${correctionsNote}. هل تتابع؟`)) return;
+    }
+
     const finalMode: ImportMode =
       docType === 'estimated' ? 'estimated_only' :
       docType === 'bidder' ? 'bidder_only' : 'full_replace';
@@ -495,6 +439,10 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
     ? planEstimateMerge(mappedRows.filter(r => r.kept).map(r => r.item), tableRows)
     : null;
 
+  const keptCount = mappedRows.filter(r => r.kept).length;
+  const confirmLabel = docType === 'bidder' ? `إدراج في عطاء (${currentBidderName})`
+    : docType === 'estimated' ? 'إدراج الكلفة التخمينية' : 'استبدال الجدول كله';
+
   return (
     <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog" aria-modal="true" aria-labelledby="smart-import-title">
@@ -508,13 +456,10 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
             </div>
             <div>
               <h2 id="smart-import-title" className="text-lg font-black tracking-tight text-white flex items-center gap-2">
-                معالج الاستيراد والتدقيق الحسابي والقانوني لجداول العطاءات
-                <span className="text-[10px] bg-amber-500 text-slate-950 px-2 py-0.5 rounded-md font-bold">
-                  Math & Legal Auditor
-                </span>
+                استيراد جدول
               </h2>
               <p className="text-xs text-slate-300 mt-0.5">
-                يكتشف أخطاء الضرب الحسابي وتعارض الأرقام مع التفقيط المكتوب كتابةً، ويعرض التصحيح كخيار يعتمده العضو المختص صراحة دون تعديل تلقائي صامت.
+                تُدرج الأرقام كما في الملف، وتُؤشَّر أخطاء الضرب وخلاف التفقيط لقرار اللجنة.
               </p>
             </div>
           </div>
@@ -563,6 +508,9 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed">
                     لاستيراد وتدقيق أسعار مفردات عطاء المجهز مع <strong>الحفاظ الكامل على الكلفة التخمينية</strong>.
+                  </p>
+                  <p className="text-xs font-black text-indigo-800 mt-1.5 truncate" title={currentBidderName}>
+                    يُدرج في عطاء: (<bdi>{currentBidderName}</bdi>)
                   </p>
                 </div>
               </div>
@@ -675,6 +623,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
                   <ClipboardPaste className="w-4 h-4 text-indigo-600" />
                   <span>أو انسخ الجدول والصقه هنا مباشرة (Ctrl+V):</span>
                 </div>
+                <p className="text-[11px] text-slate-500 mb-1">جدول Word: انسخه والصقه هنا</p>
                 <textarea
                   value={pastedText}
                   onChange={(e) => setPastedText(e.target.value)}
@@ -699,6 +648,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
 
           </div>
 
+          <div ref={resultsRef} className="space-y-6">
           <QuantityMismatchNotice mismatches={qtyMismatchList} source="الملف" />
           <EstimateMergeNotice plan={estimatePlan} />
 
@@ -715,7 +665,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
                     <h3 className="text-sm sm:text-base font-black text-rose-950 flex items-center gap-2">
                       تقرير التدقيق الحسابي والمطابقة النصية لعطاء المجهز
                       <span className="text-xs bg-rose-600 text-white px-2 py-0.5 rounded-md font-bold">
-                        تم اكتشاف {auditReport.itemsWithErrorsCount} أخطاء
+                        {itemsWithErrorsText(auditReport.itemsWithErrorsCount)}
                       </span>
                     </h3>
                     {/* كان هنا خيار «اعتماد التصحيح الحسابي بسعر المفرد لهذا الاستيراد» لا يقرؤه الإدراج: المبالغ
@@ -732,28 +682,28 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
                 <div className="bg-white p-3 rounded-2xl border border-slate-200">
                   <div className="text-[11px] text-slate-500 font-bold">إجمالي المبالغ المدونة بالعطاء</div>
                   <div className="text-sm font-black text-slate-900 font-mono mt-0.5">
-                    {auditReport.originalTotalEntered.toLocaleString()} د.ع
+                    {auditReport.originalTotalEntered.toLocaleString('en-US')} د.ع
                   </div>
                 </div>
 
                 <div className="bg-white p-3 rounded-2xl border border-emerald-300">
                   <div className="text-[11px] text-emerald-700 font-bold">المبلغ القانوني الصحيح (المفرد × العدد)</div>
                   <div className="text-sm font-black text-emerald-800 font-mono mt-0.5">
-                    {auditReport.correctedLegalTotal.toLocaleString()} د.ع
+                    {auditReport.correctedLegalTotal.toLocaleString('en-US')} د.ع
                   </div>
                 </div>
 
                 <div className="bg-white p-3 rounded-2xl border border-amber-300">
                   <div className="text-[11px] text-amber-700 font-bold">أخطاء الضرب الحسابي</div>
                   <div className="text-sm font-black text-amber-800 mt-0.5">
-                    {auditReport.mathErrorsCount} فقرات خاطئة
+                    {auditReport.mathErrorsCount > 0 ? itemsCountText(auditReport.mathErrorsCount) : 'لا توجد'}
                   </div>
                 </div>
 
                 <div className="bg-white p-3 rounded-2xl border border-purple-300">
                   <div className="text-[11px] text-purple-700 font-bold">تعارض التفقيط مع الرقم</div>
                   <div className="text-sm font-black text-purple-800 mt-0.5">
-                    {auditReport.textDiscrepanciesCount} حالات تعارض
+                    {auditReport.textDiscrepanciesCount > 0 ? casesCountText(auditReport.textDiscrepanciesCount) : 'لا توجد'}
                   </div>
                 </div>
               </div>
@@ -772,7 +722,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
                     <div className="flex items-center gap-2 text-[11px]">
                       {row.hasMathError && (
                         <span className="text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 font-bold">
-                          ⚠️ خطأ ضرب: المدون ({row.enteredNumberTotal.toLocaleString()}) ≠ الصحيح ({row.calculatedMathTotal.toLocaleString()})
+                          ⚠️ خطأ ضرب: المدون ({row.enteredNumberTotal.toLocaleString('en-US')}) ≠ الصحيح ({row.calculatedMathTotal.toLocaleString('en-US')})
                         </span>
                       )}
                       {row.hasTextDiscrepancy && (
@@ -849,7 +799,9 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
                               value={currentRole}
                               onChange={(e) => handleMapColumn(colIdx, e.target.value as ColumnRole)}
                               className={`w-full text-xs font-black p-1.5 rounded-lg border focus:outline-none cursor-pointer ${
-                                currentRole === 'unitPrice'
+                                currentRole === 'unit'
+                                  ? 'bg-teal-700 text-white border-teal-300'
+                                  : currentRole === 'unitPrice'
                                   ? 'bg-indigo-600 text-white border-indigo-400'
                                   : currentRole === 'quantity'
                                   ? 'bg-purple-600 text-white border-purple-400'
@@ -867,6 +819,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
                               <option value="ignore">✕ تجاهل هذا العمود</option>
                               <option value="unitPrice">🏷️ سعر المفرد (د.ع)</option>
                               <option value="quantity">🔢 العدد / الكمية</option>
+                              <option value="unit">📏 الوحدة</option>
                               <option value="bidderTotal">🏢 مبلغ الفقرة رقماً</option>
                               <option value="writtenText">📝 التفقيط (المفرد أو المبلغ كتابةً)</option>
                               <option value="description">📋 اسم المادة / الوصف</option>
@@ -935,12 +888,17 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
             </div>
           )}
 
+          </div>
+
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 bg-slate-100 border-t border-slate-200 flex items-center justify-between">
-          <div className="text-xs text-slate-500 font-medium">
-            {rawRows.length > 0 ? `جاهز لاستيراد (${mappedRows.filter(r => r.kept).length}) فقرة مع تطبيق معايير التدقيق والتصحيح القانوني` : 'حدد نوع الجدول أولاً ثم ارفع الملف للبدء'}
+        <div className="p-4 bg-slate-100 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-slate-500 font-medium min-w-0 max-w-full">
+            {rawRows.length > 0 ? `جاهز لإدراج ${itemsCountGenitive(keptCount)}` : 'حدد نوع الجدول أولاً ثم ارفع الملف للبدء'}
+            {docType === 'bidder' && (
+              <div className="font-black text-indigo-800 truncate" title={currentBidderName}>يُدرج في عطاء: (<bdi>{currentBidderName}</bdi>)</div>
+            )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -954,10 +912,11 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
             <button
               onClick={handleConfirmImport}
               disabled={rawRows.length === 0}
+              title={confirmLabel}
               className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-black px-6 py-2.5 rounded-xl shadow-md transition transform active:scale-95 cursor-pointer"
             >
-              <FileCheck2 className="w-4 h-4" />
-              <span>اعتماد واستيراد الجدول في النظام</span>
+              <FileCheck2 className="w-4 h-4 shrink-0" />
+              <span className="truncate max-w-[12rem] sm:max-w-[18rem]">{docType === 'bidder' ? <>إدراج في عطاء (<bdi>{currentBidderName}</bdi>)</> : confirmLabel}</span>
             </button>
           </div>
         </div>

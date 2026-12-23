@@ -13,6 +13,7 @@ import {
 import { canInstallApp, installApp, subscribeInstall } from '../pwa';
 import { MoreMenu } from './MoreMenu';
 import { versionLabel } from '../changelog';
+import { displayDateTime } from '../utils/localDate';
 
 interface NavbarProps {
   // عدد المناقصات المحفوظة على زر «المناقصات» (قائمة الاختيار المنسدلة حُذفت، فلا حاجة للمصفوفة نفسها)
@@ -49,7 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const canInstall = useSyncExternalStore(subscribeInstall, canInstallApp);
   const lastBackupText = lastBackupAt
-    ? new Date(lastBackupAt).toLocaleString('ar-EG', { dateStyle: 'medium', timeStyle: 'short' })
+    ? displayDateTime(lastBackupAt)
     : 'لم تُحفظ نسخة احتياطية بعد';
 
   return (

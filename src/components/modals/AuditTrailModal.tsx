@@ -3,6 +3,8 @@ import { X, History, Search, User, Clock, ShieldCheck, ArrowRight } from 'lucide
 import { AuditLogEntry } from '../../types/tender';
 import { useDialogFocus } from '../../app/useDialogFocus';
 import { correctionKind, CorrectionKind } from '../../utils/correctionLog';
+import { displayDateTime } from '../../utils/localDate';
+import { operationsCountText } from '../../utils/arabicCount';
 
 interface AuditTrailModalProps {
   isOpen: boolean;
@@ -19,7 +21,8 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
   const [kind, setKind] = useState<CorrectionKind | 'all'>('all');
 
   const dialogRef = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialogRef, { active: isOpen });
+  // لا إدخال في النافذة، فـEscape يغلقها
+  useDialogFocus(dialogRef, { active: isOpen, onEscape: onClose });
   if (!isOpen) return null;
 
   const filteredLogs = logs.filter(log => (kind === 'all' || correctionKind(log.action) === kind) && (
@@ -46,9 +49,9 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
             </div>
             <div>
               <h2 id="audit-trail-title" className="text-base sm:text-lg font-bold flex items-center gap-2">
-                سجل التتبع والتدقيق التاريخي (Full Audit Trail)
+                سجل التتبع
                 <span className="bg-amber-500/30 text-amber-300 text-xs px-2 py-0.5 rounded-full font-mono">
-                  {logs.length} عمليات مسجلة
+                  {operationsCountText(logs.length)}
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
@@ -57,7 +60,7 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
             </div>
           </div>
 
-          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="إغلاق" className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -140,7 +143,7 @@ export const AuditTrailModal: React.FC<AuditTrailModalProps> = ({
                   </span>
                   <span className="flex items-center gap-1 mt-0.5 font-mono">
                     <Clock className="w-3 h-3" />
-                    {new Date(log.timestamp).toLocaleString('ar-EG')}
+                    {displayDateTime(log.timestamp)}
                   </span>
                 </div>
               </div>

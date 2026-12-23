@@ -224,7 +224,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
               className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs sm:text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none resize-y"
             />
             <p id="new-project-bidders-help" className="text-[11px] text-slate-500 mt-1">
-              اختياري: تُنشأ لكل شركة صفحة جدول مصفّرة. ويمكن إضافة الشركات لاحقاً بزر «+ شركة جديدة».
+              اختياري: تُنشأ لكل شركة صفحة جدول مصفّرة. ويمكن إضافة الشركات لاحقاً بزر «+ مجهز».
             </p>
           </div>
 

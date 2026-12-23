@@ -484,14 +484,14 @@ export const auditBidderRows = (
     if (hasMathError) {
       mathErrorsCount++;
       auditNotes.push(
-        `خطأ ضرب: المدون (${enteredNumberTotal.toLocaleString()} د.ع) ≠ حاصل المفرد × العدد (${calculatedMathTotal.toLocaleString()} د.ع)`
+        `خطأ ضرب: المدون (${enteredNumberTotal.toLocaleString('en-US')} د.ع) ≠ حاصل المفرد × العدد (${calculatedMathTotal.toLocaleString('en-US')} د.ع)`
       );
     }
 
     if (hasTextDiscrepancy) {
       textDiscrepanciesCount++;
       auditNotes.push(
-        `تعارض تفقيط: المكتوب كتابةً (${writtenText}) لا يساوي سعر المفرد (${unitPrice.toLocaleString()} د.ع) ولا مبلغ الفقرة (${enteredNumberTotal.toLocaleString()} د.ع)`
+        `تعارض تفقيط: المكتوب كتابةً (${writtenText}) لا يساوي سعر المفرد (${unitPrice.toLocaleString('en-US')} د.ع) ولا مبلغ الفقرة (${enteredNumberTotal.toLocaleString('en-US')} د.ع)`
       );
     }
 

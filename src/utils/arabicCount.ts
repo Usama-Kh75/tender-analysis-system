@@ -7,8 +7,14 @@ export const errorsCountText = (n: number): string => count(n, 'خطأ واحد'
 export const initiativesCountText = (n: number): string => count(n, 'مبادرة واحدة', 'مبادرتان', 'مبادرات', 'مبادرة');
 /** «فقرتان غير مسعّرتين»: فقرات لها مبلغ في التخميني ولا مبلغ للمجهز فيها (عرض فقط، ليست خطأً) */
 export const unpricedCountText = (n: number): string => count(n, 'فقرة واحدة غير مسعّرة', 'فقرتان غير مسعّرتين', 'فقرات غير مسعّرة', 'فقرة غير مسعّرة');
-/** «N فقرات فيها أخطاء» */
-export const itemsWithErrorsText = (n: number): string => `${itemsCountText(n)} فيها أخطاء`;
+/** «N فقرات فيها أخطاء»، وللمثنى «فقرتان فيهما أخطاء» */
+export const itemsWithErrorsText = (n: number): string => `${itemsCountText(n)} ${n === 2 ? 'فيهما' : 'فيها'} أخطاء`;
+/** المجرور بعد مضاف (لإدراج …): «فقرة واحدة / فقرتين / N فقرات / N فقرة» */
+export const itemsCountGenitive = (n: number): string => count(n, 'فقرة واحدة', 'فقرتين', 'فقرات', 'فقرة');
+export const offersCountText = (n: number): string => count(n, 'عرض واحد', 'عرضان', 'عروض', 'عرضاً');
+export const companiesCountText = (n: number): string => count(n, 'شركة واحدة', 'شركتان', 'شركات', 'شركة');
+export const casesCountText = (n: number): string => count(n, 'حالة واحدة', 'حالتان', 'حالات', 'حالة');
+export const operationsCountText = (n: number): string => count(n, 'عملية واحدة مسجلة', 'عمليتان مسجلتان', 'عمليات مسجلة', 'عملية مسجلة');
 /** «عطاء واحد / عطاءان / N عطاءات / N عطاءً» (عدد العطاءات في فرق المستلمة والمسجَّلة) */
 export const bidsCountText = (n: number): string => count(n, 'عطاء واحد', 'عطاءان', 'عطاءات', 'عطاءً');
 /** المجرور بعد مضاف (نقص …): «عطاء واحد / عطاءين / N عطاءات / N عطاءً» */

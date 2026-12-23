@@ -1253,7 +1253,7 @@ export const ImageOcrModal: React.FC<ImageOcrModalProps> = ({
                     </button>
 
                     <div className="font-black text-slate-800 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-                      مجموع مبالغ الفقرات: <span className="text-indigo-700 font-mono text-sm">{extractedItems.reduce((s, i) => s + (i.bidderTotal || 0), 0).toLocaleString()} د.ع</span>
+                      مجموع مبالغ الفقرات: <span className="text-indigo-700 font-mono text-sm">{extractedItems.reduce((s, i) => s + (i.bidderTotal || 0), 0).toLocaleString('en-US')} د.ع</span>
                     </div>
                   </div>
                 )}

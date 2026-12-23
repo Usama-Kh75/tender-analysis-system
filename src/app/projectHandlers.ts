@@ -4,7 +4,7 @@ import {
   saveAllProjects,
   setActiveProjectId,
   addAuditLog,
-  createNewTenderProject,
+  createNewTenderProject, operatorName,
   downloadProjectBackup,
   parseProjectBackupFile,
   downloadAllProjectsBackup,
@@ -61,7 +61,7 @@ export function createProjectHandlers({
       auditLogs: [{
         id: `log-${Date.now()}`,
         timestamp: new Date().toISOString(),
-        userName: 'المهندس أسامة خليل هاشم',
+        userName: operatorName(),
         action: 'إنشاء مناقصة جديدة',
         details: `تم إنشاء المناقصة (${title}) بنجاح — نوع العقد: ${CONTRACT_TYPES[contractType].label} — نوع الموازنة: ${BUDGET_TYPES[budgetType].label}`
           + ` — الشركات: ${blank.bidders.map(b => b.name).join('، ')}`
