@@ -58,7 +58,7 @@ const Body: React.FC<{ project: TenderProject; tab: string; open: boolean; onTog
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
             {heading}
             {!open && <span className="order-last sm:order-none min-w-0 flex-1 basis-full sm:basis-40 leading-relaxed font-semibold">{items[0].ruling}</span>}
             <button

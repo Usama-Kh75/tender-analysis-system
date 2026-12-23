@@ -160,7 +160,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
   // يصغر الخط مع طول الرقم، ويُكسر داخل البطاقة إن طال أكثر بدل أن يتجاوزها
   const amountSize = (value: number) => {
     const len = formatNumber(value).length;
-    return len <= 14 ? 'text-base' : len <= 17 ? 'text-xs min-[360px]:text-sm' : 'text-xs';
+    return len <= 13 ? 'text-base' : len === 14 ? 'text-sm min-[360px]:text-base' : len <= 17 ? 'text-xs min-[360px]:text-sm' : 'text-xs';
   };
 
   return (

@@ -514,6 +514,11 @@ export const StudyView: React.FC<StudyViewProps> = ({
                       : `التوصية بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان (المادة 20/${rec.retenderReason === 'lowest-below' ? 'رابعاً' : 'ثالثاً'}).`}
                   </>
                 )}
+                {(rec.kind === 'referral' || rec.kind === 'retender') && tenderPath(project).noWinner === null && (
+                  <span className="block text-xs font-bold text-amber-800 mt-1">
+                    توصية غير نهائية: التدقيق أو إدخال العطاءات لم يكتمل، وقد تتغير بعد إكماله.
+                  </span>
+                )}
                 {rec.kind === 'no-estimate' && (
                   <span className="text-rose-700">
                     لم تُدخل الكلفة التخمينية بعد — لا تُصاغ توصية قبل إدخالها.
@@ -615,19 +620,19 @@ export const StudyView: React.FC<StudyViewProps> = ({
         return (
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="font-black text-slate-900 text-sm sm:text-base">أثر التصحيح الحسابي على الترتيب</h3>
+              <h3 id="study-effect-heading" className="font-black text-slate-900 text-sm sm:text-base">أثر التصحيح الحسابي على الترتيب</h3>
               <span className="text-xs text-slate-500 font-semibold">ضوابط رقم (4) خامساً/ب/6</span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs sm:text-sm text-right border-collapse">
+              <table aria-labelledby="study-effect-heading" className="w-full text-xs sm:text-sm text-right border-collapse">
                 <thead className="bg-slate-900 text-slate-100 text-xs font-black select-none">
                   <tr>
-                    <th className="p-3.5 min-w-[180px] border-l border-slate-800">المجهز</th>
-                    <th className="p-3.5 text-center border-l border-slate-800">مبلغه كما قدّمه</th>
-                    <th className="p-3.5 text-center w-24 border-l border-slate-800">رتبته قبل التصحيح</th>
-                    <th className="p-3.5 text-center border-l border-slate-800">مبلغه بعد التصحيح</th>
-                    <th className="p-3.5 text-center w-24 border-l border-slate-800">رتبته بعد التصحيح</th>
-                    <th className="p-3.5 text-center w-40">التغيّر</th>
+                    <th scope="col" className="p-3.5 min-w-[180px] border-l border-slate-800">المجهز</th>
+                    <th scope="col" className="p-3.5 text-center border-l border-slate-800">مبلغه كما قدّمه</th>
+                    <th scope="col" className="p-3.5 text-center w-24 border-l border-slate-800">رتبته قبل التصحيح</th>
+                    <th scope="col" className="p-3.5 text-center border-l border-slate-800">مبلغه بعد التصحيح</th>
+                    <th scope="col" className="p-3.5 text-center w-24 border-l border-slate-800">رتبته بعد التصحيح</th>
+                    <th scope="col" className="p-3.5 text-center w-40">التغيّر</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 bg-white font-medium">
