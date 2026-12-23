@@ -39,11 +39,21 @@ export function parseArabicNumber(input: string | number | null | undefined): nu
   return isNaN(parsed) ? 0 : parsed;
 }
 
+/** اسم العملة كتابةً ووحدتها الصغرى، من نص العملة الحر في إعدادات المناقصة. عملة غير معروفة تُكتب كما هي بأجزاء المئة */
+function currencyWords(currency?: string): { name: string; sub: string; factor: number } {
+  const c = (currency ?? '').trim();
+  if (!c || /^(د\s*\.?\s*ع\s*\.?|IQD|دينار(\s+عراقي)?)$/i.test(c)) return { name: 'دينار عراقي', sub: 'فلس', factor: 1000 };
+  if (/^(\$|USD|US\$|دولار(\s+أمريكي)?)$/i.test(c)) return { name: 'دولار أمريكي', sub: 'سنت', factor: 100 };
+  if (/^(€|EUR|يورو)$/i.test(c)) return { name: 'يورو', sub: 'سنت', factor: 100 };
+  return { name: c, sub: 'جزء من المئة', factor: 100 };
+}
+
 /**
  * محرك التفقيط القانوني الرسمي باللغة العربية (تحويل الأرقام إلى كلمات بالحروف)
  * يستخدم في توثيق المحاضر الرسمية لمنع التلاعب وتطبيق القاعدة القانونية
  */
-export function tafqeetArabic(number: number, currencyName: string = 'دينار عراقي'): string {
+export function tafqeetArabic(number: number, currency?: string): string {
+  const { name: currencyName, sub, factor } = currencyWords(currency);
   if (number === 0) return `صفر ${currencyName} فقط لا غير`;
   if (isNaN(number)) return '';
 
@@ -72,8 +82,10 @@ export function tafqeetArabic(number: number, currencyName: string = 'دينار
     return output;
   }
 
-  const intPart = Math.floor(Math.abs(number));
-  const decPart = Math.round((Math.abs(number) - intPart) * 100);
+  // الدينار ألف فلس: 0.5 دينار = خمسمائة فلس. كانت تُكتب «خمسون فلس»، والمكتوب بالكلمات هو المعوَّل عليه (10/أولاً/ن)
+  const smallest = Math.round(Math.abs(number) * factor);
+  const intPart = Math.floor(smallest / factor);
+  const decPart = smallest % factor;
 
   const billions = Math.floor(intPart / 1000000000);
   const millions = Math.floor((intPart % 1000000000) / 1000000);
@@ -113,7 +125,7 @@ export function tafqeetArabic(number: number, currencyName: string = 'دينار
   let result = `فقط ${text} ${currencyName}`;
 
   if (decPart > 0) {
-    result += ` و ${convertGroup(decPart)} فلس/سنت`;
+    result += ` و${convertGroup(decPart)} ${sub}`;
   }
 
   result += ' لا غير';

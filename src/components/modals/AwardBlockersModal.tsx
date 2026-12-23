@@ -102,7 +102,7 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
             <section className={card} aria-labelledby="ab-errors">
               <h3 id="ab-errors" className="font-black text-slate-900 text-sm">فقرات فيها أخطاء لم تبتّ فيها اللجنة</h3>
               <div className="text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed mt-1">
-                لا تُختار الترسية قبل بتّ اللجنة في الفقرات التي فيها أخطاء في جميع العطاءات المؤهلة، لأن تسلسل العطاءات يُحدَّد بعد التصحيح.
+                لا تُختار الترسية قبل بتّ اللجنة في الفقرات التي فيها أخطاء في جميع العطاءات غير المستبعدة بقرارها، ومنها المتجاوز حد الانحراف، لأن تسلسل العطاءات يُحدَّد بعد التصحيح.
                 <Legal k={pendingErrors.legalKey} shown={shown} setShown={setShown} />
               </div>
               <ul className="text-xs sm:text-sm list-disc pr-5 mt-1.5 text-amber-900 font-bold">
@@ -182,7 +182,7 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
 
           {readCheck && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">
-              تنبيه: {itemsCountText(readCheck.count)} اختلفت قراءتاها ولم تُطابَق بالورقة بعد في العطاءات المؤهلة. لا يمنع هذا الاختيار، لكن طابقها قبل اعتماد الترسية.
+              تنبيه: {itemsCountText(readCheck.count)} اختلفت قراءتاها ولم تُطابَق بالورقة بعد في العطاءات غير المستبعدة بقرار اللجنة. لا يمنع هذا الاختيار، لكن طابقها قبل اعتماد الترسية.
             </div>
           )}
         </div>

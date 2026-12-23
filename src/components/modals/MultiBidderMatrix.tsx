@@ -98,6 +98,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-slate-800 text-sm">
               جدول المقارنة وترتيب العطاءات:
+              <span className="block text-xs font-semibold text-slate-500 mt-0.5">اختيار العطاء للترسية من «الدراسة والتوصية» بزر «اختيار للترسية»، بعد فحص موانعها.</span>
             </h3>
 
             {!showAddForm ? (
@@ -245,7 +246,8 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                         >
                           <option value="pending">قيد التدقيق</option>
                           <option value="qualified">مؤهل فنياً ومالياً</option>
-                          <option value="recommended">موصى بالترسية</option>
+                          {/* الترسية من «الدراسة والتوصية» وحدها، حيث تُفحص موانعها (awardBlockers)؛ هنا تُعرض إن اختيرت ويجوز إلغاؤها */}
+                          {bidder.status === 'recommended' && <option value="recommended">موصى بالترسية</option>}
                           <option value="disqualified">مستبعد</option>
                         </select>
                         {bidder.status === 'disqualified' && (

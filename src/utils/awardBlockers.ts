@@ -1,5 +1,5 @@
 import type { Bidder, TenderProject } from '../types/tender';
-import { buildRecommendation } from './recommendation';
+import { buildRecommendation, hasBidAmounts } from './recommendation';
 import { preferenceReference } from './contractTypes';
 import { isCommitteeCorrected } from './bidderAuditEngine';
 import { unresolvedEmptyBidders } from './exclusionReasons';
@@ -11,7 +11,7 @@ import type { LegalKey } from './legalTexts';
 export interface PendingErrorsBlock {
   kind: 'pendingErrors';
   legalKey: LegalKey;
-  /** العطاءات المؤهلة التي فيها فقرات أخطاؤها لم تبتّ فيها اللجنة، بعدد كل منها */
+  /** العطاءات غير المستبعدة بقرار اللجنة التي فيها فقرات أخطاؤها لم تبتّ فيها اللجنة، بعدد كل منها */
   bidders: { id: string; name: string; count: number }[];
   firstBidderId: string;
 }
@@ -46,8 +46,10 @@ export function awardBlockers(project: TenderProject, bidderId: string): AwardBl
   const justify: Justification[] = [];
   const warnings: Warning[] = [];
 
-  // خامساً/ب/6: التصحيح لجميع العطاءات لتحديد التسلسل، فالمانع في أي عطاء مؤهل لا في المختار وحده
-  const withErrors = rec.eligible.map(b => ({ id: b.id, name: b.name, count: pendingErrorRows(b) })).filter(e => e.count > 0);
+  // خامساً/ب/6: التصحيح لجميع العطاءات لتحديد التسلسل، فالمانع في أي عطاء لا في المختار وحده. ويشمل المتجاوز حد
+  // الانحراف: قد يكون الخطأ نفسه ما أخرجه، فيصير بعد تصحيحه هو الأوطأ. المستبعد بقرار اللجنة وحده لا يُرتَّب (كما في tenderPath)
+  const ranked = [...rec.eligible, ...project.bidders.filter(b => hasBidAmounts(b) && b.status !== 'disqualified' && !rec.eligible.includes(b))];
+  const withErrors = ranked.map(b => ({ id: b.id, name: b.name, count: pendingErrorRows(b) })).filter(e => e.count > 0);
   if (withErrors.length > 0) {
     blocks.push({ kind: 'pendingErrors', legalKey: 'ann4_5_b6', bidders: withErrors, firstBidderId: withErrors[0].id });
   }
@@ -67,7 +69,7 @@ export function awardBlockers(project: TenderProject, bidderId: string): AwardBl
     justify.push({ kind: 'notLowest', legalKey: 'art10_1_h', lowest });
   }
 
-  const readCheck = rec.eligible.reduce((n, b) => n + readCheckRows(b), 0);
+  const readCheck = ranked.reduce((n, b) => n + readCheckRows(b), 0);
   if (readCheck > 0) warnings.push({ kind: 'readCheck', count: readCheck });
 
   return { blocks, justify, warnings };

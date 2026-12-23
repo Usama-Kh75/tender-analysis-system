@@ -52,7 +52,7 @@ interface BlockInput {
 // كل صيغة مسندة إلى نص التعليمات رقم (1) لسنة 2025 — المراجع في utils/recommendation.ts
 function recommendationBlocks({ project, rec, subject, exclusion, pricingText, approval }: BlockInput): RecommendationBlock[] {
   const money = (b: Bidder) => formatCurrency(b.totals.totalBidderAmount, project.currency);
-  const words = (b: Bidder) => tafqeetArabic(b.totals.totalBidderAmount, 'دينار عراقي');
+  const words = (b: Bidder) => tafqeetArabic(b.totals.totalBidderAmount, project.currency);
   const pct = (b: Bidder) => formatPercent(b.totals.totalDeviationPercent, 2, exclusion);
   const pref = preferenceReference(project.contractType);
 
