@@ -272,7 +272,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
 
   // ارتفاع شريط الشركة وشريط البحث المثبتين يُقاس فعلياً (قد يلتف اسم شركة طويل أو تلتف المرشِّحات)،
   // لتثبت العناصر تحتهما مباشرة على الشاشات العريضة دون أن تختفي خلفهما
-  const [barRef, barHeight] = useMeasuredHeight(76);
+  const [barRef, barHeight] = useMeasuredHeight(88);
   const [toolbarRef, toolbarHeight] = useMeasuredHeight(64);
 
   // أعمدة الانحراف والمفرد الموزون والتقييم لا معنى لها قبل إدخال الكلفة التخمينية (كانت تكرر «-»
