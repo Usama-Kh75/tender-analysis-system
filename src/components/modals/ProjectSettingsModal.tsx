@@ -548,7 +548,9 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
 
           </div>
 
-          <div className="px-6 py-3 border-t border-slate-200 flex items-center justify-end gap-2">
+          <div className="px-6 py-3 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+            {/* سبب تعطّل الزر: الحقل قد يكون خارج ما يظهر من النافذة، ونصه الكامل عنده */}
+            {receivedError && <p className="flex-1 min-w-[10rem] text-[11px] font-bold text-amber-800">ينقص: تصحيح عدد العطاءات المستلمة</p>}
             <button
               type="button"
               onClick={onClose}

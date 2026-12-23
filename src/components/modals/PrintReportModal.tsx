@@ -868,7 +868,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
 
           {(!project.committeeChairman?.trim() || !project.committeeMembers?.some(m => m.trim())) && (
             <div className="no-print mb-3 p-2.5 bg-sky-50 border border-sky-300 rounded-lg text-sky-900 font-bold text-[11px]">
-              💡 لم يُدخل {!project.committeeChairman?.trim() ? 'اسم رئيس اللجنة' : ''}{!project.committeeChairman?.trim() && !project.committeeMembers?.some(m => m.trim()) ? ' ولا ' : ''}{!project.committeeMembers?.some(m => m.trim()) ? 'أسماء أعضائها' : ''} للتوقيعات: أدخلها من «إعدادات المناقصة». (هذه الملاحظة لا تظهر في الطباعة)
+              💡 {project.committeeChairman?.trim() ? 'أسماء أعضاء اللجنة غير مُدخلة' : project.committeeMembers?.some(m => m.trim()) ? 'اسم رئيس اللجنة غير مُدخل' : 'اسم رئيس اللجنة وأسماء أعضائها غير مُدخلة'}، وتُطبع مع التوقيعات: تُدخل من «إعدادات المناقصة». (هذه الملاحظة لا تظهر في الطباعة)
             </div>
           )}
 

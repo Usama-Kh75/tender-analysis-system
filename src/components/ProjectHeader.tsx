@@ -282,7 +282,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               }`}
             >
               <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${look.bar}`} />
-              <span className="flex items-center gap-2 min-w-0">
+              <span className="flex flex-wrap @min-[10rem]:flex-nowrap items-center gap-2 min-w-0">
                 <span className={`text-sm font-black leading-tight min-w-0 ${on ? 'text-slate-950' : 'text-slate-800'}`}>{label}</span>
                 {id === 'bids' && pendingAudit > 0 && (
                   <span aria-hidden="true" title={itemsWithErrorsText(pendingAudit)} className="shrink-0 bg-amber-500 text-slate-950 text-[10px] font-black rounded-full min-w-[1.25rem] px-1.5 py-0.5 text-center">

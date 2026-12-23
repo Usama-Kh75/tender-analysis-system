@@ -389,6 +389,11 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                           </button>
                         )}
 
+                        {/* المصحَّحة ذات التفقيط بطاقتها «تفقيط مطابق» لا تذكر أن الرقم صُحّح */}
+                        {hasNumericCommitteeCorrection(item) && item.writtenText && !editingText && (
+                          <div className="text-emerald-700 text-[11px] font-bold">{correctionSummary(item)}</div>
+                        )}
+
                         {onCancelCorrection && (
                           <button type="button" onClick={() => onCancelCorrection(index)}
                             title="يعود ما دوّنه المجهز وتُفحص الفقرة من جديد"

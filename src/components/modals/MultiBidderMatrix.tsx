@@ -183,7 +183,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                         )}
                       </td>
                       <td className="px-2 py-3">
-                        <div className="font-bold text-slate-900 flex items-center gap-1.5">
+                        <div className="font-bold text-slate-900 flex flex-wrap items-center gap-1.5">
                           {bidder.name}
                           {isFirst && (
                             <span className="bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 rounded-full font-bold">

@@ -295,7 +295,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
   const term = toLatinDigits(searchTerm.toLowerCase());
   const matches = (text: string) => toLatinDigits(text.toLowerCase()).includes(term);
   // غير المسعّرة (عرض فقط، لا خطأ): بمبلغ المجهز نفسه لا العرض الموزون، ولا تُحسب لمن لا مبالغ له
-  const unpricedN = hasAmounts ? items.filter(isUnpricedRow).length : 0;
+  const unpricedN = items.filter(unpricedView).length;
   // إن بلغ العدد صفراً والمرشح فعّال (تصحيح فقرة أو تبديل الشركة) يعود العرض إلى «الكل»
   // ويُصفَّر الاختيار نفسه (تعديل الحالة أثناء العرض، نمط React الموصى به)، وإلا عاد المرشح وحده حين تظهر فقرة غير مسعّرة لاحقاً (مراجعة Codex)
   if (normalFilter === 'unpriced' && unpricedN === 0) setNormalFilter('all');
@@ -311,7 +311,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
     if (auditMode) return auditFilterMatch(item, auditFilter, pinned);
     if (nf === 'deviated') return isDeviatedRow(item);
     if (nf === 'savings') return isSavingRow(item);
-    if (nf === 'unpriced') return isUnpricedRow(item);
+    if (nf === 'unpriced') return unpricedView(item);
     return true;
   });
   const filterActive = searchTerm !== '' || (auditMode ? auditFilter !== 'all' : nf !== 'all');

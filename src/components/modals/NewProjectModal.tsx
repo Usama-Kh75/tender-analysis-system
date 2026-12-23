@@ -261,7 +261,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
           </div>
 
           <div className="px-6 py-3 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
-            <p role="status" className="flex-1 min-w-[10rem] text-[11px] font-bold text-amber-800">{missing && `ينقص: ${missing}`}</p>
+            <p role="status" className={`text-[11px] font-bold text-amber-800 ${missing ? 'flex-1 min-w-[10rem]' : ''}`}>{missing && `ينقص: ${missing}`}</p>
             <button
               type="button"
               onClick={close}

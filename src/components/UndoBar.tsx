@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Undo2, X } from 'lucide-react';
 
 export interface UndoNotice {
@@ -18,8 +18,9 @@ const Toast: React.FC<{ notice: UndoNotice; onUndo: () => void; onClose: () => v
   const paused = hovered || focused;
   useEffect(() => {
     if (paused) return;
-    const timer = window.setTimeout(onClose, HIDE_AFTER_MS);
-    return () => window.clearTimeout(timer);
+    // نافذة مفتوحة تغطي الشريط (كحذف مجهز من «مقارنة المجهزين»): لا يختفي قبل أن يُرى
+    const timer = window.setInterval(() => { if (!document.querySelector('[aria-modal="true"]')) onClose(); }, HIDE_AFTER_MS);
+    return () => window.clearInterval(timer);
   }, [paused, onClose]);
   return (
     <div
@@ -45,8 +46,21 @@ const Toast: React.FC<{ notice: UndoNotice; onUndo: () => void; onClose: () => v
 };
 
 // شريط أسفل الشاشة، طبقته تحت النوافذ (z-40 دون z-50). منطقة الإعلان ثابتة في الصفحة ليقرأ قارئ الشاشة ما يظهر فيها
-export const UndoBar: React.FC<{ notice: UndoNotice | null; onUndo: () => void; onClose: () => void }> = ({ notice, onUndo, onClose }) => (
-  <div role="status" className="no-print fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 pointer-events-none">
-    {notice && <Toast key={notice.key} notice={notice} onUndo={onUndo} onClose={onClose} />}
-  </div>
-);
+export const UndoBar: React.FC<{ notice: UndoNotice | null; onUndo: () => void; onClose: () => void }> = ({ notice, onUndo, onClose }) => {
+  const barRef = useRef<HTMLDivElement>(null);
+  const keepFocus = useRef(false);
+  // زر «تراجع» يزول بعد الضغط: من ضغطه بلوحة المفاتيح ينتقل تركيزه إلى زر الإغلاق فلا يضيع
+  const undo = () => {
+    keepFocus.current = !!barRef.current?.querySelector('button:focus-visible');
+    onUndo();
+  };
+  useEffect(() => {
+    if (keepFocus.current) barRef.current?.querySelector('button')?.focus();
+    keepFocus.current = false;
+  }, [notice?.key]);
+  return (
+    <div ref={barRef} role="status" className="no-print fixed inset-x-0 bottom-3 z-40 flex justify-center px-3 pointer-events-none">
+      {notice && <Toast key={notice.key} notice={notice} onUndo={undo} onClose={onClose} />}
+    </div>
+  );
+};
