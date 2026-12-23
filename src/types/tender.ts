@@ -138,6 +138,8 @@ export interface AuditLogEntry {
   fieldName?: string;
   oldValue?: any;
   newValue?: any;
+  /** في قيد «تراجع عن إجراء»: معرّفات القيود المتراجَع عنها */
+  undoneLogIds?: string[];
 }
 
 /**

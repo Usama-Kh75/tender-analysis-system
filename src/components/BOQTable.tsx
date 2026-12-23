@@ -1,4 +1,4 @@
-import { asSubmitted, findAdoption, isCommitteeCorrected, readingBeforeCorrection, submittedFlags, submittedTotal, unitLostOf } from '../utils/bidderAuditEngine';
+import { asSubmitted, canCancelCommitteeCorrection, findAdoption, isCommitteeCorrected, readingBeforeCorrection, submittedFlags, submittedTotal, unitLostOf } from '../utils/bidderAuditEngine';
 import { AuditCell } from './AuditCell';
 import { auditFilterMatch, isHandled, isPending, isUnpricedRow, pinPending, type AuditFilter, type NormalFilter } from '../utils/tableFilters';
 import React, { useEffect, useRef, useState } from 'react';
@@ -158,6 +158,7 @@ interface BOQTableProps {
   onAdoptTafqeetThousands: (index: number, correctedText: string) => void;
   onAddItem: () => void;
   onDeleteItem: (index: number) => void;
+  onCancelCorrection?: (index: number) => void;
   onDuplicateItem: (index: number) => void;
   onClearBidderPrices?: () => void;
   onOpenSmartImport?: () => void;
@@ -200,6 +201,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
   onAdoptTafqeetThousands,
   onAddItem,
   onDeleteItem,
+  onCancelCorrection,
   onDuplicateItem,
   onClearBidderPrices,
   onOpenSmartImport,
@@ -279,6 +281,12 @@ export const BOQTable: React.FC<BOQTableProps> = ({
   const asSub = auditMode && auditSource === 'submitted';
   const hasAmounts = (totals?.totalBidderAmount ?? 0) > 0;
 
+  // فقرة لم يسعّرها المجهز (بمبلغ العرض الموزون إن كان فعّالاً): فرقها سالب فكانت تُحسب «أقل من التخميني» أو «منحرفة»
+  // وتُلوَّن كذلك، ولها مرشحها ولونها الخاصان (عرض فقط، totals كما هي)
+  const unpricedView = (i: BOQItem) => hasAmounts && isUnpricedRow(locked ? { ...i, bidderTotal: i.offerTotal ?? i.bidderTotal } : i);
+  const isDeviatedRow = (i: BOQItem) => !unpricedView(i) && deviationView(i).isDeviated;
+  const isSavingRow = (i: BOQItem) => !unpricedView(i) && deviationView(i).diffAmount < 0;
+
   // الفقرات بانتظار قرار اللجنة: خطأ ضرب أو خلاف تفقيط
   const pendingItems = items.filter(isPending);
   const correctedCount = items.filter(isCommitteeCorrected).length;
@@ -301,8 +309,8 @@ export const BOQTable: React.FC<BOQTableProps> = ({
     if (!matchSearch) return false;
 
     if (auditMode) return auditFilterMatch(item, auditFilter, pinned);
-    if (nf === 'deviated') return deviationView(item).isDeviated;
-    if (nf === 'savings') return deviationView(item).diffAmount < 0;
+    if (nf === 'deviated') return isDeviatedRow(item);
+    if (nf === 'savings') return isSavingRow(item);
     if (nf === 'unpriced') return isUnpricedRow(item);
     return true;
   });
@@ -548,7 +556,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                 nf === 'deviated' ? 'bg-rose-600 text-white shadow-xs' : 'bg-white text-rose-800 border border-rose-200 hover:bg-rose-50'
               }`}
             >
-              المنحرفة &gt; {deviationThreshold}% ({items.filter(i => deviationView(i).isDeviated).length})
+              المنحرفة &gt; {deviationThreshold}% ({items.filter(isDeviatedRow).length})
             </button>
 
             <button
@@ -559,7 +567,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                 nf === 'savings' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-white text-emerald-800 border border-emerald-200 hover:bg-emerald-50'
               }`}
             >
-              أقل من التخميني ({items.filter(i => deviationView(i).diffAmount < 0).length})
+              أقل من التخميني ({items.filter(isSavingRow).length})
             </button>
 
             {unpricedN > 0 && (
@@ -651,7 +659,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                 const isDeviated = view.isDeviated;
                 const isSaving = view.diffAmount < 0;
                 // فقرة بلا سعر من المجهز ليست منحرفة: تُعرض «غير مسعّرة» رمادية (عرض فقط، والأعداد كما هي)
-                const unpricedRow = hasAmounts && isUnpricedRow(locked ? { ...item, bidderTotal: item.offerTotal ?? item.bidderTotal } : item);
+                const unpricedRow = unpricedView(item);
                 const sub = asSubmitted(item);
                 // «كما قدّمه»: عيوب الورقة من أرقام المجهز لا من العلامات الحالية (كورقة «واقع الحال»)، فتبقى المصحَّحة بعيبها الأصلي
                 const unitLost = asSub && unitLostOf(item, findAdoption(item, bidderId, auditLogs));
@@ -672,7 +680,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                     className={`hover:bg-blue-50/50 transition group ${
                       auditMode && auditFocusItemId === item.id ? 'ring-2 ring-inset ring-blue-500' : ''
                     } ${
-                      handled ? 'bg-emerald-50/60' : subFlags ? (subFlags.hasMathError ? 'bg-rose-50/50' : subFlags.hasTextDiscrepancy ? 'bg-amber-50/60' : '') : hasError ? 'bg-rose-50/50' : !auditMode && isDeviated && !unpricedRow ? 'bg-rose-50/20' : !auditMode && isSaving ? 'bg-emerald-50/15' : ''
+                      handled ? 'bg-emerald-50/60' : subFlags ? (subFlags.hasMathError ? 'bg-rose-50/50' : subFlags.hasTextDiscrepancy ? 'bg-amber-50/60' : '') : hasError ? 'bg-rose-50/50' : !auditMode && !unpricedRow && isDeviated ? 'bg-rose-50/20' : !auditMode && !unpricedRow && isSaving ? 'bg-emerald-50/15' : ''
                     }`}
                   >
                     {/* Item No
@@ -832,6 +840,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                           onAcceptAsReading={onAcceptAsReading}
                           onReadingFromPaper={onReadingFromPaper}
                           onConfirmReadCheck={onConfirmReadCheck}
+                          onCancelCorrection={onCancelCorrection && canCancelCommitteeCorrection(item, bidderId, auditLogs) ? onCancelCorrection : undefined}
                         />
                       )}
                       {handled && (

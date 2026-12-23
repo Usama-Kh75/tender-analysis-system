@@ -128,7 +128,8 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 bg-slate-50 flex-1 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="bg-slate-50 flex-1 min-h-0 flex flex-col">
+          <div className="p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
           
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">اسم / عنوان المناقصة</label>
@@ -511,7 +512,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
               </label>
             </div>
             <p className="text-[11px] text-rose-700 mb-3">
-              هذه الإجراءات نهائية ولا يمكن التراجع عنها. يُنصح بتنزيل نسخة احتياطية أولاً من الأعلى.
+              «مسح كل المجهزين» يمكن الرجوع عنه بزر «تراجع» ما دامت الصفحة مفتوحة. أما حذف المناقصة وإعادة ضبط النظام فنهائيان لا رجوع عنهما. يُنصح بتنزيل نسخة احتياطية أولاً من الأعلى.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -545,7 +546,9 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
             </div>
           </div>
 
-          <div className="pt-2 flex items-center justify-end gap-2">
+          </div>
+
+          <div className="px-6 py-3 border-t border-slate-200 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}

@@ -2,6 +2,7 @@
 // لا يُخزَّن ولا يُضاف له حقل، ولا يغيّر statusLog (الموقف الإجرائي يبقى يدوياً تحته). عرض فقط.
 import type { AuditLogEntry, TenderProject } from '../types/tender';
 import { localDate } from './localDate';
+import { liveLogs } from './bidderAuditEngine';
 import { tenderPath, noBidsReportDone, reportLeftCommittee } from './tenderPath';
 import { singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 
@@ -47,7 +48,7 @@ function noBidsPath(p: TenderProject): PathStage[] {
 export function analysisPath(p: TenderProject): PathStage[] {
   if (withoutAnalysis(p)) return noBidsPath(p);
   const path = tenderPath(p);
-  const logs = p.auditLogs ?? [];
+  const logs = liveLogs(p.auditLogs ?? []);
   const { entered, registered, expected } = path.bids;
   const hasBids = entered > 0;
   // بعد اختيار الترسية لا يمنع مجهز بلا مبالغ اكتمال الإدخال، لأن اللجنة قررت دونه

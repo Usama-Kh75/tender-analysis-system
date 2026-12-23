@@ -8,7 +8,8 @@ import {
   DownloadCloud,
   ShieldCheck,
   Pencil,
-  ClipboardList
+  ClipboardList,
+  Undo2
 } from 'lucide-react';
 import { canInstallApp, installApp, subscribeInstall } from '../pwa';
 import { MoreMenu } from './MoreMenu';
@@ -31,6 +32,9 @@ interface NavbarProps {
   /** رقم الطلبية وعنوانها للمناقصة المفتوحة، يبقيان ظاهرين مع تمرير الصفحة */
   orderNumber?: string;
   tenderTitle?: string;
+  /** اسم الإجراء الذي يصح التراجع عنه؛ غيابه = لا بند تراجع في «⋯» */
+  undoLabel?: string;
+  onUndo: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -46,7 +50,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   committeeName,
   onEditCommitteeName,
   orderNumber,
-  tenderTitle
+  tenderTitle,
+  undoLabel,
+  onUndo
 }) => {
   const canInstall = useSyncExternalStore(subscribeInstall, canInstallApp);
   const lastBackupText = lastBackupAt
@@ -191,6 +197,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               dark
               ariaLabel="المزيد"
               items={[
+                ...(undoLabel ? [{ label: `تراجع عن: ${undoLabel}`, icon: <Undo2 className="w-3.5 h-3.5 shrink-0" />, onClick: onUndo }] : []),
                 { label: 'كشف الموقف', icon: <ClipboardList className="w-3.5 h-3.5" />, onClick: onOpenStatusSheet, className: 'sm:hidden', title: 'كشف رسمي بموقف كل طلبية: أين هي الآن ومنذ متى وبأي مذكرة' },
                 { label: 'سجل التتبع', icon: <History className="w-3.5 h-3.5" />, onClick: onOpenAuditTrail },
                 ...(canInstall ? [{ label: 'تثبيت النظام', icon: <MonitorDown className="w-3.5 h-3.5" />, onClick: () => { void installApp(); }, title: 'تثبيت النظام كتطبيق على الحاسوب — يعمل بنافذته الخاصة وبلا إنترنت' }] : [])

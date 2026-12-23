@@ -1,6 +1,7 @@
 // تنبيه تأخر الموقف المسجَّل عن عمل اللجنة في النظام (عرض فقط: لا يكتب موقفاً ولا يغيّر تاريخاً ولا سجلاً)
 import type { TenderProject, StatusStage } from '../types/tender';
 import { buildRecommendation } from './recommendation';
+import { liveLogs } from './bidderAuditEngine';
 
 export interface StatusLag {
   kind: 'award' | 'preference';
@@ -19,7 +20,7 @@ const stamp = (iso?: string) => (iso ? Date.parse(iso) : NaN);
 
 function newestLog(project: TenderProject, test: (action: string, details: string) => boolean): number {
   let best = NaN;
-  for (const l of project.auditLogs ?? []) {
+  for (const l of liveLogs(project.auditLogs ?? [])) {
     if (!test(l.action, l.details ?? '')) continue;
     const t = stamp(l.timestamp);
     if (!Number.isNaN(t) && (Number.isNaN(best) || t > best)) best = t;

@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Flag, Pencil, RotateCcw, Signature } from 'lucide-react';
 import { BOQItem, ReadingField } from '../types/tender';
 import { readingHint } from '../utils/readingHints';
-import { committeeResolvedTextMismatch, hasNumericCommitteeCorrection, isCommitteeCorrected, parseArabicTextToNumber, readMissingThousands, writtenAmountTarget } from '../utils/bidderAuditEngine';
+import { committeeResolvedTextMismatch, correctionSummary, hasNumericCommitteeCorrection, isCommitteeCorrected, parseArabicTextToNumber, readMissingThousands, writtenAmountTarget } from '../utils/bidderAuditEngine';
 import { displayDate } from '../utils/localDate';
 
 // تصحيح قراءة التفقيط: يُعتمد النص عند مغادرة الحقل أو Enter، وEscape يلغي. يُكتب كما في العطاء ولا
@@ -63,13 +63,15 @@ interface AuditCellProps {
   onAcceptAsReading?: (index: number) => void;
   onReadingFromPaper?: (index: number, paper: { unitPrice?: number; total?: number }) => void;
   onConfirmReadCheck?: (index: number) => void;
+  /** يُمرَّر فقط للفقرة المصحَّحة المعروف ما دوّنه المجهز فيها */
+  onCancelCorrection?: (index: number) => void;
 }
 
 // خلية «تدقيق الأخطاء الحسابية والتفقيط» وأزرار قرارات اللجنة فيها (منقولة من BOQTable كما هي)،
 // وتظهر في عرض التدقيق وحده
 export const AuditCell: React.FC<AuditCellProps> = ({
   item, index, editingText, onEditText, onUpdateFields, onCorrectReading, onAdoptTafqeetThousands,
-  onMarkUnreasonable, onMarkBidderSigned, onAcceptAsReading, onReadingFromPaper, onConfirmReadCheck
+  onMarkUnreasonable, onMarkBidderSigned, onAcceptAsReading, onReadingFromPaper, onConfirmReadCheck, onCancelCorrection
 }) => {
   // زر «الورقة تقول»: ثانوي الشكل، ويُبرز حين يرجّح التلميح أن الرقم المقروء هو الخطأ
   const paperBtn = 'text-[10px] font-black px-2 py-0.5 rounded shadow-2xs transition cursor-pointer';
@@ -353,7 +355,8 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                         {!item.hasMathError && !item.hasTextDiscrepancy && !item.writtenText && item.bidderTotal !== 0 && !editingText && (
                           <div className="text-emerald-700 font-bold flex items-center gap-1 text-[11px]">
                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                            <span className="flex-1">سليم ومطابق حسابياً</span>
+                            {/* المصحَّحة ليست «سليمة»: يُذكر ما دوّنه المجهز وما اعتُمد */}
+                            <span className="flex-1">{isCommitteeCorrected(item) ? correctionSummary(item) : 'سليم ومطابق حسابياً'}</span>
                             <EditTextButton rowId={item.id} itemNo={item.itemNo} adding onClick={() => onEditText(item.id)} />
                           </div>
                         )}
@@ -383,6 +386,14 @@ export const AuditCell: React.FC<AuditCellProps> = ({
                             title="للحالة التي تكون فيها الأرقام المعتمدة هي المكتوبة فعلاً في الورقة وكانت القراءة هي الخطأ: تصير المدوَّنة ويزول التصحيح الحسابي"
                             className="flex items-center gap-1 text-[10px] font-bold text-slate-400 hover:text-indigo-700 cursor-pointer">
                             <RotateCcw className="w-3 h-3" /> الأرقام كما في الورقة (خطأ قراءة لا خطأ مجهز)
+                          </button>
+                        )}
+
+                        {onCancelCorrection && (
+                          <button type="button" onClick={() => onCancelCorrection(index)}
+                            title="يعود ما دوّنه المجهز وتُفحص الفقرة من جديد"
+                            className="flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-rose-700 cursor-pointer">
+                            <RotateCcw className="w-3 h-3" /> إلغاء تصحيح اللجنة
                           </button>
                         )}
 

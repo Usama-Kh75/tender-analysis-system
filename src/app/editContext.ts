@@ -18,12 +18,15 @@ export interface EditContext {
 export function createEditContext(
   currentProject: TenderProject,
   activeBidder: Bidder,
-  setProjects: Dispatch<SetStateAction<TenderProject[]>>
+  setProjects: Dispatch<SetStateAction<TenderProject[]>>,
+  // يُبلَّغ بكل حفظ لمكدس «تراجع»؛ النسخة السابقة يعرفها App (كشف الموقف يحفظ مناقصات غير الحالية)
+  onSaved?: (next: TenderProject) => void
 ): EditContext {
   const saveProject = (updatedProj: TenderProject) => {
     // طلب تحليل العطاء الواحد لا يبقى بعد زوال شروطه (إضافة مجهز، تغيير العدد...) فلا يعود بلا طلب جديد إن عادت
     const next = updatedProj.analyseSingleBid && !singleBidEligible(updatedProj) ? clearAnalyseSingleBid(updatedProj) : updatedProj;
     setProjects(prev => prev.map(p => p.id === next.id ? next : p));
+    onSaved?.(next);
   };
 
   const fmtNum = (v?: number) => v === undefined ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: 2 });

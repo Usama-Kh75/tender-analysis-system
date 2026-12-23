@@ -30,10 +30,16 @@ export const ADOPTION_ACTIONS = {
 } as const;
 const ADOPTION_LIST: string[] = Object.values(ADOPTION_ACTIONS);
 
+/** قيود السجل السارية: بلا ما تراجع عنه المستخدم (يبقى في السجل للتاريخ ولا يُبنى عليه حكم) */
+export const liveLogs = (logs: AuditLogEntry[]): AuditLogEntry[] => {
+  const undone = new Set(logs.flatMap(l => l.undoneLogIds ?? []));
+  return undone.size ? logs.filter(l => !undone.has(l.id)) : logs;
+};
+
 // آخر اعتماد للجنة على الفقرة (السجل من الأحدث): يطابق المجهز ورقم الفقرة والمبلغ الذي انتهى إليه. سجلات ما
 // قبل 1.12.0 بلا مجهز تُطابق بالرقم والمبلغ وحدهما، وإلا التبس تصحيح مجهزين انتهيا إلى المبلغ نفسه
 export const findAdoption = (item: BOQItem, bidderId: string, logs: AuditLogEntry[]) =>
-  logs.find(l => ADOPTION_LIST.includes(l.action) && (!l.bidderId || l.bidderId === bidderId)
+  liveLogs(logs).find(l => ADOPTION_LIST.includes(l.action) && (!l.bidderId || l.bidderId === bidderId)
     && toLatinDigits(String(l.itemNo)) === toLatinDigits(String(item.itemNo)) && Math.abs(Number(l.newValue) - item.bidderTotal) < 0.01);
 
 /**
@@ -43,7 +49,7 @@ export const findAdoption = (item: BOQItem, bidderId: string, logs: AuditLogEntr
  */
 export const readingBeforeCorrection = (item: BOQItem, bidderId: string, logs: AuditLogEntry[]): { field: 'unitPrice' | 'total'; value: number } | null => {
   const no = toLatinDigits(String(item.itemNo));
-  for (const l of logs) {
+  for (const l of liveLogs(logs)) {
     if (l.action !== 'تصحيح قراءة' || !l.bidderId || l.bidderId !== bidderId) continue;
     if (toLatinDigits(String(l.itemNo)) !== no) continue;
     const field = l.fieldName ?? 'total';
@@ -73,6 +79,26 @@ export const submittedFlags = (item: BOQItem, unitLost: boolean) => {
   const f = auditRowAmounts(item.quantity, unit, total, writtenText);
   const written = writtenText ? parseArabicTextToNumber(writtenText) : null;
   return { hasMathError: f.hasMathError, hasTextDiscrepancy: f.hasTextDiscrepancy && written !== null };
+};
+
+// «إلغاء تصحيح اللجنة»: لا يُعرض إن لم يُعرف ما دوّنه المجهز (مبلغ غير محفوظ في بيانات قديمة يصفّر المبلغ،
+// أو مفرد ضاع باعتماد التفقيط قبل 1.12.0)
+export const canCancelCommitteeCorrection = (item: BOQItem, bidderId: string, logs: AuditLogEntry[]) =>
+  isCommitteeCorrected(item)
+  && ((item.enteredBidderTotal || 0) > 0 || !(item.bidderTotal > 0))
+  && !unitLostOf(item, findAdoption(item, bidderId, logs));
+
+/** ما غيّرته اللجنة فعلاً: «دوّن المجهز (…) واعتُمد (…)» للمفرد والمبلغ كلٌّ إن تغيّر */
+export const correctionSummary = (item: BOQItem): string => {
+  const sub = asSubmitted(item);
+  const fmt = (n: number) => n.toLocaleString('en-US');
+  const parts: [string, number, number][] = [
+    ['المفرد', sub.unit, item.enteredUnitPrice || 0],
+    ['المبلغ', sub.total, item.bidderTotal]
+  ];
+  const changed = parts.filter(([, was, now]) => Math.abs(was - now) > 0.01);
+  if (changed.length === 0) return `صُحّحت بقرار اللجنة: دوّن المجهز التفقيط (${sub.writtenText || '—'}) واعتُمد (${item.writtenText || '—'})`;
+  return `صُحّحت بقرار اللجنة: دوّن المجهز (${changed.map(([n, was]) => `${n} ${fmt(was)}`).join('، ')}) واعتُمد (${changed.map(([n, , now]) => `${n} ${fmt(now)}`).join('، ')})`;
 };
 
 // تصحيح اللجنة على الأرقام (المبلغ أو المفرد) لا على نص التفقيط: وحده يمكن أن يكون في الحقيقة خطأ قراءة لا خطأ مجهز،

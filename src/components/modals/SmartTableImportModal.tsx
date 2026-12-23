@@ -901,7 +901,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
             <button
               onClick={onClose}
               className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 bg-white border border-slate-300 rounded-xl cursor-pointer"
@@ -913,7 +913,7 @@ export const SmartTableImportModal: React.FC<SmartTableImportModalProps> = ({
               onClick={handleConfirmImport}
               disabled={rawRows.length === 0}
               title={confirmLabel}
-              className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-black px-6 py-2.5 rounded-xl shadow-md transition transform active:scale-95 cursor-pointer"
+              className="flex items-center gap-1.5 min-w-0 max-w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs font-black px-6 py-2.5 rounded-xl shadow-md transition transform active:scale-95 cursor-pointer"
             >
               <FileCheck2 className="w-4 h-4 shrink-0" />
               <span className="truncate max-w-[12rem] sm:max-w-[18rem]">{docType === 'bidder' ? <>إدراج في عطاء (<bdi>{currentBidderName}</bdi>)</> : confirmLabel}</span>

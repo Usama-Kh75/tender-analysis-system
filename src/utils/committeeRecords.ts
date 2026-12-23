@@ -6,6 +6,17 @@ import type { Recommendation } from './recommendation';
 import { formatSheetDate } from './orderStatus';
 import type { LegalKey } from './legalTexts';
 
+/**
+ * رئيس اللجنة وأعضاؤها للمناقصة الجديدة: من أحدث مناقصة فيها أسماء، عدا التجريبية (project-1) فأسماؤها وهمية.
+ * اللجنة واحدة لكل نسخة من البرنامج، وكانت تُكتب من جديد في كل مناقصة
+ */
+export function inheritedCommittee(projects: TenderProject[]): Pick<TenderProject, 'committeeChairman' | 'committeeMembers'> | undefined {
+  const named = projects
+    .filter(p => p.id !== 'project-1' && (p.committeeChairman?.trim() || p.committeeMembers?.some(m => m.trim())))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+  return named && { committeeChairman: named.committeeChairman ?? '', committeeMembers: [...(named.committeeMembers ?? [])] };
+}
+
 export const CANDIDATES_CHECK_KEYS: LegalKey[] = ['ann4_11_4', 'ann4_11_5'];
 export const DISSENT_KEY: LegalKey = 'ann4_11_6';
 

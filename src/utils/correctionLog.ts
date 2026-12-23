@@ -7,6 +7,7 @@ export type CorrectionKind = 'committee' | 'reading';
 const COMMITTEE_ACTIONS = new Set<string>([
   ...Object.values(ADOPTION_ACTIONS),
   'إلغاء تصحيح اللجنة لتصحيح قراءة',
+  'إلغاء تصحيح اللجنة',
   'تأشير توقيع المجهز إزاء التصحيح',
   'إزالة تأشير توقيع المجهز'
 ]);

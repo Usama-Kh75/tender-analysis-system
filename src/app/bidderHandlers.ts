@@ -139,7 +139,7 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
     const target = currentProject.bidders.find(b => b.id === bidderId);
     if (!target) return;
 
-    if (!window.confirm(`هل أنت متأكد من حذف المجهز (${target.name}) نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`)) {
+    if (!window.confirm(`هل أنت متأكد من حذف المجهز (${target.name}) بعطائه كله؟\n\nيمكن الرجوع عن الحذف بزر «تراجع» ما دامت الصفحة مفتوحة.`)) {
       return;
     }
 
@@ -153,11 +153,16 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
       updatedAt: new Date().toISOString()
     };
     if (updatedProj.awardJustification?.bidderId === bidderId) delete updatedProj.awardJustification;
+    // سجل مبادرات المحذوف كان يبقى يتيماً فيطبع المحضر عنوان «أساس المفاضلة» بلا عطاء تحته
+    if (updatedProj.preferenceInitiatives?.some(r => r.bidderId === bidderId)) {
+      updatedProj.preferenceInitiatives = updatedProj.preferenceInitiatives.filter(r => r.bidderId !== bidderId);
+    }
 
     updatedProj = addAuditLog(
       updatedProj,
       'حذف مجهز',
-      `تم حذف المجهز (${target.name}) نهائياً من المناقصة`
+      `تم حذف المجهز (${target.name}) من المناقصة`,
+      { bidderId }
     );
 
     saveProject(updatedProj);
@@ -189,6 +194,7 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
       updatedAt: new Date().toISOString()
     };
     delete updatedProj.awardJustification;
+    delete updatedProj.preferenceInitiatives;
 
     updatedProj = addAuditLog(
       updatedProj,
@@ -369,8 +375,8 @@ ${exclusionLock}`);
 
   // اختيار المجهز النشط من القائمة أو من الخلاصة أو من المصفوفة (لا يغيّر updatedAt)
   const selectBidder = (id: string) => {
-    const updatedProj = { ...currentProject, activeBidderId: id };
-    saveProject(updatedProj);
+    // على أحدث نسخة لا نسخة الرسم: كان التبديل بعد حفظ في النقرة نفسها يمحوه (استئناف العرض الموزون من «المحضر»)
+    ctx.setProjects(prev => prev.map(p => p.id === currentProject.id ? { ...p, activeBidderId: id } : p));
   };
 
   return {

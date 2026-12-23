@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { TenderTotals } from '../types/tender';
 import { formatNumber, formatPercent, formatCurrency, parseArabicNumber } from '../utils/calculations';
+import { itemsCountText, unpricedCountText } from '../utils/arabicCount';
 
 interface KPIStatsCardsProps {
   totals: TenderTotals;
@@ -23,6 +24,8 @@ interface KPIStatsCardsProps {
   /** فقرات مؤشرة بخطأ ضرب أو تعارض تفقيط لم تعالجها اللجنة بعد */
   pendingAuditCount?: number;
   onChangeStatedTotal?: (value: number) => void;
+  /** فقرات بلا سعر من المجهز: محسوبة ضمن المنحرفة (−100%) ولها في الجدول مرشّحها، فتُذكر ليُفهم فرق العددين */
+  unpricedItems?: number;
   /** أثناء العرض الموزون الفعّال أو المعتمد: الانحراف الجزئي والفقرات المنحرفة على مبالغ العرض (offerDeviationTotals) */
   offer?: {
     status: 'active' | 'adopted';
@@ -120,6 +123,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
   statedTotal,
   pendingAuditCount = 0,
   onChangeStatedTotal,
+  unpricedItems = 0,
   offer
 }) => {
   const isHighTotalDeviation = Math.abs(totals.totalDeviationPercent) > exclusionThreshold;
@@ -263,12 +267,12 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
         <div className={`text-lg font-black tracking-tight ${
           noEstimate ? 'text-slate-400' : partial.deviatedItemsCount > 0 ? 'text-rose-700' : 'text-emerald-700'
         }`}>
-          {noEstimate ? '—' : `${partial.deviatedItemsCount} فقرة`}
+          {noEstimate ? '—' : itemsCountText(partial.deviatedItemsCount)}
         </div>
         {noEstimate ? pendingNote : (
           <div>
             <div className="text-[11px] text-slate-500 mt-1">
-              {partial.deviatedItemsCount === 0 ? 'لا يوجد انحرافات حادة' : 'تتطلب مراجعة وتدقيق'}
+              {partial.deviatedItemsCount === 0 ? 'لا يوجد انحرافات حادة' : !offer && unpricedItems > 0 ? `منها ${unpricedCountText(unpricedItems)}` : 'تتطلب مراجعة وتدقيق'}
             </div>
             {offerNote(`${totals.deviatedItemsCount} فقرة`)}
           </div>

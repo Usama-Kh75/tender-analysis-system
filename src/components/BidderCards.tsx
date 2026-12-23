@@ -16,6 +16,8 @@ interface BidderCardsProps {
   onSelect: (id: string) => void;
   onRename: (name: string) => void;
   onAdd: () => void;
+  /** حذف المجهز المختار (بتأكيد المعالج) */
+  onDelete: (bidderId: string) => void;
   /** فتح «سجل العطاء»: أخطاء المجهز كما قدّمه والتعديلات على عطائه */
   onOpenRecord: (bidderId: string) => void;
   /** فتح نافذة نفاذية العطاء للمجهز */
@@ -31,7 +33,7 @@ interface BidderCardsProps {
 }
 
 // الشركات في قائمة منسدلة (الاسم — المبلغ — حالة التدقيق) وتحتها سطر ملخص للمختارة: المبلغ بعد التدقيق، الحالة (أخضر مدقّق، كهرماني فيها أخطاء، رمادي لم يُدخل)، وشارتا الترسية والاستبعاد
-export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onOpenRecord, onEditValidity, onEditInitiatives, onAddExcluded, onOpenSettings, onGapDirtyChange }) => {
+export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onDelete, onOpenRecord, onEditValidity, onEditInitiatives, onAddExcluded, onOpenSettings, onGapDirtyChange }) => {
   // الشركة الجاري تعديل اسمها (بمعرّفها): لا يتسرب التعديل إلى بطاقة أخرى عند اختيارها
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tempName, setTempName] = useState('');
@@ -177,6 +179,17 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
             title="المبادرات المقدَّمة مع العطاء (ضوابط رقم (5))"
           >
             المبادرات
+          </button>
+        )}
+        {active && project.bidders.length > 1 && (
+          <button
+            type="button"
+            onClick={() => onDelete(active.id)}
+            className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition"
+            title="حذف المجهز المختار من المناقصة (بتأكيد)"
+            aria-label={`حذف المجهز ${active.name}`}
+          >
+            حذف المجهز
           </button>
         )}
         <button

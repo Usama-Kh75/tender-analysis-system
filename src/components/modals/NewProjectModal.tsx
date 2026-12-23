@@ -42,6 +42,14 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
     : received < namesCount ? `لا يقل عن عدد الشركات المكتوبة أسماؤها (${namesCount}).`
     : null;
 
+  // يُذكر بجانب الزر المعطَّل: الحقول المطلوبة قد تكون خارج ما يظهر من النافذة
+  const missing = [
+    !contractType && 'نوع العقد',
+    !budgetType && 'نوع الموازنة',
+    !title.trim() && 'عنوان المناقصة',
+    !!receivedError && 'تصحيح عدد العطاءات المستلمة'
+  ].filter(Boolean).join('، ');
+
   const close = () => {
     setTitle('');
     setReferenceNumber('');
@@ -82,7 +90,8 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 bg-slate-50 flex-1 overflow-y-auto">
+        <form onSubmit={handleSubmit} className="bg-slate-50 flex-1 min-h-0 flex flex-col">
+          <div className="p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
           <fieldset>
             <legend className="block text-xs font-bold text-slate-700 mb-2">نوع العقد <span className="text-rose-600">*</span></legend>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -249,7 +258,10 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
             )}
           </div>
 
-          <div className="pt-2 flex items-center justify-end gap-2">
+          </div>
+
+          <div className="px-6 py-3 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+            <p role="status" className="flex-1 min-w-[10rem] text-[11px] font-bold text-amber-800">{missing && `ينقص: ${missing}`}</p>
             <button
               type="button"
               onClick={close}
@@ -259,7 +271,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ isOpen, onClos
             </button>
             <button
               type="submit"
-              disabled={!title.trim() || !contractType || !budgetType || !!receivedError}
+              disabled={!!missing}
               className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-lg shadow-sm cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
               إنشاء المناقصة

@@ -676,9 +676,10 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 {!justification && (
                   <p id="award-justification-missing" className="text-[11px] font-bold text-amber-800">لم يُحفظ مبرر، فيُطبع المحضر بلا مسوغات.</p>
                 )}
-                <button type="button" disabled={!justificationDirty}
-                  onClick={() => { const err = onSaveAwardJustification(justificationDraft ?? ''); if (err) window.alert(err); else setJustificationDraft(null); }}
-                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                {/* aria-disabled لا disabled: التعطيل بعد الحفظ كان يُسقط تركيز لوحة المفاتيح */}
+                <button type="button" aria-disabled={!justificationDirty}
+                  onClick={() => { if (!justificationDirty) return; const err = onSaveAwardJustification(justificationDraft ?? ''); if (err) window.alert(err); else setJustificationDraft(null); }}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-indigo-600">
                   حفظ المبرر
                 </button>
               </div>
@@ -766,9 +767,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                   <span className="font-bold">{LEGAL_TEXTS.ann4_11_6.label}:</span> «{LEGAL_TEXTS.ann4_11_6.text}» (ص {LEGAL_TEXTS.ann4_11_6.page})
                 </blockquote>
               </details>
-              <button type="button" disabled={!dissentDirty}
-                onClick={() => { const err = onSaveDissent(dissentDraft ?? ''); if (err) window.alert(err); else setDissentDraft(null); }}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              <button type="button" aria-disabled={!dissentDirty}
+                onClick={() => { if (!dissentDirty) return; const err = onSaveDissent(dissentDraft ?? ''); if (err) window.alert(err); else setDissentDraft(null); }}
+                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer aria-disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-indigo-600">
                 حفظ أوجه الخلاف
               </button>
             </div>
@@ -864,6 +865,12 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
               </table>
             </div>
 )}
+
+          {(!project.committeeChairman?.trim() || !project.committeeMembers?.some(m => m.trim())) && (
+            <div className="no-print mb-3 p-2.5 bg-sky-50 border border-sky-300 rounded-lg text-sky-900 font-bold text-[11px]">
+              💡 لم يُدخل {!project.committeeChairman?.trim() ? 'اسم رئيس اللجنة' : ''}{!project.committeeChairman?.trim() && !project.committeeMembers?.some(m => m.trim()) ? ' ولا ' : ''}{!project.committeeMembers?.some(m => m.trim()) ? 'أسماء أعضائها' : ''} للتوقيعات: أدخلها من «إعدادات المناقصة». (هذه الملاحظة لا تظهر في الطباعة)
+            </div>
+          )}
 
           {/* 4. توقيعات اللجنة (رئيس اللجنة ثابت + عدد الأعضاء حسب حجم اللجنة الفعلي) */}
           {/* حاوية block تمنع انقسام التواقيع بين صفحتين: break-inside على حاوية grid قد لا يُحترم عند الطباعة.

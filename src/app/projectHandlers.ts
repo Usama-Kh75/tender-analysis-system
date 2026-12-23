@@ -16,6 +16,7 @@ import { CONTRACT_TYPES } from '../utils/contractTypes';
 import { BUDGET_TYPES } from '../utils/budgetTypes';
 import { saveCommitteeName } from '../utils/committeeName';
 import { normalizeStatusOrders, saveStatusOrders } from '../utils/statusOrders';
+import { inheritedCommittee } from '../utils/committeeRecords';
 import { withDefaultReadvertise } from './statusHandlers';
 import { TenderProject, ContractType, BudgetType, StatusOrder } from '../types/tender';
 
@@ -32,11 +33,13 @@ interface ProjectHandlersArgs {
   currentProject: TenderProject | undefined;
   closeSettings: () => void;
   closeProjects: () => void;
+  /** استعادة نسخة شاملة أو إعادة ضبط: لا يُتراجع إلى ما قبلها */
+  clearUndo?: () => void;
 }
 
 // معالجات مستوى المناقصات: لا تعتمد على مجهز نشط، فتُستدعى قبل الرجوعين المبكرين في App
 export function createProjectHandlers({
-  projects, setProjects, statusOrders, setStatusOrders, committeeName, setCommitteeName, setActiveId, recordBackup, currentProject, closeSettings, closeProjects
+  projects, setProjects, statusOrders, setStatusOrders, committeeName, setCommitteeName, setActiveId, recordBackup, currentProject, closeSettings, closeProjects, clearUndo
 }: ProjectHandlersArgs) {
   // النسخة الشاملة تستبدل كل العلامات، فتسقط علامات المناقصات المحذوفة
   const handleBackupAll = async () => {
@@ -58,6 +61,7 @@ export function createProjectHandlers({
     // مناقصة تُنشأ بلا تحليل (عدد مستلم صفر، أو عطاء واحد في الإعلان الأول): موقفها الافتراضي «إعادة إعلان»
     const newProj: TenderProject = withDefaultReadvertise({
       ...blank,
+      ...inheritedCommittee(projects),
       auditLogs: [{
         id: `log-${Date.now()}`,
         timestamp: new Date().toISOString(),
@@ -133,6 +137,7 @@ export function createProjectHandlers({
     }
 
     resetAllData();
+    clearUndo?.();
     setProjects([]);
     setStatusOrders([]);
     setCommitteeName(null);
@@ -171,6 +176,7 @@ export function createProjectHandlers({
         return;
       }
 
+      clearUndo?.();
       saveAllProjects(imported);
       setProjects(imported);
       if (orders) {

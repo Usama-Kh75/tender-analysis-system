@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { performUndo, recordSave, undoableEntry, type UndoEntry } from './utils/undo';
+import { UndoBar, type UndoNotice } from './components/UndoBar';
 import { unitPriceOutliers } from './utils/unitOutliers';
 import { lastBackupTime } from './utils/backupStatus';
 import { isSaveBlocked } from './utils/storageService';
 import { chosenWinnerName, noBidsStatusPreset } from './utils/statusPreset';
 import { localDate } from './utils/localDate';
 import { hasBidAmounts, exclusionThresholdOf, offerWinner } from './utils/recommendation';
-import { tenderPath, type NextStepAction } from './utils/tenderPath';
+import { tenderPath, unpricedCount, type NextStepAction } from './utils/tenderPath';
 import { exportTenderToExcel } from './utils/excelService';
 import { isOfferLocked, offerStatus, offerDeviationTotals } from './utils/weightedOffer';
 
@@ -54,6 +56,7 @@ import { UpdateNotice } from './components/UpdateNotice';
 import { RecoveryNotice } from './components/RecoveryNotice';
 import { ForeignDomNotice } from './components/ForeignDomNotice';
 import { RESUMED_STATE, type MainTab } from './resume';
+import type { TenderProject } from './types/tender';
 
 import { useProjectStore } from './app/useProjectStore';
 import { createEditContext } from './app/editContext';
@@ -74,6 +77,10 @@ export function App() {
     unsaved, recordBackup, downloadRecovered, dismissRecovered
   } = useProjectStore();
   const [isCommitteeEditOpen, setIsCommitteeEditOpen] = useState(false);
+  // «تراجع»: مكدس في الذاكرة وحدها يضيع بإغلاق الصفحة (utils/undo.ts)
+  const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
+  const [undoNotice, setUndoNotice] = useState<UndoNotice | null>(null);
+  const closeUndoNotice = useCallback(() => setUndoNotice(null), []);
   // بعد «حفظ والتحديث» يُستأنف التبويب الذي كان مفتوحاً (src/resume.ts)
   const [activeTab, setActiveTab] = useState<MainTab>(RESUMED_STATE?.tab ?? 'bids');
 
@@ -168,6 +175,7 @@ export function App() {
     handleFactoryReset, handleOpenFromBrowser, handleImportAllBackup } = createProjectHandlers({
     projects, setProjects, statusOrders, setStatusOrders, committeeName, setCommitteeName, setActiveId, recordBackup, currentProject,
     closeSettings: () => setIsSettingsOpen(false),
+    clearUndo: () => { setUndoStack([]); setUndoNotice(null); },
     closeProjects: () => setIsProjectsOpen(false)
   });
 
@@ -246,8 +254,31 @@ export function App() {
     );
   }
 
-  const ctx = createEditContext(currentProject, activeBidder, setProjects);
-  const { handleUpdateItemFields, handleUpdateItem, handleCorrectReading, handleReadingFromPaper, handleAcceptAsReading, handleConfirmReadCheck, handleAdoptTafqeetThousands,
+  // كل حفظ من سياق التعديل (ومنه كشف الموقف لمناقصة غير الحالية) يُعرض على مكدس التراجع
+  const recordUndo = (next: TenderProject) => {
+    const before = projects.find(p => p.id === next.id);
+    if (!before) return;
+    setUndoStack(stack => recordSave(stack, before, next));
+    const probe = recordSave(undoStack, before, next);
+    const entry = probe === undoStack ? null : undoableEntry(probe, next);
+    if (entry) setUndoNotice({ key: entry.logId, projectId: next.id, text: `تمّ: ${entry.action}`, canUndo: true });
+  };
+
+  // لا تراجع ونافذة فيها عمل لم يُحفظ: قد يُبنى على البيانات التي سيزيلها التراجع
+  const undoEntry = blockingWork ? null : undoableEntry(undoStack, currentProject);
+  const handleUndo = () => {
+    const result = blockingWork ? null : performUndo(undoStack, currentProject);
+    if (!result || !undoEntry) return;
+    setProjects(prev => prev.map(p => p.id === result.project.id ? result.project : p));
+    setUndoStack(result.stack);
+    setUndoNotice({ key: result.project.auditLogs[0].id, projectId: result.project.id, text: `تم التراجع عن: ${undoEntry.action}`, canUndo: false });
+  };
+  const shownNotice = !blockingWork && undoNotice?.projectId === currentProject.id
+    && undoNotice.key === (undoNotice.canUndo ? undoEntry?.logId : currentProject.auditLogs?.[0]?.id)
+    ? undoNotice : null;
+
+  const ctx = createEditContext(currentProject, activeBidder, setProjects, recordUndo);
+  const { handleUpdateItemFields, handleUpdateItem, handleCorrectReading, handleReadingFromPaper, handleAcceptAsReading, handleConfirmReadCheck, handleAdoptTafqeetThousands, handleCancelCommitteeCorrection,
     handleUpdateStatedTotal, handleMarkUnreasonable, handleMarkBidderSigned, handleAddItem, handleDeleteItem,
     handleDuplicateItem, handleClearBidderPrices, handleExportBidderAudit, applyPageBreaks } = createItemHandlers(ctx);
   const { handlePauseOffer, handleAdoptOffer, handleUnadoptOffer, handleEditOfferUnit } = createOfferHandlers(ctx);
@@ -256,7 +287,7 @@ export function App() {
     if (offerWinner(currentProject)?.id !== bidderId) { window.alert('العرض الموزون للعطاء الفائز وحده (ضوابط رقم (4) سادساً/5)'); return; }
     const bidder = currentProject.bidders.find(b => b.id === bidderId);
     if (!bidder) return;
-    const started = createOfferHandlers(createEditContext(currentProject, bidder, setProjects)).handleStartOffer('resume');
+    const started = createOfferHandlers(createEditContext(currentProject, bidder, setProjects, recordUndo)).handleStartOffer('resume');
     if (started) handleGo({ label: 'فتح العرض الموزون', target: 'bids', bidderId });
   };
   const { handleApplyExtractedItems, referenceRows } = createImportHandlers(ctx);
@@ -341,6 +372,8 @@ export function App() {
         onEditCommitteeName={() => setIsCommitteeEditOpen(true)}
         orderNumber={currentProject.referenceNumber}
         tenderTitle={currentProject.title}
+        undoLabel={undoEntry?.action}
+        onUndo={handleUndo}
       />
 
       {/* Main Content Area */}
@@ -372,6 +405,7 @@ export function App() {
           onSelect={handlePickBidder}
           onRename={handleUpdateBidderName}
           onAdd={handleAddNewBidder}
+          onDelete={handleDeleteBidder}
           onOpenRecord={setRecordBidderId}
           onEditValidity={setValidityBidderId}
           onEditInitiatives={setInitiativesBidderId}
@@ -389,6 +423,7 @@ export function App() {
           statedTotal={activeBidder.statedTotal}
           pendingAuditCount={activeBidder.items.filter(i => i.hasMathError || i.hasTextDiscrepancy).length}
           onChangeStatedTotal={handleUpdateStatedTotal}
+          unpricedItems={unpricedCount(activeBidder)}
           offer={activeBidder.weightedOffer && isOfferLocked(activeBidder) ? {
             status: activeBidder.weightedOffer.status === 'adopted' ? 'adopted' : 'active',
             ...offerDeviationTotals(activeBidder.items, currentProject.deviationThreshold)
@@ -432,6 +467,7 @@ export function App() {
               onReadingFromPaper={handleReadingFromPaper}
               onConfirmReadCheck={handleConfirmReadCheck}
               onAdoptTafqeetThousands={handleAdoptTafqeetThousands}
+              onCancelCorrection={handleCancelCommitteeCorrection}
               onAddItem={handleAddItem}
               onDeleteItem={handleDeleteItem}
               onDuplicateItem={handleDuplicateItem}
@@ -510,6 +546,9 @@ export function App() {
 
       {/* Sleek Permanent Footer */}
       <AppFooter onOpenWhatsNew={() => setIsWhatsNewOpen(true)} />
+      {/* فسحة تحت آخر المحتوى كي لا يغطيه شريط التراجع على الهاتف */}
+      {shownNotice && <div className="no-print h-20" aria-hidden="true" />}
+      <UndoBar notice={shownNotice} onUndo={handleUndo} onClose={closeUndoNotice} />
 
       {/* Modals */}
       {validityBidderId && currentProject.bidders.some(b => b.id === validityBidderId) && (

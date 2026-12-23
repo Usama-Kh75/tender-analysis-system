@@ -67,7 +67,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
   return (
     <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4"
       role="dialog" aria-modal="true" aria-labelledby="bidder-matrix-title">
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-7xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
@@ -144,16 +144,16 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
             <table className="w-full text-xs sm:text-sm text-right border-collapse">
               <thead className="bg-slate-800 text-white font-bold">
                 <tr>
-                  <th className="p-3 w-12 text-center">الترتيب</th>
-                  <th className="p-3 min-w-[180px]">اسم المجهز / الشركة</th>
-                  <th className="p-3 text-center">إجمالي مبلغ العرض</th>
-                  <th className="p-3 text-center">فرق المبلغ</th>
-                  <th className="p-3 text-center">الانحراف الكلي %</th>
-                  <th className="p-3 text-center">الانحراف الجزئي %</th>
-                  <th className="p-3 text-center">الفقرات المنحرفة</th>
-                  <th className="p-3 text-center">النسبة السعرية</th>
-                  <th className="p-3 text-center">حالة العطاء</th>
-                  <th className="p-3 text-center">إجراءات</th>
+                  <th className="px-2 py-3 w-12 text-center">الترتيب</th>
+                  <th className="px-2 py-3 min-w-[140px]">اسم المجهز / الشركة</th>
+                  <th className="px-2 py-3 text-center">إجمالي مبلغ العرض</th>
+                  <th className="px-2 py-3 text-center">فرق المبلغ</th>
+                  <th className="px-2 py-3 text-center">الانحراف الكلي %</th>
+                  <th className="px-2 py-3 text-center">الانحراف الجزئي %</th>
+                  <th className="px-2 py-3 text-center">الفقرات المنحرفة</th>
+                  <th className="px-2 py-3 text-center">النسبة السعرية</th>
+                  <th className="px-2 py-3 text-center">حالة العطاء</th>
+                  <th className="px-2 py-3 text-center">إجراءات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 font-medium">
@@ -171,7 +171,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                         isActive ? 'bg-indigo-50/50 font-semibold' : ''
                       }`}
                     >
-                      <td className="p-3 text-center">
+                      <td className="px-2 py-3 text-center">
                         {isEmpty ? (
                           <span className="text-slate-400 font-bold">—</span>
                         ) : isFirst ? (
@@ -182,7 +182,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                           <span className="text-slate-500 font-bold">{index + 1}</span>
                         )}
                       </td>
-                      <td className="p-3">
+                      <td className="px-2 py-3">
                         <div className="font-bold text-slate-900 flex items-center gap-1.5">
                           {bidder.name}
                           {isFirst && (
@@ -205,20 +205,20 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                           {bidder.commercialRecord || 'سجل تجاري قيد التدقيق'}
                         </div>
                       </td>
-                      <td className="p-3 text-center font-extrabold text-indigo-700">
+                      <td className="px-2 py-3 text-center font-extrabold text-indigo-700">
                         {formatCurrency(bidder.totals.totalBidderAmount, project.currency)}
                       </td>
                       {noAnalysis ? (
-                        <td colSpan={5} className="p-3 text-center text-xs font-bold text-slate-400">
+                        <td colSpan={5} className="px-2 py-3 text-center text-xs font-bold text-slate-400">
                           {isEmpty ? '— لم تُدخل مبالغ هذه الشركة —' : '— بانتظار الكلفة التخمينية —'}
                         </td>
                       ) : (<>
-                      <td className={`p-3 text-center font-bold ${
+                      <td className={`px-2 py-3 text-center font-bold ${
                         bidder.totals.overallDiffAmount > 0 ? 'text-rose-600' : 'text-emerald-600'
                       }`}>
                         {formatCurrency(bidder.totals.overallDiffAmount, project.currency)}
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="px-2 py-3 text-center">
                         <span className={`inline-block px-2 py-0.5 rounded-full font-bold text-xs ${
                           Math.abs(bidder.totals.totalDeviationPercent) > exclusionThresholdOf(project)
                             ? 'bg-rose-100 text-rose-800'
@@ -227,17 +227,17 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                           {formatPercent(bidder.totals.totalDeviationPercent, 2, exclusionThresholdOf(project))}
                         </span>
                       </td>
-                      <td className="p-3 text-center font-bold text-amber-700">
+                      <td className="px-2 py-3 text-center font-bold text-amber-700">
                         {bidder.totals.partialDeviationPercent.toFixed(2)}%
                       </td>
-                      <td className="p-3 text-center font-bold text-rose-700">
+                      <td className="px-2 py-3 text-center font-bold text-rose-700">
                         {bidder.totals.deviatedItemsCount} فقرة
                       </td>
-                      <td className="p-3 text-center font-mono font-bold text-purple-700">
+                      <td className="px-2 py-3 text-center font-mono font-bold text-purple-700">
                         {bidder.totals.overallPriceRatio.toFixed(4)}
                       </td>
                       </>)}
-                      <td className="p-3 text-center">
+                      <td className="px-2 py-3 text-center">
                         <select
                           value={bidder.status}
                           aria-label={`حالة عطاء ${bidder.name}`}
@@ -263,7 +263,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                           </button>
                         )}
                       </td>
-                      <td className="p-3 text-center">
+                      <td className="px-2 py-3 text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             onClick={() => {
@@ -277,7 +277,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                           <button
                             onClick={() => onDeleteBidder(bidder.id)}
                             disabled={project.bidders.length <= 1}
-                            title="حذف هذا المجهز نهائياً"
+                            title="حذف هذا المجهز"
                             className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

@@ -52,7 +52,10 @@ const namesBidder = (log: AuditLogEntry, name: string) => {
   return [`عطاء (${name})`, `المجهز (${name})`, `مجهز جديد (${name})`].some(p => log.details.includes(p));
 };
 
-const isShared = (log: AuditLogEntry) => SHARED_ACTIONS.has(log.action)
+export const UNDO_ACTION = 'تراجع عن إجراء';
+
+export const isSharedLog = (log: AuditLogEntry): boolean => SHARED_ACTIONS.has(log.action)
+  || (log.action === UNDO_ACTION && log.fieldName === 'shared')
   || (log.action === 'تصحيح قراءة' && !log.bidderId && log.fieldName === 'quantity')
   || (log.action === 'إدخال يدوي' && !log.bidderId && log.details.includes('للكلفة التخمينية'));
 
@@ -65,7 +68,7 @@ function changesOf(logs: AuditLogEntry[], bidderId: string, currentName: string)
   for (const log of logs) {
     if (log.bidderId) {
       if (log.bidderId === bidderId) out.push({ log, shared: false });
-    } else if (isShared(log)) {
+    } else if (isSharedLog(log)) {
       out.push({ log, shared: true });
     } else if (touchesPreference(log, bidderId) || namesBidder(log, name)) {
       out.push({ log, shared: false });

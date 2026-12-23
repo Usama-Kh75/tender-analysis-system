@@ -2,7 +2,7 @@ import { calculateBOQMetrics } from '../utils/calculations';
 import { addAuditLog } from '../utils/storageService';
 import { hasBidAmounts } from '../utils/recommendation';
 import { exportBidderAuditToExcel } from '../utils/bidderAuditExcel';
-import { hasNumericCommitteeCorrection, isCommitteeCorrected } from '../utils/bidderAuditEngine';
+import { canCancelCommitteeCorrection, hasNumericCommitteeCorrection, isCommitteeCorrected } from '../utils/bidderAuditEngine';
 import { Bidder, BOQItem, ReadingField, TenderProject } from '../types/tender';
 import { EditContext } from './editContext';
 import { READING_FIELD_LABELS, SHARED_ESTIMATE_FIELDS, withoutBidderPrices } from './itemFields';
@@ -371,6 +371,39 @@ export function createItemHandlers(ctx: EditContext) {
     saveProject(updatedProj);
   };
 
+  // «إلغاء تصحيح اللجنة»: تعود الفقرة إلى ما دوّنه المجهز ويُعاد فحصها فيظهر خطؤها مؤشَّراً من جديد
+  const handleCancelCommitteeCorrection = (index: number) => {
+    const before = activeBidder.items[index];
+    if (!before || !canCancelCommitteeCorrection(before, activeBidder.id, currentProject.auditLogs ?? [])) return;
+    if (blockedByOffer({ bidderId: activeBidder.id })) return;
+    const restored = withoutCommitteeCorrection(before);
+    const fmt = (v: unknown) => v === undefined || v === '' ? '—' : typeof v === 'number' ? v.toLocaleString('en-US') : String(v);
+    const changes = [
+      restored.bidderTotal !== before.bidderTotal ? `المبلغ من (${fmt(before.bidderTotal)}) إلى (${fmt(restored.bidderTotal)})` : '',
+      restored.enteredUnitPrice !== before.enteredUnitPrice ? `سعر المفرد من (${fmt(before.enteredUnitPrice)}) إلى (${fmt(restored.enteredUnitPrice)})` : '',
+      restored.writtenText !== before.writtenText ? `التفقيط من (${fmt(before.writtenText)}) إلى (${fmt(restored.writtenText)})` : ''
+    ].filter(Boolean).join('، ');
+    if (!window.confirm(
+      `إلغاء تصحيح اللجنة للفقرة رقم (${before.itemNo}) في عطاء (${activeBidder.name})؟\n\n`
+      + `يعود ما دوّنه المجهز: ${changes}.\n`
+      + `ثم تُفحص الفقرة من جديد فتعود بانتظار قرار اللجنة إن كان فيها خطأ${before.bidderSignedAt ? '، ويسقط تأشير توقيع المجهز إزاء التصحيح' : ''}.`
+    )) return;
+    const updatedRaw = [...activeBidder.items];
+    updatedRaw[index] = { ...restored, hasMathError: undefined, hasTextDiscrepancy: undefined };
+    const recalculation = calculateBOQMetrics(updatedRaw, currentProject.deviationThreshold);
+    saveProject(addAuditLog(
+      {
+        ...currentProject,
+        bidders: currentProject.bidders.map(b => b.id === activeBidder.id
+          ? { ...b, items: recalculation.items, totals: recalculation.totals } : b),
+        updatedAt: new Date().toISOString()
+      },
+      'إلغاء تصحيح اللجنة',
+      `أُلغي تصحيح اللجنة للفقرة رقم (${before.itemNo}) في عطاء (${activeBidder.name}): عاد ${changes}${before.bidderSignedAt ? '، وسقط معه تأشير توقيع المجهز إزاءه' : ''}، وأُعيد فحصها`,
+      { itemNo: before.itemNo, bidderId: activeBidder.id, oldValue: before.bidderTotal, newValue: restored.bidderTotal }
+    ));
+  };
+
   // تفقيط ناقص كلمة «آلاف» (readMissingThousands): تعتمد اللجنة التفقيط بعد إضافتها. الأرقام لا تتغير لأنها توافق
   // التفقيط المعدَّل أصلاً، وما كتبه المجهز يُحفظ في originalWrittenText دليلاً، فيبقى الخطأ مؤشراً في «واقع الحال»
   // ويعود إليه تصحيح القراءة. التصحيح قرار اللجنة ويُبلَّغ به المجهز (ضوابط رقم (4) خامساً/ب/3)
@@ -499,6 +532,13 @@ export function createItemHandlers(ctx: EditContext) {
   const handleDeleteItem = (index: number) => {
     if (blockedByOffer({ shared: true })) return;
     const targetItem = activeBidder.items[index];
+    if (!targetItem) return;
+    const fmt = (v?: number) => (v ?? 0).toLocaleString('en-US');
+    if (!window.confirm(
+      `حذف الفقرة رقم (${targetItem.itemNo}): ${targetItem.description}\n`
+      + `مبلغها التخميني: ${fmt(targetItem.estimatedTotal)}\n\n`
+      + `تُحذف من جدول الكلفة التخمينية ومن كل العطاءات (عددها ${currentProject.bidders.length}). هل تريد حذفها؟`
+    )) return;
 
     const updatedBidders = currentProject.bidders.map(b => {
       const updatedRaw = b.items.filter((_, i) => i !== index);
@@ -515,7 +555,9 @@ export function createItemHandlers(ctx: EditContext) {
     updatedProj = addAuditLog(
       updatedProj,
       'حذف فقرة (من جدول كافة المجهزين)',
-      `تم حذف الفقرة رقم (${targetItem?.itemNo})`
+      `تم حذف الفقرة رقم (${targetItem.itemNo}) «${targetItem.description}» — الكمية (${fmt(targetItem.quantity)})، ومبلغها التخميني (${fmt(targetItem.estimatedTotal)})`
+        + `، ومبالغها في العطاءات: ${currentProject.bidders.map(b => `${b.name} (${fmt(b.items[index]?.bidderTotal)})`).join('؛ ')}`,
+      { itemNo: targetItem.itemNo }
     );
 
     saveProject(updatedProj);
@@ -564,7 +606,7 @@ export function createItemHandlers(ctx: EditContext) {
   };
 
   return {
-    handleUpdateItemFields, handleUpdateItem, handleCorrectReading, handleReadingFromPaper, handleAcceptAsReading, handleConfirmReadCheck, handleAdoptTafqeetThousands,
+    handleUpdateItemFields, handleUpdateItem, handleCorrectReading, handleReadingFromPaper, handleAcceptAsReading, handleConfirmReadCheck, handleAdoptTafqeetThousands, handleCancelCommitteeCorrection,
     handleUpdateStatedTotal, handleMarkUnreasonable, handleMarkBidderSigned, handleAddItem, handleDeleteItem,
     handleDuplicateItem, handleClearBidderPrices, handleExportBidderAudit, applyPageBreaks
   };

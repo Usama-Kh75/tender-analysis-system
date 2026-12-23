@@ -235,7 +235,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
         </div>
       )}
       {!validity && missing > 0 && (
-        <p className="no-print print:hidden mb-3 text-[11px] text-slate-500">لم تُدخل نفاذية {missing === 1 ? 'عطاء واحد' : `${missing} عطاءات`} (زر «بيانات العطاء» في تبويب العطاءات)</p>
+        <p className="no-print print:hidden mb-3 text-[11px] text-slate-500">لم تُدخل نفاذية {missing === 1 ? 'عطاء واحد' : `${missing} عطاءات`} (زر «بيانات العطاء» في تبويب «العطاءات والتدقيق»)</p>
       )}
 
       {/* Middle Row: Project Title (Editable) */}
