@@ -9,7 +9,7 @@ export interface UndoNotice {
   canUndo: boolean;
 }
 
-const HIDE_AFTER_MS = 10_000;
+const HIDE_AFTER_S = 10;
 
 // مفتاحه معرّف القيد فيبدأ العدّ من جديد مع كل إجراء. يتوقف العدّ ما دام المؤشر أو التركيز على الشريط
 const Toast: React.FC<{ notice: UndoNotice; onUndo: () => void; onClose: () => void }> = ({ notice, onUndo, onClose }) => {
@@ -18,8 +18,11 @@ const Toast: React.FC<{ notice: UndoNotice; onUndo: () => void; onClose: () => v
   const paused = hovered || focused;
   useEffect(() => {
     if (paused) return;
-    // نافذة مفتوحة تغطي الشريط (كحذف مجهز من «مقارنة المجهزين»): لا يختفي قبل أن يُرى
-    const timer = window.setInterval(() => { if (!document.querySelector('[aria-modal="true"]')) onClose(); }, HIDE_AFTER_MS);
+    // نافذة مفتوحة تغطي الشريط (كحذف مجهز من «مقارنة المجهزين»): تُعدّ الثواني التي يُرى فيها وحدها
+    let seen = 0;
+    const timer = window.setInterval(() => {
+      if (!document.querySelector('[aria-modal="true"]') && ++seen >= HIDE_AFTER_S) onClose();
+    }, 1000);
     return () => window.clearInterval(timer);
   }, [paused, onClose]);
   return (
