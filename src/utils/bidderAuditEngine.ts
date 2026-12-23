@@ -157,7 +157,7 @@ const rawNumberMap: { [key: string]: number } = {
   'ثمانون': 80, 'ثمانين': 80,
   'تسعون': 90, 'تسعين': 90,
   'مئة': 100, 'مئه': 100, 'مائة': 100, 'مائه': 100, 
-  'مئتان': 200, 'مائتان': 200, 'مئتين': 200, 'مائتين': 200, 'مئتا': 200, 'مائتا': 200,
+  'مئتان': 200, 'مائتان': 200, 'مئتين': 200, 'مائتين': 200, 'مئتا': 200, 'مائتا': 200, 'مئتي': 200, 'مائتي': 200,
   'ثلاثمئة': 300, 'ثلاثمائه': 300, 'ثلاثمائة': 300, 'ثلاثمئه': 300, 'ثلثمائة': 300, 'ثلثمئة': 300,
   'اربعمئة': 400, 'أربعمائة': 400, 'أربعمئة': 400, 'اربعمائة': 400,
   'خمسمئة': 500, 'خمسمائة': 500, 'خمسمئه': 500, 'خمسمائه': 500,
@@ -167,7 +167,7 @@ const rawNumberMap: { [key: string]: number } = {
   'تسعمئة': 900, 'تسعمائة': 900, 'تسعمئه': 900, 'تسعمائه': 900,
   'الف': 1000, 'ألف': 1000, 'الفان': 2000, 'ألفان': 2000, 'الفين': 2000, 'ألفين': 2000,
   'ملايين': 1000000, 'مليون': 1000000, 'مليونان': 2000000, 'مليونين': 2000000,
-  'مليار': 1000000000, 'مليارات': 1000000000
+  'مليار': 1000000000, 'مليارات': 1000000000, 'ملياران': 2000000000, 'مليارين': 2000000000
 };
 
 // الأعداد المركبة (11 - 19)
@@ -217,7 +217,7 @@ const wordMatches = (token: string, pattern: RegExp) => {
 const isDinarWord = (token: string) => wordMatches(token, /^(دينار|دینار|دنانير)/);
 const isFilsWord = (token: string) => wordMatches(token, /^(فلس|فلوس)/);
 
-const GROUP_RESET_WORDS = /^(الف|الفا|الاف|الافا|الفان|الفين|مليون|مليونا|مليونان|مليونين|ملايين|مليار|مليارا|مليارات)$/;
+const GROUP_RESET_WORDS = /^(الف|الفا|الاف|الافا|الفان|الفين|مليون|مليونا|مليونان|مليونين|ملايين|مليار|مليارا|ملياران|مليارين|مليارات)$/;
 
 // موضع المئة الثانية داخل المجموعة الواحدة (دون الألف)، فالعدد الصحيح لا يحمل مئتين في مجموعته،
 // وما بعدها فلوس. -1 إن لم توجد
@@ -254,13 +254,23 @@ const splitDinarsAndFils = (tokens: string[]): { dinars: string[]; fils: string[
   return cut > 0 ? { dinars: tokens.slice(0, cut), fils: tokens.slice(cut) } : { dinars: tokens, fils: [] };
 };
 
+// المثنى المضاف «مليونا دينار» و«وألفا دينار» اثنان لا واحد: حُذفت نونه للإضافة، فيشبه صيغة النصب «ألفاً». يُعرف بأن بعده
+// الدينار ولا عدد قبله («خمسة عشر ألفا دينار» نصب لا مثنى)
+const CONSTRUCT_DUAL = /^و?(الفا|مليونا|مليارا)$/;
+const expandConstructDuals = (tokens: string[]): string[] => tokens.map((t, i) => {
+  const n = normalizeArabicWord(t);
+  if (!CONSTRUCT_DUAL.test(n) || /ً/.test(t) || !tokens[i + 1] || !isDinarWord(tokens[i + 1])) return t;
+  const prev = i > 0 ? normalizeArabicWord(tokens[i - 1]) : '';
+  return n.startsWith('و') || i === 0 || stopWords.has(prev) ? `${n}ن` : t;
+});
+
 /**
  * دالة متقدمة لتحويل التفقيط المكتوب باللغة العربية إلى أرقام بدقة 100%
  */
 export const parseArabicTextToNumber = (text: string): number | null => {
   if (!text || typeof text !== 'string') return null;
 
-  const rawTokens = text.replace(/[،,]/g, ' ').trim().split(/\s+/).filter(t => t.length > 0);
+  const rawTokens = expandConstructDuals(text.replace(/[،,]/g, ' ').trim().split(/\s+/).filter(t => t.length > 0));
   const { dinars, fils } = splitDinarsAndFils(rawTokens);
   if (fils.length > 0) {
     const filsValue = sumArabicWords(fils);
@@ -341,6 +351,10 @@ const sumArabicWords = (rawTokens: string[]): number => {
       if (current === 0) current = 1;
       total += current * 1000000000;
       current = 0;
+    } else if (normMap[cleanNorm] >= 2000000) {
+      // «مليونان» و«ملياران» مجموعة تامة تُضاف إلى المجموع: كانت تبقى في الجاري فيضربها «ألف» بعدها («مليونان ومائتان وخمسون
+      // ألف» = 2,000,250,000). «ألفان» تبقى في الجاري لأن «ألفا مليون» صيغة تُضرب
+      total += normMap[cleanNorm];
     } else if (normMap[cleanNorm] !== undefined) {
       current += normMap[cleanNorm];
     } else if (normMap[normW] !== undefined) {
