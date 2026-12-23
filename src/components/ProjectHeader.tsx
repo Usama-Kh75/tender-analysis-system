@@ -79,7 +79,7 @@ const TitleEditor: React.FC<{ title: string; onRename: (t: string) => void; onDi
   if (!editing) {
     return (
       <div className="flex items-start gap-2">
-        <h1 className="min-w-0 break-words text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{title}</h1>
+        <h1 className="min-w-0 break-words text-lg sm:text-xl font-black text-slate-900 tracking-tight">{title}</h1>
         <button
           ref={editButton}
           type="button"
@@ -95,7 +95,7 @@ const TitleEditor: React.FC<{ title: string; onRename: (t: string) => void; onDi
   }
   return (
     <div className="no-print print:hidden" onKeyDown={(e) => { if (e.key === 'Escape') cancel(); }}>
-      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           type="text"
           value={draft}
@@ -125,61 +125,44 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
   const validity = validityAlert(currentProject, localDate());
   const missing = validity ? 0 : validityMissing(currentProject);
   const [legalOpen, setLegalOpen] = useState(false);
+  const announcement = announcementLabel(currentProject.announcementNo);
+  const contract = contractTypeInfo(currentProject.contractType);
+  const budget = budgetTypeInfo(currentProject.budgetType);
+  const bidCounts = bidCountsLabel(currentProject);
+  // بيانات القراءة: سطر هادئ واحد، وما نقص منه يبقى مميزاً
+  const facts: { key: string; node: React.ReactNode }[] = [
+    // يميّز إعلانات الطلبية الواحدة
+    { key: 'announcement', node: announcement ? announcement : <span className="text-slate-500">الإعلان: غير محدد</span> },
+    ...(currentProject.entityName ? [{ key: 'entity', node: currentProject.entityName }] : []),
+    {
+      key: 'contract',
+      node: contract ? `نوع العقد: ${contract.label}` : (
+        <span title="نوع العقد يحدد معايير المفاضلة في التوصية (ضوابط رقم 5)" className="font-bold text-amber-800">⚠️ نوع العقد: غير محدد</span>
+      )
+    },
+    {
+      key: 'budget',
+      node: budget ? `نوع الموازنة: ${budget.label}` : (
+        <span title="نوع الموازنة يحدد صلاحية قبول العطاء الزائد على الكلفة التخمينية (ضوابط رقم 2 رابعاً)" className="text-slate-500">نوع الموازنة: غير محدد</span>
+      )
+    },
+    // أسلوب الدعوة والجهة المستفيدة: ما أُدخل فقط، وصياغته من tenderDetailParts (الإعلان والأعداد لها مكانها)
+    ...tenderDetailParts(currentProject, { withCounts: false, withAnnouncement: false }).map(part => ({ key: part, node: part })),
+    ...(bidCounts ? [{ key: 'bidCounts', node: bidCounts }] : []),
+    { key: 'updated', node: `آخر تحديث: ${displayDate(currentProject.updatedAt)}` }
+  ];
   return (
-    <div className="bg-white rounded-3xl p-4 sm:p-6 border border-slate-200 shadow-xs mb-6">
-      
-      {/* Top Meta Bar */}
-      <div className="flex items-center justify-between gap-4 mb-3 pb-3 border-b border-slate-100 flex-wrap">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black px-3 py-1 rounded-full font-mono shadow-2xs">
-            {currentProject.referenceNumber || "رقم الطلبية: غير محدد"}
-          </span>
-          {/* يميّز إعلانات الطلبية الواحدة */}
-          {announcementLabel(currentProject.announcementNo) ? (
-            <span className="bg-amber-50 text-amber-900 text-xs font-bold px-3.5 py-1 rounded-full border border-amber-200">
-              {announcementLabel(currentProject.announcementNo)}
-            </span>
-          ) : (
-            <span className="bg-slate-50 text-slate-500 text-xs font-bold px-3.5 py-1 rounded-full border border-slate-200">
-              الإعلان: غير محدد
-            </span>
-          )}
-          {currentProject.entityName && (
-            <span className="bg-slate-100 text-slate-800 text-xs font-bold px-3.5 py-1 rounded-full border border-slate-200">
-              {currentProject.entityName}
-            </span>
-          )}
-          {contractTypeInfo(currentProject.contractType) ? (
-            <span className="bg-indigo-50 text-indigo-900 text-xs font-bold px-3.5 py-1 rounded-full border border-indigo-200">
-              نوع العقد: {contractTypeInfo(currentProject.contractType)!.label}
-            </span>
-          ) : (
-            <span
-              title="نوع العقد يحدد معايير المفاضلة في التوصية (ضوابط رقم 5)"
-              className="bg-amber-50 text-amber-800 text-xs font-bold px-3.5 py-1 rounded-full border border-amber-200"
-            >
-              ⚠️ نوع العقد: غير محدد
-            </span>
-          )}
-          {budgetTypeInfo(currentProject.budgetType) ? (
-            <span className="bg-teal-50 text-teal-900 text-xs font-bold px-3.5 py-1 rounded-full border border-teal-200">
-              نوع الموازنة: {budgetTypeInfo(currentProject.budgetType)!.label}
-            </span>
-          ) : (
-            <span
-              title="نوع الموازنة يحدد صلاحية قبول العطاء الزائد على الكلفة التخمينية (ضوابط رقم 2 رابعاً)"
-              className="bg-slate-50 text-slate-500 text-xs font-bold px-3.5 py-1 rounded-full border border-slate-200"
-            >
-              نوع الموازنة: غير محدد
-            </span>
-          )}
-          {/* أسلوب الدعوة والجهة المستفيدة: ما أُدخل فقط، وصياغته من tenderDetailParts (الإعلان والأعداد لها مكانها) */}
-          {tenderDetailParts(currentProject, { withCounts: false, withAnnouncement: false }).map(part => (
-            <span key={part} className="bg-slate-50 text-slate-800 text-xs font-bold px-3.5 py-1 rounded-full border border-slate-200">{part}</span>
-          ))}
-          {bidCountsLabel(currentProject) && (
-            <span className="bg-slate-50 text-slate-800 text-xs font-bold px-3.5 py-1 rounded-full border border-slate-200">{bidCountsLabel(currentProject)}</span>
-          )}
+    <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200 shadow-xs mb-4">
+
+      {/* الصف الأول: رقم الطلبية، ثم العنوان (يُعدَّل من هنا)، ثم الموقف والإعدادات */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="max-w-full break-words bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black px-3 py-1 rounded-full font-mono shadow-2xs">
+          {currentProject.referenceNumber || "رقم الطلبية: غير محدد"}
+        </span>
+        <div className="flex-1 min-w-0 basis-60">
+          <TitleEditor key={currentProject.id} title={currentProject.title} onRename={onRenameTitle} onDirtyChange={onTitleDirtyChange} />
+        </div>
+        <div className="ms-auto flex flex-wrap items-center gap-2">
           {/* زر الموقف: آخر مدخل في statusLog (الأخير في المصفوفة لا الأحدث تاريخاً)، يظهر دائماً ويفتح السجل في نافذة */}
           <button
             type="button"
@@ -203,17 +186,24 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
             إعدادات المناقصة
           </button>
         </div>
-
-        <div className="text-xs text-slate-500 font-semibold">
-          تاريخ آخر تحديث: {displayDate(currentProject.updatedAt)}
-        </div>
       </div>
+
+      {/* الصف الثاني: بيانات المناقصة للقراءة */}
+      <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
+        {facts.map(({ key, node }, i) => (
+          <React.Fragment key={key}>
+            {i > 0 && <span aria-hidden="true"> · </span>}
+            {i > 0 && <span className="sr-only">، </span>}
+            <span>{node}</span>
+          </React.Fragment>
+        ))}
+      </p>
 
       {/* نفاذية العطاءات: تنبيه عرض فقط، لا يُطبع ولا يدخل المحضر */}
       {validity && (
         <div
           role="status"
-          className={`no-print print:hidden mb-3 rounded-xl border px-3 py-2 text-xs font-bold ${validity.level === 'warn' ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}
+          className={`no-print print:hidden mt-2 rounded-xl border px-3 py-1.5 text-xs font-bold ${validity.level === 'warn' ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}
         >
           <span aria-hidden="true">⏳ </span>{validity.text}{' '}
           <button
@@ -235,21 +225,14 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
         </div>
       )}
       {!validity && missing > 0 && (
-        <p className="no-print print:hidden mb-3 text-[11px] text-slate-500">لم تُدخل نفاذية {missing === 1 ? 'عطاء واحد' : `${missing} عطاءات`} (زر «بيانات العطاء» في تبويب «العطاءات والتدقيق»)</p>
+        <p className="no-print print:hidden mt-1 text-[11px] text-slate-500">لم تُدخل نفاذية {missing === 1 ? 'عطاء واحد' : `${missing} عطاءات`} (زر «بيانات العطاء» في تبويب «العطاءات والتدقيق»)</p>
       )}
 
-      {/* Middle Row: Project Title (Editable) */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-        <div className="flex-1 min-w-0 sm:min-w-[280px]">
-          <TitleEditor key={currentProject.id} title={currentProject.title} onRename={onRenameTitle} onDirtyChange={onTitleDirtyChange} />
-        </div>
-      </div>
-
-      {/* تبويبات المراحل: بطاقات تحت العنوان مباشرة، وحال كل مرحلة مستنتجة (stageStates) */}
+      {/* تبويبات المراحل: بطاقات تحت بيانات المناقصة، وحال كل مرحلة مستنتجة (stageStates) */}
       <div
         role="tablist"
         aria-label="مراحل المناقصة"
-        className="mt-4 grid grid-cols-3 gap-2.5"
+        className="mt-2.5 grid grid-cols-3 gap-2.5"
         onKeyDown={(e) => {
           // اتجاه RTL: السهم الأيسر = التالي بصرياً
           const i = TABS.findIndex(t => t.id === activeTab);
@@ -277,7 +260,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               aria-selected={on}
               tabIndex={on ? 0 : -1}
               onClick={() => onSelectTab(id)}
-              className={`@container relative overflow-hidden rounded-xl px-3.5 pt-3.5 pb-2.5 min-h-[76px] min-w-0 text-start transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+              className={`@container relative overflow-hidden rounded-xl px-3 pt-2.5 pb-1 min-w-0 text-start transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
                 on ? 'bg-white border border-transparent ring-2 ring-blue-600 shadow-md' : 'bg-slate-50 border border-slate-200 hover:bg-white hover:border-slate-300'
               }`}
             >

@@ -54,7 +54,7 @@ const StatedTotalBar: React.FC<{
   const diff = statedTotal ? afterAudit - statedTotal : 0;
 
   return (
-    <div className="mt-3 bg-white rounded-xl border border-slate-200 shadow-xs px-4 py-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+    <div className="border-t border-slate-200 px-3 py-1.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
       <span className="font-bold text-slate-500">المبلغ قبل التصحيح الحسابي وبعده:</span>
 
       <span className="flex items-center gap-1.5">
@@ -131,7 +131,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
   // يبقى تحته مشطوباً فيظهر سبب التوزين. البطاقات الأخرى لا يغيّرها العرض (مجموعه = مبلغ العطاء عند الاعتماد)
   const partial = offer ?? totals;
   const offerNote = (submitted: string) => offer && (
-    <div className="text-[11px] text-slate-500 mt-0.5">
+    <div className="text-[11px] text-slate-500">
       <div>{offer.status === 'adopted' ? 'في العرض الموزون المعتمد' : 'في العرض الموزون (قيد الإعداد)'}</div>
       <div title="العطاء كما قُدّم قبل العرض الموزون">
         كما قُدّم: <span className="line-through whitespace-nowrap">{submitted}</span>
@@ -141,106 +141,108 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
   // قبل إدخال الكلفة التخمينية كل الانحرافات صفر، وكانت البطاقات تعرضها خضراء «ضمن الحد المقبول»
   // و«لا يوجد انحرافات حادة» قبل أي مقارنة ممكنة: تُعرض «—» محايدة بدلها
   const noEstimate = !(totals.totalEstimatedAmount > 0);
-  const pendingNote = <div className="text-[11px] text-slate-400 mt-1">بانتظار الكلفة التخمينية</div>;
-  const neutralCard = 'bg-white border-slate-200 text-slate-900';
+  const pendingNote = <div className="text-[11px] text-slate-400">بانتظار الكلفة التخمينية</div>;
+  const neutralCard = 'bg-white text-slate-900';
+  const cell = 'px-3 py-2 min-w-0 leading-tight';
 
   // المبالغ الكبيرة (مئات المليارات شائعة في المناقصات) كانت تخرج عن حدود البطاقة:
   // يصغر الخط مع طول الرقم، ويُكسر داخل البطاقة إن طال أكثر بدل أن يتجاوزها
   const amountSize = (value: number) => {
     const len = formatNumber(value).length;
-    return len <= 14 ? 'text-lg' : len <= 18 ? 'text-base' : 'text-sm';
+    return len <= 14 ? 'text-base' : len <= 18 ? 'text-sm' : 'text-xs';
   };
 
   return (
-    <div className="mb-6">
-    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
+    <div className="mb-4 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+    {/* الفواصل الرفيعة هي خلفية الشبكة من خلال gap-px، فتصح في RTL وعند الالتفاف */}
+    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px bg-slate-200">
 
       {/* 1. إجمالي التخميني */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs flex flex-col justify-between hover:border-slate-300 transition min-w-0">
-        <div className="flex items-center justify-between text-slate-500 mb-1">
-          <span className="text-xs font-semibold">إجمالي الكلفة التخمينية</span>
-          <Calculator className="w-4 h-4 text-blue-600" />
+      <div className={`${cell} bg-white`}>
+        <div className="flex items-center justify-between gap-1 text-slate-500">
+          <span className="text-[11px] font-semibold">إجمالي الكلفة التخمينية</span>
+          <Calculator className="w-3.5 h-3.5 shrink-0 text-blue-600" aria-hidden="true" />
         </div>
         <div className={`${amountSize(totals.totalEstimatedAmount)} font-black text-slate-900 tracking-tight`}>
           <span className="break-all">{formatNumber(totals.totalEstimatedAmount)}</span>
           <span className="text-[11px] font-normal text-slate-500 mr-1 whitespace-nowrap">{currency}</span>
         </div>
-        <div className="text-[11px] text-slate-500 mt-1">الأساس المرجعي للجنة</div>
+        <div className="text-[11px] text-slate-500">الأساس المرجعي للجنة</div>
       </div>
 
       {/* 2. إجمالي المجهز */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs flex flex-col justify-between hover:border-slate-300 transition min-w-0">
-        <div className="flex items-center justify-between text-slate-500 mb-1">
-          <span className="text-xs font-semibold">إجمالي مبلغ المجهز</span>
-          <Layers className="w-4 h-4 text-indigo-600" />
+      <div className={`${cell} bg-white`}>
+        <div className="flex items-center justify-between gap-1 text-slate-500">
+          <span className="text-[11px] font-semibold">إجمالي مبلغ المجهز</span>
+          <Layers className="w-3.5 h-3.5 shrink-0 text-indigo-600" aria-hidden="true" />
         </div>
         <div className={`${amountSize(totals.totalBidderAmount)} font-black text-slate-900 tracking-tight`}>
           <span className="break-all">{formatNumber(totals.totalBidderAmount)}</span>
           <span className="text-[11px] font-normal text-slate-500 mr-1 whitespace-nowrap">{currency}</span>
         </div>
         {noEstimate ? pendingNote : (
-          <div className="text-[11px] text-slate-500 mt-1 break-all">
+          <div className="text-[11px] text-slate-500 break-all">
             فرق: {formatCurrency(totals.overallDiffAmount, currency)}
           </div>
         )}
       </div>
 
       {/* 3. النسبة السعرية */}
-      <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs flex flex-col justify-between hover:border-slate-300 transition min-w-0">
-        <div className="flex items-center justify-between text-slate-500 mb-1">
-          <span className="text-xs font-semibold">النسبة السعرية للمجهز</span>
-          <Scale className="w-4 h-4 text-purple-600" />
+      <div className={`${cell} bg-white`}>
+        <div className="flex items-center justify-between gap-1 text-slate-500">
+          <span className="text-[11px] font-semibold">النسبة السعرية للمجهز</span>
+          <Scale className="w-3.5 h-3.5 shrink-0 text-purple-600" aria-hidden="true" />
         </div>
-        <div className={`text-lg font-black tracking-tight ${noEstimate ? 'text-slate-400' : 'text-purple-700'}`}>
+        <div className={`text-base font-black tracking-tight ${noEstimate ? 'text-slate-400' : 'text-purple-700'}`}>
           {noEstimate ? '—' : totals.overallPriceRatio.toFixed(4)}
         </div>
         {noEstimate ? pendingNote : (
-          <div className="text-[11px] text-slate-500 mt-1">
+          <div className="text-[11px] text-slate-500">
             (مجموع المجهز / التخميني)
           </div>
         )}
       </div>
 
       {/* 4. الانحراف الكلي */}
-      <div className={`rounded-xl p-4 border shadow-xs flex flex-col justify-between transition ${
+      <div className={`${cell} ${
         noEstimate
           ? neutralCard
           : isHighTotalDeviation
-          ? 'bg-rose-50/70 border-rose-200 text-rose-900'
-          : 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+          ? 'bg-rose-50 text-rose-900'
+          : 'bg-emerald-50 text-emerald-900'
       }`}>
-        <div className="flex items-center justify-between mb-1 opacity-90">
-          <span className="text-xs font-bold">الانحراف الكلي</span>
+        <div className="flex items-center justify-between gap-1 opacity-90">
+          <span className="text-[11px] font-bold">الانحراف الكلي</span>
           {noEstimate ? null : totals.totalDeviationPercent >= 0 ? (
-            <TrendingUp className={`w-4 h-4 ${isHighTotalDeviation ? 'text-rose-600' : 'text-emerald-600'}`} />
+            <TrendingUp aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${isHighTotalDeviation ? 'text-rose-600' : 'text-emerald-600'}`} />
           ) : (
-            <TrendingDown className={`w-4 h-4 ${isHighTotalDeviation ? 'text-rose-600' : 'text-emerald-600'}`} />
+            <TrendingDown aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${isHighTotalDeviation ? 'text-rose-600' : 'text-emerald-600'}`} />
           )}
         </div>
-        <div className={`text-lg font-black tracking-tight ${
+        <div className={`text-base font-black tracking-tight ${
           noEstimate ? 'text-slate-400' : isHighTotalDeviation ? 'text-rose-700' : 'text-emerald-700'
         }`}>
           {noEstimate ? '—' : formatPercent(totals.totalDeviationPercent, 2, exclusionThreshold)}
         </div>
         {noEstimate ? pendingNote : (
-          <div className="text-[11px] font-medium opacity-80 mt-1">
+          <div className="text-[11px] font-medium opacity-80">
             {isHighTotalDeviation ? 'يتجاوز الحد المسموح' : 'ضمن الحد المقبول'}
           </div>
         )}
       </div>
 
       {/* 5. الانحراف الجزئي (مؤشر استرشادي فقط - لا حد قانوني معتمد له) */}
-      <div className="rounded-xl p-4 border shadow-xs flex flex-col justify-between transition bg-white border-slate-200 text-slate-900">
-        <div className="flex items-center justify-between text-slate-500 mb-1">
-          <span className="text-xs font-semibold">الانحراف الجزئي</span>
-          <Percent className="w-4 h-4 text-amber-600" />
+      <div className={`${cell} bg-white text-slate-900`}>
+        <div className="flex items-center justify-between gap-1 text-slate-500">
+          <span className="text-[11px] font-semibold">الانحراف الجزئي</span>
+          <Percent className="w-3.5 h-3.5 shrink-0 text-amber-600" aria-hidden="true" />
         </div>
-        <div className={`text-lg font-black tracking-tight ${noEstimate ? 'text-slate-400' : 'text-slate-800'}`}>
+        <div className={`text-base font-black tracking-tight ${noEstimate ? 'text-slate-400' : 'text-slate-800'}`}>
           {noEstimate ? '—' : `${partial.partialDeviationPercent.toFixed(2)}%`}
         </div>
         {noEstimate ? pendingNote : (
           <div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-[11px] text-slate-500">
               مجموع المنحرف: {formatNumber(partial.deviatedItemsSum)}
             </div>
             {offerNote(`${totals.partialDeviationPercent.toFixed(2)}%`)}
@@ -249,29 +251,29 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
       </div>
 
       {/* 6. الفقرات المنحرفة */}
-      <div className={`rounded-xl p-4 border shadow-xs flex flex-col justify-between transition ${
+      <div className={`${cell} ${
         noEstimate
           ? neutralCard
           : partial.deviatedItemsCount > 0
-          ? 'bg-rose-50/50 border-rose-200'
-          : 'bg-emerald-50/50 border-emerald-200'
+          ? 'bg-rose-50'
+          : 'bg-emerald-50'
       }`}>
-        <div className="flex items-center justify-between mb-1">
-          <span className="text-xs font-semibold text-slate-600">الفقرات المنحرفة &gt; {deviationThreshold}%</span>
+        <div className="flex items-center justify-between gap-1">
+          <span className="text-[11px] font-semibold text-slate-600">الفقرات المنحرفة &gt; {deviationThreshold}%</span>
           {noEstimate ? null : partial.deviatedItemsCount > 0 ? (
-            <AlertTriangle className="w-4 h-4 text-rose-600" />
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-600" aria-hidden="true" />
           ) : (
-            <CheckCircle className="w-4 h-4 text-emerald-600" />
+            <CheckCircle className="w-3.5 h-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
           )}
         </div>
-        <div className={`text-lg font-black tracking-tight ${
+        <div className={`text-base font-black tracking-tight ${
           noEstimate ? 'text-slate-400' : partial.deviatedItemsCount > 0 ? 'text-rose-700' : 'text-emerald-700'
         }`}>
           {noEstimate ? '—' : itemsCountText(partial.deviatedItemsCount)}
         </div>
         {noEstimate ? pendingNote : (
           <div>
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-[11px] text-slate-500">
               {partial.deviatedItemsCount === 0 ? 'لا يوجد انحرافات حادة' : !offer && unpricedItems > 0 ? `منها ${unpricedCountText(unpricedItems)}` : 'تتطلب مراجعة وتدقيق'}
             </div>
             {offerNote(`${totals.deviatedItemsCount} فقرة`)}

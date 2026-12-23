@@ -225,7 +225,7 @@ test('stageStep: خطوة التبويب المفتوح وحده', () => {
   const study = stageStep(allIn(), 'study')!;
   assert.equal(study.kind, 'award');
   assert.deepEqual(study.actions, []);
-  assert.equal(study.text, 'الخطوة التالية: دراسة العطاءات ومقارنتها، ثم اختيار العطاء الفائز بزر «اختيار للترسية» في جدول «قرار اللجنة»');
+  assert.equal(study.text, 'الخطوة التالية: دراسة العطاءات ومقارنتها، ثم اختيار العطاء الفائز بزر «اختيار للترسية» في جدول «مقارنة العطاءات وقرار اللجنة»');
   assert.equal(stageStep({ ...allIn(), receivedBidsCount: 4 }, 'study')!.text, study.text);
   // بعد اختيار الفائز: سطر ختام وزر إلى المحضر
   const studyDone = stageStep(chosen(allIn()), 'study')!;

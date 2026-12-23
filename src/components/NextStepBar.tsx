@@ -25,7 +25,7 @@ export const NextStepBar: React.FC<NextStepBarProps> = ({ project, onGo, activeT
     ? 'bg-amber-700 hover:bg-amber-800 text-white'
     : 'bg-slate-700 hover:bg-slate-800 text-white';
   const actions = step.actions;
-  const className = `mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border px-3 py-2 text-xs ${tone}`;
+  const className = `mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border px-3 py-1.5 text-xs ${tone}`;
   const content = (
     <>
       <span className="font-bold min-w-0 grow basis-60">{step.text}</span>

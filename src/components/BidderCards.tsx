@@ -93,15 +93,8 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
 
   return (
     <>
-    <p
-      className={`mb-2 inline-block text-xs font-black rounded-full px-3 py-1 border ${
-        complete ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-50 text-slate-700 border-slate-300'
-      }`}
-    >
-      {counterText}
-    </p>
     <BidCountGapCard key={project.id} project={project} onAdd={onAdd} onAddExcluded={onAddExcluded} onOpenSettings={onOpenSettings} onDirtyChange={onGapDirtyChange} />
-    <div className="mb-4 bg-white rounded-2xl border border-slate-200 px-3 py-2">
+    <div className="mb-3 bg-white rounded-2xl border border-slate-200 px-3 py-2">
       {/* flex-wrap: على الهاتف تنزل أزرار النفاذية والمبادرات وإضافة مجهز إلى سطر ثانٍ بدل أن يفيض الصف جانباً */}
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="bidder-select" className="text-sm font-black text-slate-700 shrink-0">المجهز:</label>
@@ -200,8 +193,10 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
           + مجهز
         </button>
       </div>
+      {/* سطر الملخص يُرسم دائماً ليبقى عدّاد العطاءات ظاهراً */}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
       {active && activeState && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <>
           <span className="font-bold text-slate-800">
             {hasBidAmounts(active)
               ? <><bdi className="font-mono">{formatNumber(active.totals.totalBidderAmount)}</bdi> <span className="text-slate-500 text-xs">{project.currency}</span></>
@@ -234,8 +229,16 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
           {active.status === 'disqualified' && (
             <span className="text-[10px] font-black text-rose-800 bg-rose-50 border border-rose-300 rounded-full px-1.5">مستبعد</span>
           )}
-        </div>
+        </>
       )}
+        <p
+          className={`ms-auto text-xs font-black rounded-full px-3 py-0.5 border ${
+            complete ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-50 text-slate-700 border-slate-300'
+          }`}
+        >
+          {counterText}
+        </p>
+      </div>
     </div>
     </>
   );

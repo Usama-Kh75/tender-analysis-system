@@ -220,7 +220,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
       ) : (rec.kind === 'award' || rec.kind === 'tie') ? (
         <div className="bg-slate-50 rounded-3xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-3 no-print">
           <div className="text-sm font-bold text-slate-700">
-            لم تختر اللجنة العطاء الفائز بعد: اختره من جدول «قرار اللجنة» في «الدراسة والتوصية»
+            لم تختر اللجنة العطاء الفائز بعد: اختره من جدول «مقارنة العطاءات وقرار اللجنة» في «الدراسة والتوصية»
           </div>
           <button
             type="button"
