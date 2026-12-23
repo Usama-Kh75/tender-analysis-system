@@ -182,7 +182,7 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
 
           {readCheck && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">
-              تنبيه: {itemsCountText(readCheck.count)} اختلفت قراءتاها ولم تُطابَق بالورقة بعد في العطاءات غير المستبعدة بقرار اللجنة. لا يمنع هذا الاختيار، لكن طابقها قبل اعتماد الترسية.
+              تنبيه: {itemsCountText(readCheck.count)} اختلفت قراءتاها ولم تُطابَق بالورقة بعد في العطاءات غير المستبعدة بقرار اللجنة، ومنها المتجاوز حد الانحراف. لا يمنع هذا الاختيار، لكن طابقها قبل اعتماد الترسية.
             </div>
           )}
         </div>

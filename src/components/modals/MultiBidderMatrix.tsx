@@ -82,7 +82,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
-                مقارنة العطاءات مع الكلفة التخمينية، وترتيب الأفضلية وتحديد التوصية
+                مقارنة العطاءات مع الكلفة التخمينية، وحالة كل عطاء
               </p>
             </div>
           </div>
@@ -95,11 +95,13 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
         {/* Content Area */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50">
           
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-slate-800 text-sm">
-              جدول المقارنة وترتيب العطاءات:
-              <span className="block text-xs font-semibold text-slate-500 mt-0.5">اختيار العطاء للترسية من «الدراسة والتوصية» بزر «اختيار للترسية»، بعد فحص موانعها.</span>
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 className="font-bold text-slate-800 text-sm">
+                جدول المقارنة وترتيب العطاءات:
+              </h3>
+              <p className="text-xs font-semibold text-slate-500 mt-0.5">اختيار العطاء للترسية من «الدراسة والتوصية» بزر «اختيار للترسية»، بعد فحص موانعها.</p>
+            </div>
 
             {!showAddForm ? (
               <button
@@ -110,7 +112,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                 إضافة مجهز جديد
               </button>
             ) : (
-              <form onSubmit={handleAdd} className="flex items-center gap-2">
+              <form onSubmit={handleAdd} className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   placeholder="اسم المجهز / الشركة..."
