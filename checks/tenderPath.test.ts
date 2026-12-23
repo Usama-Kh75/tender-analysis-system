@@ -337,7 +337,13 @@ test('لا عطاء مؤهل بعد التحليل: لا تُطلب ترسية،
     const report = stageStep(p, 'report')!;
     assert.equal(report.kind, 'report');
     assert.deepEqual(report.actions, []);
-    const sent = { ...p, statusLog: log('readvertise') };
+    // «إعادة إعلان» ينهي المحضر حين تكون التوصية إعادة إعلان وحدها، لا رفع الموضوع للتفاوض
+    const reannounced = { ...p, statusLog: log('readvertise') };
+    const referral = says === 'اللجنة المركزية';
+    assert.equal(stageStates(reannounced).report, referral ? 'current' : 'done');
+    assert.equal(nextStep(reannounced) === null, !referral);
+    assert.equal(analysisPath(reannounced).every(s => s.steps.slice(-1)[0].state === 'done'), !referral);
+    const sent = { ...p, statusLog: log(referral ? 'audit' : 'readvertise') };
     assert.equal(stageStates(sent).report, 'done');
     assert.equal(stageStep(sent, 'report'), null);
     assert.ok(analysisPath(sent).every(s => s.steps.slice(-1)[0].state === 'done'));

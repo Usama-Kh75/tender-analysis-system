@@ -137,7 +137,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
     {
       key: 'contract',
       node: contract ? `نوع العقد: ${contract.label}` : (
-        <span title="نوع العقد يحدد معايير المفاضلة في التوصية (ضوابط رقم 5)" className="font-bold text-amber-800">⚠️ نوع العقد: غير محدد</span>
+        <span title="نوع العقد يحدد معايير المفاضلة في التوصية (ضوابط رقم 5)" className="font-bold text-amber-800"><span aria-hidden="true">⚠️ </span>نوع العقد: غير محدد</span>
       )
     },
     {
@@ -256,7 +256,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               type="button"
               role="tab"
               id={`tab-${id}`}
-              aria-controls={`tabpanel-${id}`}
+              aria-controls={on ? `tabpanel-${id}` : undefined}
               aria-selected={on}
               tabIndex={on ? 0 : -1}
               onClick={() => onSelectTab(id)}
@@ -277,7 +277,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
                   {look.mark}<span className="hidden @min-[15rem]:inline">{look.text}</span>
                 </span>
               </span>
-              <span className="block mt-0.5 text-[11px] font-medium text-slate-600 truncate">{question}</span>
+              <span className="hidden @min-[10rem]:block mt-0.5 text-[11px] font-medium text-slate-600 truncate">{question}</span>
               <span className="sr-only">، {look.text}{id === 'bids' && pendingAudit > 0 ? `، ${itemsWithErrorsText(pendingAudit)}` : ''}</span>
             </button>
           );

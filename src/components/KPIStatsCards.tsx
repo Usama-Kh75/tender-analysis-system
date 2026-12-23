@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   TrendingUp, 
   TrendingDown, 
@@ -10,7 +10,7 @@ import {
   Scale
 } from 'lucide-react';
 import { TenderTotals } from '../types/tender';
-import { formatNumber, formatPercent, formatCurrency, parseArabicNumber } from '../utils/calculations';
+import { formatNumber, formatPercent, parseArabicNumber } from '../utils/calculations';
 import { itemsCountText, unpricedCountText } from '../utils/arabicCount';
 
 interface KPIStatsCardsProps {
@@ -51,6 +51,15 @@ const StatedTotalBar: React.FC<{
     if (draft !== null) onChange(parseArabicNumber(draft));
     setDraft(null);
   };
+  // بعد الإنهاء بلوحة المفاتيح وحدها يعود التركيز إلى الزر (لا عند النقر خارج الحقل)
+  const editButton = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (draft === null && refocus.current) {
+      refocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [draft]);
   const diff = statedTotal ? afterAudit - statedTotal : 0;
 
   return (
@@ -69,8 +78,9 @@ const StatedTotalBar: React.FC<{
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commit}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') commit();
-              if (e.key === 'Escape') setDraft(null);
+              // preventDefault: كي لا يضغط Enter نفسه الزرَّ بعد انتقال التركيز إليه
+              if (e.key === 'Enter') { e.preventDefault(); refocus.current = true; commit(); }
+              if (e.key === 'Escape') { refocus.current = true; setDraft(null); }
             }}
             placeholder="الإجمالي كما كتبه المجهز"
             aria-label="المبلغ الإجمالي المدون في العطاء"
@@ -79,10 +89,11 @@ const StatedTotalBar: React.FC<{
         ) : statedTotal ? (
           <span className="font-mono font-black text-slate-900">{formatNumber(statedTotal)}</span>
         ) : (
-          <span className="text-slate-400">لم يُسجَّل</span>
+          <span className="text-slate-500">لم يُسجَّل</span>
         )}
         {draft === null && (
           <button
+            ref={editButton}
             onClick={() => setDraft(statedTotal ? String(statedTotal) : '')}
             className="text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-lg cursor-pointer"
           >
@@ -130,7 +141,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
   // بطاقتا الانحراف الجزئي والفقرات المنحرفة تتبعان العرض الموزون كما يتبعه الجدول، ورقم العطاء كما قُدّم
   // يبقى تحته مشطوباً فيظهر سبب التوزين. البطاقات الأخرى لا يغيّرها العرض (مجموعه = مبلغ العطاء عند الاعتماد)
   const partial = offer ?? totals;
-  const offerNote = (submitted: string) => offer && (
+  const offerNote = (submitted: React.ReactNode) => offer && (
     <div className="text-[11px] text-slate-500">
       <div>{offer.status === 'adopted' ? 'في العرض الموزون المعتمد' : 'في العرض الموزون (قيد الإعداد)'}</div>
       <div title="العطاء كما قُدّم قبل العرض الموزون">
@@ -141,7 +152,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
   // قبل إدخال الكلفة التخمينية كل الانحرافات صفر، وكانت البطاقات تعرضها خضراء «ضمن الحد المقبول»
   // و«لا يوجد انحرافات حادة» قبل أي مقارنة ممكنة: تُعرض «—» محايدة بدلها
   const noEstimate = !(totals.totalEstimatedAmount > 0);
-  const pendingNote = <div className="text-[11px] text-slate-400">بانتظار الكلفة التخمينية</div>;
+  const pendingNote = <div className="text-[11px] text-slate-500">بانتظار الكلفة التخمينية</div>;
   const neutralCard = 'bg-white text-slate-900';
   const cell = 'px-3 py-2 min-w-0 leading-tight';
 
@@ -149,7 +160,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
   // يصغر الخط مع طول الرقم، ويُكسر داخل البطاقة إن طال أكثر بدل أن يتجاوزها
   const amountSize = (value: number) => {
     const len = formatNumber(value).length;
-    return len <= 14 ? 'text-base' : len <= 18 ? 'text-sm' : 'text-xs';
+    return len <= 14 ? 'text-base' : len <= 17 ? 'text-xs min-[360px]:text-sm' : 'text-xs';
   };
 
   return (
@@ -181,8 +192,8 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
           <span className="text-[11px] font-normal text-slate-500 mr-1 whitespace-nowrap">{currency}</span>
         </div>
         {noEstimate ? pendingNote : (
-          <div className="text-[11px] text-slate-500 break-all">
-            فرق: {formatCurrency(totals.overallDiffAmount, currency)}
+          <div className="text-[11px] text-slate-500">
+            فرق: <bdi dir="ltr" className="whitespace-nowrap">{formatNumber(totals.overallDiffAmount)}</bdi> {currency}
           </div>
         )}
       </div>
@@ -193,7 +204,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
           <span className="text-[11px] font-semibold">النسبة السعرية للمجهز</span>
           <Scale className="w-3.5 h-3.5 shrink-0 text-purple-600" aria-hidden="true" />
         </div>
-        <div className={`text-base font-black tracking-tight ${noEstimate ? 'text-slate-400' : 'text-purple-700'}`}>
+        <div className={`text-base font-black tracking-tight ${noEstimate ? 'text-slate-500' : 'text-purple-700'}`}>
           {noEstimate ? '—' : totals.overallPriceRatio.toFixed(4)}
         </div>
         {noEstimate ? pendingNote : (
@@ -220,9 +231,9 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
           )}
         </div>
         <div className={`text-base font-black tracking-tight ${
-          noEstimate ? 'text-slate-400' : isHighTotalDeviation ? 'text-rose-700' : 'text-emerald-700'
+          noEstimate ? 'text-slate-500' : isHighTotalDeviation ? 'text-rose-700' : 'text-emerald-700'
         }`}>
-          {noEstimate ? '—' : formatPercent(totals.totalDeviationPercent, 2, exclusionThreshold)}
+          {noEstimate ? '—' : <bdi dir="ltr">{formatPercent(totals.totalDeviationPercent, 2, exclusionThreshold)}</bdi>}
         </div>
         {noEstimate ? pendingNote : (
           <div className="text-[11px] font-medium opacity-80">
@@ -237,15 +248,15 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
           <span className="text-[11px] font-semibold">الانحراف الجزئي</span>
           <Percent className="w-3.5 h-3.5 shrink-0 text-amber-600" aria-hidden="true" />
         </div>
-        <div className={`text-base font-black tracking-tight ${noEstimate ? 'text-slate-400' : 'text-slate-800'}`}>
-          {noEstimate ? '—' : `${partial.partialDeviationPercent.toFixed(2)}%`}
+        <div className={`text-base font-black tracking-tight ${noEstimate ? 'text-slate-500' : 'text-slate-800'}`}>
+          {noEstimate ? '—' : <bdi dir="ltr">{partial.partialDeviationPercent.toFixed(2)}%</bdi>}
         </div>
         {noEstimate ? pendingNote : (
           <div>
             <div className="text-[11px] text-slate-500">
               مجموع المنحرف: {formatNumber(partial.deviatedItemsSum)}
             </div>
-            {offerNote(`${totals.partialDeviationPercent.toFixed(2)}%`)}
+            {offerNote(<bdi dir="ltr">{totals.partialDeviationPercent.toFixed(2)}%</bdi>)}
           </div>
         )}
       </div>
@@ -267,7 +278,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
           )}
         </div>
         <div className={`text-base font-black tracking-tight ${
-          noEstimate ? 'text-slate-400' : partial.deviatedItemsCount > 0 ? 'text-rose-700' : 'text-emerald-700'
+          noEstimate ? 'text-slate-500' : partial.deviatedItemsCount > 0 ? 'text-rose-700' : 'text-emerald-700'
         }`}>
           {noEstimate ? '—' : itemsCountText(partial.deviatedItemsCount)}
         </div>
@@ -276,7 +287,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
             <div className="text-[11px] text-slate-500">
               {partial.deviatedItemsCount === 0 ? 'لا يوجد انحرافات حادة' : !offer && unpricedItems > 0 ? `منها ${unpricedCountText(unpricedItems)}` : 'تتطلب مراجعة وتدقيق'}
             </div>
-            {offerNote(`${totals.deviatedItemsCount} فقرة`)}
+            {offerNote(itemsCountText(totals.deviatedItemsCount))}
           </div>
         )}
       </div>

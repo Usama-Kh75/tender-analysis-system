@@ -230,10 +230,10 @@ export const StudyView: React.FC<StudyViewProps> = ({
 
       {/* جدول المقارنة وقرار اللجنة */}
       <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-2 items-center justify-between">
           <div className="flex items-center gap-2">
-            <FileCheck className="w-5 h-5 text-indigo-600" />
-            <h3 className="font-black text-slate-900 text-sm sm:text-base">
+            <FileCheck className="w-5 h-5 text-indigo-600 shrink-0" />
+            <h3 id="study-compare-heading" className="font-black text-slate-900 text-sm sm:text-base">
               مقارنة العطاءات وقرار اللجنة
             </h3>
           </div>
@@ -242,20 +242,23 @@ export const StudyView: React.FC<StudyViewProps> = ({
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs sm:text-sm text-right border-collapse">
+        <div className="overflow-x-auto scroll-pl-[104px] sm:scroll-pl-[128px]">
+          <table aria-labelledby="study-compare-heading" className="w-full text-xs sm:text-sm text-right border-collapse">
             <thead className="bg-slate-900 text-slate-100 uppercase text-xs font-black select-none">
               <tr>
-                <th className="p-2.5 text-center w-12 border-l border-slate-800">التسلسل</th>
-                <th className="p-2.5 min-w-[160px] border-l border-slate-800">اسم الشركة / المقاول</th>
-                <th className="p-2.5 text-center w-32 border-l border-slate-800 text-indigo-300">مبلغ العرض المقدم</th>
-                <th className="p-2.5 text-center w-24 border-l border-slate-800">الانحراف الكلي %</th>
-                <th className="p-2.5 text-center w-28 border-l border-slate-800">الانحراف الجزئي %</th>
-                <th className="p-2.5 text-center w-20 border-l border-slate-800 text-purple-200">النسبة السعرية</th>
-                <th className="p-2.5 text-center w-24 border-l border-slate-800">التدقيق</th>
-                <th className="p-2.5 text-center w-40 border-l border-slate-800">الموقف التجاري والرقابي</th>
-                <th className={`p-2.5 min-w-[200px] ${noEstimate ? '' : 'border-l border-slate-800'}`}>أسباب القبول أو الاستبعاد</th>
-                {!noEstimate && <th className="p-2.5 text-center min-w-[128px] sticky left-0 z-10 bg-slate-900">قرار اللجنة</th>}
+                <th scope="col" className="p-2.5 max-sm:px-1.5 text-center w-12 max-sm:w-8 border-l border-slate-800">
+                  <span aria-hidden="true" className="sm:hidden">ت</span>
+                  <span className="max-sm:sr-only">التسلسل</span>
+                </th>
+                <th scope="col" className="p-2.5 min-w-[160px] border-l border-slate-800">اسم الشركة / المقاول</th>
+                <th scope="col" className="p-2.5 text-center w-32 border-l border-slate-800 text-indigo-300">مبلغ العرض المقدم</th>
+                <th scope="col" className="p-2.5 text-center w-24 border-l border-slate-800">الانحراف الكلي %</th>
+                <th scope="col" className="p-2.5 text-center w-28 border-l border-slate-800">الانحراف الجزئي %</th>
+                <th scope="col" className="p-2.5 text-center w-20 border-l border-slate-800 text-purple-200">النسبة السعرية</th>
+                <th scope="col" className="p-2.5 text-center w-24 border-l border-slate-800">التدقيق</th>
+                <th scope="col" className="p-2.5 text-center w-40 border-l border-slate-800">الموقف التجاري والرقابي</th>
+                <th scope="col" className={`p-2.5 min-w-[200px] ${noEstimate ? '' : 'border-l border-slate-800'}`}>أسباب القبول أو الاستبعاد</th>
+                {!noEstimate && <th scope="col" className="p-2.5 max-sm:px-1.5 text-center min-w-[104px] sm:min-w-[128px] sticky left-0 z-10 bg-slate-900 shadow-[1px_0_0_var(--color-slate-800)]">قرار اللجنة</th>}
               </tr>
             </thead>
 
@@ -271,6 +274,8 @@ export const StudyView: React.FC<StudyViewProps> = ({
                   : isRec
                   ? 'bg-[color-mix(in_srgb,var(--color-emerald-50)_40%,white)]'
                   : 'bg-white';
+                // الاختيار من التوصية لا من status: قد تحمل بيانات قديمة أكثر من 'recommended' أو 'awarded'
+                const chosen = rec.chosenByCommittee && rec.primary?.id === bidder.id;
 
                 return (
                   <tr
@@ -284,7 +289,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                     }`}
                   >
                     {/* التسلسل */}
-                    <td className="p-2.5 text-center font-black text-slate-700 border-l border-slate-200 bg-slate-50">
+                    <td className="p-2.5 max-sm:px-1.5 max-sm:w-8 text-center font-black text-slate-700 border-l border-slate-200 bg-slate-50">
                       {idx + 1}
                     </td>
 
@@ -314,7 +319,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                     <td className="p-2.5 text-center font-black text-slate-900 border-l border-slate-200 text-sm">
                       {formatNumber(bidder.totals.totalBidderAmount)}
                       {!noEstimate && (
-                        <div className={`text-[11px] font-bold ${bidder.diff > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        <div className={`text-[11px] font-bold ${bidder.diff > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
                           <span dir="ltr">{bidder.diff > 0 ? '+' : ''}{formatNumber(bidder.diff)}</span> {project.currency}
                         </div>
                       )}
@@ -322,7 +327,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
 
                     {/* الانحراف الكلي والجزئي والنسبة السعرية: «—» قبل الكلفة التخمينية بدل أصفار توحي بالمطابقة */}
                     {noEstimate ? (
-                      <td colSpan={3} className="p-2.5 text-center border-l border-slate-200 text-xs font-bold text-slate-400">
+                      <td colSpan={3} className="p-2.5 text-center border-l border-slate-200 text-xs font-bold text-slate-500">
                         — بانتظار الكلفة التخمينية —
                       </td>
                     ) : (<>
@@ -407,27 +412,28 @@ export const StudyView: React.FC<StudyViewProps> = ({
 
                     {/* قرار اللجنة: كل ترسية عبر chooseAward وحدها */}
                     {!noEstimate && (
-                      <td className={`p-2.5 text-center sticky left-0 z-10 transition shadow-[1px_0_0_var(--color-slate-200)] group-hover:bg-[color-mix(in_srgb,var(--color-blue-50)_40%,white)] ${stickyBg}`}>
+                      <td className={`p-2.5 max-sm:px-1.5 text-center sticky left-0 z-10 transition shadow-[1px_0_0_var(--color-slate-200)] group-hover:bg-[color-mix(in_srgb,var(--color-blue-50)_40%,white)] ${stickyBg}`}>
                         {isEligible(bidder) ? (
                           <button
                             type="button"
-                            aria-pressed={bidder.status === 'recommended'}
-                            aria-label={bidder.status === 'recommended' ? `${bidder.name}: مُوصى به` : `اختيار ${bidder.name} للترسية`}
+                            aria-pressed={chosen}
+                            aria-disabled={chosen || undefined}
+                            aria-label={chosen ? `${bidder.name}: مُوصى به` : `اختيار ${bidder.name} للترسية`}
                             onClick={() => {
-                              if (bidder.status === 'recommended') return;
+                              if (chosen) return;
                               chooseAward(bidder.id);
                             }}
-                            className={`w-full text-xs font-black px-3 py-1.5 rounded-xl transition cursor-pointer ${
-                              bidder.status === 'recommended'
-                                ? 'bg-emerald-600 text-white shadow-xs'
-                                : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
+                            className={`w-full text-xs font-black px-3 max-sm:px-1.5 py-1.5 rounded-xl transition ${
+                              chosen
+                                ? 'cursor-default bg-emerald-700 text-white shadow-xs'
+                                : 'cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300'
                             }`}
                           >
-                            {bidder.status === 'recommended' ? '★ مُوصى به' : 'اختيار للترسية'}
+                            {chosen ? '★ مُوصى به' : 'اختيار للترسية'}
                           </button>
                         ) : (
                           <>
-                            <span aria-hidden="true" className="text-slate-400 font-black">—</span>
+                            <span aria-hidden="true" className="text-slate-500 font-black">—</span>
                             <span className="sr-only">لا يُختار: مستبعد</span>
                           </>
                         )}
@@ -442,7 +448,9 @@ export const StudyView: React.FC<StudyViewProps> = ({
 
         {!noEstimate && !sortedBidders.some(isEligible) && (
           <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 text-xs font-bold text-slate-500">
-            لا عطاء مؤهل للترسية في هذه المناقصة
+            {tenderPath(project).noWinner === null
+              ? 'لا عطاء مؤهل للترسية حتى الآن، فالتدقيق أو إدخال العطاءات لم يكتمل'
+              : 'لا عطاء مؤهل للترسية في هذه المناقصة'}
           </div>
         )}
 
@@ -588,12 +596,13 @@ export const StudyView: React.FC<StudyViewProps> = ({
             </div>
           </div>
 
-          {rec.kind === 'award' && rec.primary && rec.primary.status !== 'recommended' && (
+          {rec.kind === 'award' && rec.primary && !rec.chosenByCommittee && (
             <button
               onClick={() => chooseAward(rec.primary!.id)}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-5 py-2.5 rounded-xl shadow-md transition transform active:scale-95 cursor-pointer"
+              aria-label={`اختيار ${rec.primary.name} للترسية`}
+              className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black px-5 py-2.5 rounded-xl shadow-md transition transform active:scale-95 cursor-pointer"
             >
-              اعتماد الترسية على هذا العطاء
+              اختيار للترسية
             </button>
           )}
         </div>

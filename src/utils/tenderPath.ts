@@ -18,8 +18,11 @@ export const reportLeftCommittee = (p: TenderProject): boolean => {
   return !!s && REPORT_DONE_STAGES.has(s as StatusStage);
 };
 
-/** مناقصة بلا فائز (لم ترد عطاءات، أو لا عطاء مؤهلاً بعد التحليل): محضرها منتهٍ حين يكون آخر موقف «إعادة إعلان» أو أي موقف خروج من اللجنة */
+/** توصيتها إعادة إعلان (لم ترد عطاءات أو لا عطاء مؤهلاً): محضرها منتهٍ حين يكون آخر موقف «إعادة إعلان» أو أي موقف خروج من اللجنة */
 export const noBidsReportDone = (p: TenderProject): boolean => currentStatus(p)?.stage === 'readvertise' || reportLeftCommittee(p);
+
+/** مناقصة بلا فائز بعد التحليل: «إعادة إعلان» ينهي محضرها حين تكون التوصية إعادة إعلان، لا رفع الموضوع للتفاوض */
+export const noWinnerReportDone = (p: TenderProject): boolean => buildRecommendation(p).kind === 'retender' ? noBidsReportDone(p) : reportLeftCommittee(p);
 
 export type BidderAuditState = { kind: 'empty' } | { kind: 'pending'; count: number } | { kind: 'done' };
 
@@ -101,7 +104,7 @@ export function stageStates(p: TenderProject): Record<StageId, StageState> {
   const done: Record<StageId, boolean> = {
     bids: path.hasEstimate && path.bids.registered > 0 && (path.bids.entered === path.bids.registered || path.award !== null) && path.audit.pending === 0,
     study: path.award !== null || path.noWinner !== null,
-    report: path.award !== null ? reportLeftCommittee(p) : path.noWinner !== null && noBidsReportDone(p)
+    report: path.award !== null ? reportLeftCommittee(p) : path.noWinner !== null && noWinnerReportDone(p)
   };
   let seenCurrent = false;
   const out = {} as Record<StageId, StageState>;
@@ -243,7 +246,7 @@ export function nextStep(p: TenderProject): NextStep | null {
   }
   const statusVerb = (p.statusLog?.length ?? 0) > 0 ? 'تحديث' : 'تسجيل';
   if (path.noWinner) {
-    if (noBidsReportDone(p)) return null;
+    if (noWinnerReportDone(p)) return null;
     return {
       kind: 'report',
       text: `${path.noWinner}. الخطوة التالية: معاينة المحضر وطباعته من الشريط أدناه، ثم ${statusVerb} الموقف عند إرساله من شارة الموقف أعلاه أو «كشف الموقف»`,

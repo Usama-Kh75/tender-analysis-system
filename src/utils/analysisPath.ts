@@ -3,7 +3,7 @@
 import type { AuditLogEntry, TenderProject } from '../types/tender';
 import { localDate } from './localDate';
 import { liveLogs } from './bidderAuditEngine';
-import { tenderPath, noBidsReportDone, reportLeftCommittee } from './tenderPath';
+import { tenderPath, noBidsReportDone, noWinnerReportDone, reportLeftCommittee } from './tenderPath';
 import { singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 
 export type PathState = 'done' | 'current' | 'pending';
@@ -88,7 +88,7 @@ export function analysisPath(p: TenderProject): PathStage[] {
           actor: path.noWinner ? 'النظام' : 'اللجنة',
           date: path.award ? logDate(logs, /تحديث حالة العطاء/) : undefined
         },
-        { text: 'معاينة المحضر وطباعته', ok: path.award ? reportLeftCommittee(p) : !!path.noWinner && noBidsReportDone(p), actor: 'اللجنة' }
+        { text: 'معاينة المحضر وطباعته', ok: path.award ? reportLeftCommittee(p) : !!path.noWinner && noWinnerReportDone(p), actor: 'اللجنة' }
       ]
     }
   ];

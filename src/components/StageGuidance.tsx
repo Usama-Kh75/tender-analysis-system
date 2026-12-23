@@ -60,7 +60,7 @@ const Body: React.FC<{ project: TenderProject; tab: string; open: boolean; onTog
         <>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {heading}
-            {!open && <span className="min-w-0 flex-1 basis-40 truncate font-semibold">{items[0].ruling}</span>}
+            {!open && <span className="order-last sm:order-none min-w-0 flex-1 basis-full sm:basis-40 leading-relaxed font-semibold">{items[0].ruling}</span>}
             <button
               type="button"
               aria-expanded={open}
@@ -68,7 +68,7 @@ const Body: React.FC<{ project: TenderProject; tab: string; open: boolean; onTog
               onClick={onToggle}
               className={`ms-auto shrink-0 font-bold text-indigo-800 underline cursor-pointer rounded ${focus}`}
             >
-              {open ? 'إخفاء' : 'عرض الكل'}
+              {open ? 'إخفاء القائمة' : 'عرض الكل'}
             </button>
           </div>
           <ul id="stage-guidance-list" hidden={!open} className="mt-1.5 space-y-1.5 list-disc ps-5 marker:text-indigo-700">
