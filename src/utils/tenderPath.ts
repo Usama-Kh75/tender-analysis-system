@@ -18,7 +18,7 @@ export const reportLeftCommittee = (p: TenderProject): boolean => {
   return !!s && REPORT_DONE_STAGES.has(s as StatusStage);
 };
 
-/** مناقصة لم ترد فيها عطاءات: محضرها منتهٍ حين يكون آخر موقف «إعادة إعلان» أو أي موقف خروج من اللجنة */
+/** مناقصة بلا فائز (لم ترد عطاءات، أو لا عطاء مؤهلاً بعد التحليل): محضرها منتهٍ حين يكون آخر موقف «إعادة إعلان» أو أي موقف خروج من اللجنة */
 export const noBidsReportDone = (p: TenderProject): boolean => currentStatus(p)?.stage === 'readvertise' || reportLeftCommittee(p);
 
 export type BidderAuditState = { kind: 'empty' } | { kind: 'pending'; count: number } | { kind: 'done' };
@@ -45,7 +45,17 @@ export interface TenderPath {
   audit: { pending: number; firstBidderId: string | null };
   /** من اختارته اللجنة للترسية، وnull قبل اختيارها */
   award: { name: string } | null;
+  /** اكتمل الإدخال والتدقيق ولا عطاء يُختار: صياغة التوصية (رفع الموضوع أو إعادة الإعلان)، وإلا null */
+  noWinner: string | null;
 }
+
+/** التوصية حين لا عطاء مؤهل، بصياغة بطاقة التوصية في «الدراسة والتوصية» */
+const noWinnerText = (p: TenderProject, kind: string): string | null =>
+  kind === 'referral' ? 'لا عطاء ضمن الحدود المقبولة، والتوصية برفع الموضوع إلى اللجنة المركزية للنظر في التفاوض'
+  : kind === 'retender' ? `لا عطاء مؤهل، والتوصية ${isThirdOrLaterAnnouncement(p)
+    ? 'بإلغاء المناقصة وإعادة الإعلان عنها في السنة التقويمية اللاحقة'
+    : 'بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان'}`
+  : null;
 
 export function tenderPath(p: TenderProject): TenderPath {
   // العطاء الواحد في الإعلان الأول لا يُكشف سعره: مبالغه المخزَّنة إن وُجدت لا تُعدّ في الإدخال ولا التدقيق
@@ -55,8 +65,10 @@ export function tenderPath(p: TenderProject): TenderPath {
   const pendingBidders = auditable.filter(b => pendingCount(b) > 0);
   const rec = buildRecommendation(p);
   const excludedBefore = excludedBeforeAnalysisCount(p);
+  const hasEstimate = !hasNoEstimate(p);
+  const complete = hasEstimate && pendingBidders.length === 0 && withAmounts.length > 0 && withAmounts.length === p.bidders.length - excludedBefore;
   return {
-    hasEstimate: !hasNoEstimate(p),
+    hasEstimate,
     bids: {
       entered: withAmounts.length,
       registered: p.bidders.length - excludedBefore,
@@ -67,7 +79,8 @@ export function tenderPath(p: TenderProject): TenderPath {
       pending: auditable.reduce((n, b) => n + pendingCount(b), 0),
       firstBidderId: pendingBidders[0]?.id ?? null
     },
-    award: rec.chosenByCommittee && rec.primary ? { name: rec.primary.name } : null
+    award: rec.chosenByCommittee && rec.primary ? { name: rec.primary.name } : null,
+    noWinner: complete ? noWinnerText(p, rec.kind) : null
   };
 }
 
@@ -76,7 +89,7 @@ export type StageState = 'done' | 'current' | 'upcoming';
 const STAGE_ORDER: StageId[] = ['bids', 'study', 'report'];
 
 /** حال مراحل التبويبات الثلاثة، مستنتجة ولا تُخزَّن. كل مرحلة مكتملة بشرطها هي:
- *  الأولى بالكلفة التخمينية ومبالغ كل الشركات المسجّلة وبلا فقرات معلّقة (وبعد اختيار الترسية لا يمنع مجهز بلا مبالغ اكتمالها، لأن اللجنة قررت دونه)، والثانية باختيار الترسية،
+ *  الأولى بالكلفة التخمينية ومبالغ كل الشركات المسجّلة وبلا فقرات معلّقة (وبعد اختيار الترسية لا يمنع مجهز بلا مبالغ اكتمالها، لأن اللجنة قررت دونه)، والثانية باختيار الترسية (أو بتوصية بلا فائز حين لا عطاء مؤهل)،
  *  والثالثة بخروج الطلبية من اللجنة بعد الاختيار (آخر موقف: التدقيق أو المراجعة أو الإحالة أو العقود). وأول مرحلة غير مكتملة «قيد العمل»، وما بعدها من غير المكتمل «لم تبدأ» */
 export function stageStates(p: TenderProject): Record<StageId, StageState> {
   if (withoutAnalysis(p)) {
@@ -87,8 +100,8 @@ export function stageStates(p: TenderProject): Record<StageId, StageState> {
   const path = tenderPath(p);
   const done: Record<StageId, boolean> = {
     bids: path.hasEstimate && path.bids.registered > 0 && (path.bids.entered === path.bids.registered || path.award !== null) && path.audit.pending === 0,
-    study: path.award !== null,
-    report: path.award !== null && reportLeftCommittee(p)
+    study: path.award !== null || path.noWinner !== null,
+    report: path.award !== null ? reportLeftCommittee(p) : path.noWinner !== null && noBidsReportDone(p)
   };
   let seenCurrent = false;
   const out = {} as Record<StageId, StageState>;
@@ -149,11 +162,11 @@ export function stageStep(p: TenderProject, tab?: string, activeBidderId?: strin
     };
   }
   if (tab === 'study' && !firstStage) {
-    const { award } = tenderPath(p);
-    if (award) {
+    const { award, noWinner } = tenderPath(p);
+    if (award || noWinner) {
       return {
         kind: 'stageDone',
-        text: `اكتملت مرحلة الدراسة والتوصية: اختارت اللجنة «${award.name}». المرحلة التالية: المحضر`,
+        text: `اكتملت مرحلة الدراسة والتوصية: ${award ? `اختارت اللجنة «${award.name}»` : noWinner}. المرحلة التالية: المحضر`,
         actions: [{ label: 'الانتقال إلى المحضر', target: 'report' }]
       };
     }
@@ -228,6 +241,15 @@ export function nextStep(p: TenderProject): NextStep | null {
       actions: [action]
     };
   }
+  const statusVerb = (p.statusLog?.length ?? 0) > 0 ? 'تحديث' : 'تسجيل';
+  if (path.noWinner) {
+    if (noBidsReportDone(p)) return null;
+    return {
+      kind: 'report',
+      text: `${path.noWinner}. الخطوة التالية: معاينة المحضر وطباعته من الشريط أدناه، ثم ${statusVerb} الموقف عند إرساله من شارة الموقف أعلاه أو «كشف الموقف»`,
+      actions: []
+    };
+  }
   if (!path.award) {
     return {
       kind: 'award',
@@ -240,10 +262,9 @@ export function nextStep(p: TenderProject): NextStep | null {
   }
   if (!reportLeftCommittee(p)) {
     // لا زر للموقف هنا (أسامة 2026-11-19): أول موقف يُسجَّل عند إنشاء المناقصة، وتحديثه من شارة الموقف أو «كشف الموقف»
-    const hasStatus = (p.statusLog?.length ?? 0) > 0;
     return {
       kind: 'report',
-      text: `اختارت اللجنة «${path.award.name}». الخطوة التالية: معاينة المحضر وطباعته من الشريط أدناه، ثم ${hasStatus ? 'تحديث' : 'تسجيل'} الموقف عند إرساله من شارة الموقف أعلاه أو «كشف الموقف»`,
+      text: `اختارت اللجنة «${path.award.name}». الخطوة التالية: معاينة المحضر وطباعته من الشريط أدناه، ثم ${statusVerb} الموقف عند إرساله من شارة الموقف أعلاه أو «كشف الموقف»`,
       actions: []
     };
   }

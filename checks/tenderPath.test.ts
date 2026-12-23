@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createNewTenderProject } from '../src/utils/storageService';
 import { calculateBOQMetrics } from '../src/utils/calculations';
+import { analysisPath } from '../src/utils/analysisPath';
 import { bidderAuditState, nextStep, stageStates, stageStep, tenderPath } from '../src/utils/tenderPath';
 import type { Bidder, BOQItem, StatusEntry, TenderProject } from '../src/types/tender';
 
@@ -318,4 +319,33 @@ test('مجهز بلا مبالغ بعد الاختيار مع فقرات معل�
   const p = chosen(withEmptyBidder());
   const pending = { ...p, bidders: p.bidders.map((b, i) => (i === 0 ? { ...b, items: b.items.map((it, j) => (j === 0 ? { ...it, hasMathError: true } : it)) } : b)) };
   assert.notEqual(stageStates(pending).bids, 'done');
+});
+
+test('لا عطاء مؤهل بعد التحليل: لا تُطلب ترسية، والمرحلة الثانية مكتملة بالتوصية', () => {
+  const base = setup();
+  const all = (total: number, extra: Partial<Bidder> = {}): TenderProject => ({
+    ...base, bidders: base.bidders.map(b => ({ ...bidder(b, [row('1', total), row('2', total)]), ...extra }))
+  });
+  const log = (stage: StatusEntry['stage']): StatusEntry[] => [{ id: 's', stage, recordedAt: '2026-12-01T00:00:00.000Z' } as StatusEntry];
+  for (const [p, says] of [[all(900, { status: 'disqualified' }), 'إعادة الإعلان'], [all(2000), 'اللجنة المركزية']] as const) {
+    assert.deepEqual(stageStates(p), { bids: 'done', study: 'done', report: 'current' });
+    const study = stageStep(p, 'study')!;
+    assert.equal(study.kind, 'stageDone');
+    assert.match(study.text, new RegExp(says));
+    assert.doesNotMatch(study.text, /اختيار للترسية/);
+    assert.deepEqual(study.actions.map(a => a.target), ['report']);
+    const report = stageStep(p, 'report')!;
+    assert.equal(report.kind, 'report');
+    assert.deepEqual(report.actions, []);
+    const sent = { ...p, statusLog: log('readvertise') };
+    assert.equal(stageStates(sent).report, 'done');
+    assert.equal(stageStep(sent, 'report'), null);
+    assert.ok(analysisPath(sent).every(s => s.steps.slice(-1)[0].state === 'done'));
+  }
+  // إدخال لم يكتمل أو خطأ معلّق: لا يُحكم بغياب الفائز بعد
+  const p = all(2000);
+  assert.equal(tenderPath({ ...p, bidders: [...p.bidders.slice(0, 2), bidder(p.bidders[2], [row('1', 0)])] }).noWinner, null);
+  assert.equal(tenderPath({ ...p, bidders: [p.bidders[0], bidder(p.bidders[1], [row('1', 2000)], [{ hasMathError: true }])] }).noWinner, null);
+  // عطاء مؤهل واحد يكفي
+  assert.equal(tenderPath(all(900)).noWinner, null);
 });

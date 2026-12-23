@@ -83,12 +83,12 @@ export function analysisPath(p: TenderProject): PathStage[] {
       drafts: [
         { text: 'ترتيب العطاءات', ok: hasBids && path.hasEstimate && path.audit.pending === 0, actor: 'النظام' },
         {
-          text: path.award ? `اختيار الإحالة (${path.award.name})` : 'اختيار الإحالة',
-          ok: !!path.award,
-          actor: 'اللجنة',
+          text: path.award ? `اختيار الإحالة (${path.award.name})` : path.noWinner ?? 'اختيار الإحالة',
+          ok: !!path.award || !!path.noWinner,
+          actor: path.noWinner ? 'النظام' : 'اللجنة',
           date: path.award ? logDate(logs, /تحديث حالة العطاء/) : undefined
         },
-        { text: 'معاينة المحضر وطباعته', ok: !!path.award && reportLeftCommittee(p), actor: 'اللجنة' }
+        { text: 'معاينة المحضر وطباعته', ok: path.award ? reportLeftCommittee(p) : !!path.noWinner && noBidsReportDone(p), actor: 'اللجنة' }
       ]
     }
   ];
