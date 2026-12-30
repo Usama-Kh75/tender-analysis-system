@@ -161,7 +161,7 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
                         {!bidMode && equal && (
                           <label className={`sm:col-span-4 flex flex-wrap items-center gap-1.5 text-xs font-bold ${it.source ? 'text-slate-700' : 'text-amber-900'}`}>
                             مصدر المبادرة (إلزامي)
-                            <select aria-label={`مصدر المبادرة ${idx + 1} لعطاء ${b.name}`} value={it.source}
+                            <select aria-required="true" aria-label={`مصدر المبادرة ${idx + 1} لعطاء ${b.name}`} value={it.source}
                               onChange={e => setItem(b.id, idx, { source: e.target.value as InitiativeSource })}
                               className="border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-900">
                               <option value="" disabled>اختر…</option>

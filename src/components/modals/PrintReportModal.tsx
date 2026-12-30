@@ -47,9 +47,10 @@ interface PrintReportModalProps {
 // كلمات الشرط: التوصية لا تُقيَّد بشروط (قرار أسامة 2026-10-23)، فيُسأل عنها إن لم تكن في صياغة النظام
 const CONDITION_WORDS = ['بشرط', 'شريطة', 'مشروط', 'شرط أن'];
 
-// النسبة ذات الإشارة تُعزل من اليسار إلى اليمين، وإلا طُبعت إشارتها على يمين الرقم أو علامة % على يساره
+// النسبة ذات الإشارة تُعزل من اليسار إلى اليمين، وإلا طُبعت إشارتها على يمين الرقم أو علامة % على يساره.
+// الشرطة بعد رقم أو % مدى («10-20%») لا إشارة، فلا يُقطع
 const signedLtr = (text: string): React.ReactNode =>
-  text.split(/([+-]\d[\d,.]*%)/).map((part, i) => i % 2 ? <bdi key={i} dir="ltr">{part}</bdi> : part);
+  text.split(/((?<![\d٠-٩.,%])[+-]\d[\d,.]*%)/).map((part, i) => i % 2 ? <bdi key={i} dir="ltr">{part}</bdi> : part);
 
 /** نص التوصية كما يصوغه النظام، بمقاطعه العريضة */
 const RecommendationBlocks: React.FC<{ blocks: RecommendationBlock[] }> = ({ blocks }) => (
@@ -501,7 +502,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                     <td className="border border-slate-300 p-2 text-center font-bold text-indigo-900">{formatNumber(item.bidderTotal)}</td>
                     {/* فقرة بلا مبلغ تخميني لا تُقيَّم: «—» بدل 0.00% و«متوازن» */}
                     <td className="border border-slate-300 p-2 text-center font-bold">
-                      {item.estimatedTotal > 0 ? `${item.deviationPercent > 0 ? '+' : ''}${item.deviationPercent.toFixed(2)}%` : '—'}
+                      {item.estimatedTotal > 0 ? signedLtr(`${item.deviationPercent > 0 ? '+' : ''}${item.deviationPercent.toFixed(2)}%`) : '—'}
                     </td>
                     <td className="border border-slate-300 p-2 text-center font-bold text-rose-800">
                       {item.deviatedAmount > 0 ? formatNumber(item.deviatedAmount) : '-'}
