@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
 import type { TenderProject } from '../types/tender';
 import { bidderAuditState, tenderPath, unpricedCount } from '../utils/tenderPath';
-import { hasBidAmounts } from '../utils/recommendation';
+import { buildRecommendation, hasBidAmounts } from '../utils/recommendation';
 import { errorsCountText, initiativesCountText, unpricedCountText } from '../utils/arabicCount';
 import { formatNumber } from '../utils/calculations';
 import { preferenceRecordOf } from '../utils/preferenceBasis';
@@ -84,9 +84,12 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
     const n = unpricedCount(b);
     return n > 0 ? ` · ${unpricedCountText(n)}` : '';
   };
+  // المختار للترسية من محرك التوصية لا من الحالة المخزنة: بيانات قديمة قد تحمل أكثر من «recommended»
+  const rec = buildRecommendation(project);
+  const isChosen = (b: TenderProject['bidders'][number]) => rec.chosenByCommittee && rec.primary?.id === b.id;
   const optionText = (b: TenderProject['bidders'][number]) => {
     const amount = hasBidAmounts(b) ? `${formatNumber(b.totals.totalBidderAmount)} ${project.currency}` : 'لم تُدخل أسعاره بعد';
-    return `${b.name}${b.status === 'disqualified' ? ' (مستبعد)' : ''} — ${amount} — ${stateText(b)}${unpricedSuffix(b)}${b.status === 'recommended' ? ' — ★ موصى بالترسية' : ''}`;
+    return `${b.name}${b.status === 'disqualified' ? ' (مستبعد)' : ''} — ${amount} — ${stateText(b)}${unpricedSuffix(b)}${isChosen(b) ? ' — ★ موصى بالترسية' : ''}`;
   };
   const active = project.bidders.find(b => b.id === activeBidderId);
   const activeState = active ? bidderAuditState(active) : null;
@@ -223,7 +226,7 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
               </span>
             );
           })()}
-          {active.status === 'recommended' && (
+          {isChosen(active) && (
             <span className="text-[10px] font-black text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-full px-1.5">★ موصى بالترسية</span>
           )}
           {active.status === 'disqualified' && (

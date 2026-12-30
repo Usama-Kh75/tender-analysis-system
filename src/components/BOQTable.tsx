@@ -17,7 +17,7 @@ import {
   Keyboard
 } from 'lucide-react';
 import { AuditLogEntry, BOQItem, TenderTotals, ReadingField } from '../types/tender';
-import { formatNumber, parseArabicNumber, toLatinDigits } from '../utils/calculations';
+import { formatNumber, formatPercent, parseArabicNumber, toLatinDigits } from '../utils/calculations';
 import type { UnitOutlier } from '../utils/unitOutliers';
 import { isOfferEdited, offerItemView } from '../utils/weightedOffer';
 
@@ -77,13 +77,14 @@ const AmountInput: React.FC<{ value: number; onChange: (v: number) => void; clas
 
 // وصف الفقرة: يظهر ملفوفاً حتى ثلاثة أسطر من أوله (كان سطراً واحداً مقصوصاً)، والنقر عليه يفتح
 // حقل تعديل يعرض النص كاملاً. dir="auto" يُظهر الوصف الإنجليزي من اليسار بترتيبه الصحيح
-const DescriptionCell: React.FC<{ value: string; onChange: (v: string) => void; readOnly?: boolean }> = ({ value, onChange, readOnly }) => {
+const DescriptionCell: React.FC<{ value: string; onChange: (v: string) => void; readOnly?: boolean; label: string }> = ({ value, onChange, readOnly, label }) => {
   const [editing, setEditing] = useState(false);
   if (editing && !readOnly) {
     return (
       <textarea
         autoFocus
         dir="auto"
+        aria-label={label}
         rows={4}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -95,8 +96,8 @@ const DescriptionCell: React.FC<{ value: string; onChange: (v: string) => void; 
   }
   return (
     <div
-      role="button"
-      tabIndex={0}
+      role={readOnly ? undefined : 'button'}
+      tabIndex={readOnly ? undefined : 0}
       dir="auto"
       title={value}
       onClick={() => { if (!readOnly) setEditing(true); }}
@@ -193,6 +194,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
   items,
   totals,
   unitOutliers = [],
+  currency = 'د.ع',
   deviationThreshold,
   bidderName,
   onUpdateItem,
@@ -290,6 +292,13 @@ export const BOQTable: React.FC<BOQTableProps> = ({
   // الفقرات بانتظار قرار اللجنة: خطأ ضرب أو خلاف تفقيط
   const pendingItems = items.filter(isPending);
   const correctedCount = items.filter(isCommitteeCorrected).length;
+  // تذييل «كما قدّمه المجهز»: عدد الفقرات التي في ورقته خطأ، ولو صحّحتها اللجنة بعد ذلك
+  const submittedErrors = asSub ? items.filter(i => {
+    const f = submittedFlags(i, unitLostOf(i, findAdoption(i, bidderId, auditLogs)));
+    return f.hasMathError || f.hasTextDiscrepancy;
+  }).length : 0;
+  const estimateSum = items.reduce((s, i) => s + i.estimatedTotal, 0);
+  const footerDeviation = ((items.reduce((s, i) => s + (locked ? i.offerTotal ?? i.bidderTotal : i.bidderTotal), 0) - estimateSum) / (estimateSum || 1)) * 100;
 
   // فلترة الأسطر. الأرقام المشرقية والإنجليزية سيّان في البحث: «24» تجد «كيك ٢٤ قطعة»
   const term = toLatinDigits(searchTerm.toLowerCase());
@@ -454,7 +463,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
       </div>
 
       {/* Main Table Container */}
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden xl:overflow-clip" id="boq-table-container">
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden xl:overflow-clip">
         
         {/* Table Toolbar
             على الشاشات العريضة (xl) يثبت تحت شريط الشركة، فيبقى البحث والمرشِّحات في متناول اليد أثناء التمرير
@@ -528,6 +537,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
             <input
               type="text"
               placeholder="بحث برقم أو وصف الفقرة..."
+              aria-label="بحث برقم الفقرة أو وصفها"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full bg-white border border-slate-300 rounded-xl pr-9 pl-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
@@ -689,6 +699,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                       <input
                         type="text"
                         value={item.itemNo}
+                        aria-label="رقم الفقرة"
                         readOnly={asSub}
                         title={asSub ? 'للقراءة فقط: كما قدّمه المجهز' : undefined}
                         onChange={(e) => onUpdateItem(actualIndex, 'itemNo', toLatinDigits(e.target.value))}
@@ -702,6 +713,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                         value={item.description}
                         onChange={(v) => onUpdateItem(actualIndex, 'description', v)}
                         readOnly={asSub}
+                        label={`وصف الفقرة ${item.itemNo}`}
                       />
                       {/* العرض العادي للمراجعة: شارة على الفقرة المؤشَّرة تفتح التدقيق عند الفقرة نفسها */}
                       {!auditMode && hasError && (
@@ -921,6 +933,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                           onClick={() => onDuplicateItem(actualIndex)}
                           className="p-1 text-slate-400 hover:text-indigo-600 rounded transition cursor-pointer"
                           title="تكرار الفقرة"
+                          aria-label={`تكرار الفقرة ${item.itemNo}`}
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -928,6 +941,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                           onClick={() => onDeleteItem(actualIndex)}
                           className="p-1 text-slate-400 hover:text-rose-600 rounded transition cursor-pointer"
                           title="حذف الفقرة"
+                          aria-label={`حذف الفقرة ${item.itemNo}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -950,19 +964,19 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                   -
                 </td>
                 <td className="p-3 text-center border-l border-slate-800 font-mono text-indigo-300 text-[11px] whitespace-nowrap">
-                  {(asSub ? submittedTotal(items) : locked ? items.reduce((s, i) => s + (i.offerTotal ?? i.bidderTotal), 0) : items.reduce((s, i) => s + i.bidderTotal, 0)).toLocaleString('en-US')} د.ع
+                  {(asSub ? submittedTotal(items) : locked ? items.reduce((s, i) => s + (i.offerTotal ?? i.bidderTotal), 0) : items.reduce((s, i) => s + i.bidderTotal, 0)).toLocaleString('en-US')} {currency}
                 </td>
                 {auditMode ? (
                   <td className="p-3 text-right text-amber-300">
-                    {pendingItems.length > 0 ? `⚠ (${pendingItems.length}) فقرة تحتاج مراجعة واعتماد تصحيح` : 'كافة الفقرات سليمة ✓'}
+                    {asSub ? (submittedErrors > 0 ? `⚠ (${submittedErrors}) فقرة فيها خطأ كما قدّمها المجهز` : 'لا أخطاء في ما قدّمه المجهز ✓') : pendingItems.length > 0 ? `⚠ (${pendingItems.length}) فقرة تحتاج مراجعة واعتماد تصحيح` : 'كافة الفقرات سليمة ✓'}
                   </td>
                 ) : (<>
                 <td className="p-3 text-center border-l border-slate-800 font-mono text-blue-300 text-[11px] whitespace-nowrap">
-                  {items.reduce((s, i) => s + i.estimatedTotal, 0).toLocaleString('en-US')} د.ع
+                  {estimateSum.toLocaleString('en-US')} {currency}
                 </td>
                 {hasEstimate && (
-                  <td className="p-3 text-center border-l border-slate-800 font-mono text-rose-300">
-                    {`${(((items.reduce((s, i) => s + (locked ? i.offerTotal ?? i.bidderTotal : i.bidderTotal), 0) - items.reduce((s, i) => s + i.estimatedTotal, 0)) / (items.reduce((s, i) => s + i.estimatedTotal, 0) || 1)) * 100).toFixed(2)}%`}
+                  <td className={`p-3 text-center border-l border-slate-800 font-mono ${footerDeviation > 0 ? 'text-rose-300' : footerDeviation < 0 ? 'text-emerald-300' : 'text-slate-300'}`}>
+                    <bdi dir="ltr">{formatPercent(footerDeviation, 2)}</bdi>
                   </td>
                 )}
                 <td colSpan={hasEstimate ? 3 : 1} className="p-3 text-center font-mono text-slate-400">
