@@ -7,6 +7,8 @@ import { hasCompletePreferenceRecord, initiativeState, isInitiativeSettled, pref
 import { openClarificationsOf } from './clarifications';
 import type { LegalKey } from './legalTexts';
 import { duplicateManagers, type DuplicateManagerGroup } from './duplicateManagers';
+import { repeatedAwards, type RepeatedAward } from './repeatedAwards';
+import { localDate } from './localDate';
 
 // موانع الترسية عند «اختيار للترسية»: دالة نقية، عرض فقط، لا تغيّر حساباً ولا ترتيباً (docs/superpowers/specs/2026-11-19-award-blockers-design.md)
 
@@ -38,7 +40,9 @@ export interface OpenClarificationsWarning { kind: 'openClarifications'; names: 
 export interface InitiativesWarning { kind: 'initiativesNotRequested'; names: string[] }
 /** المادة (10)/أولاً/ي: مدير مفوض في أكثر من عطاء؛ النظام لا يستبعد، فهو تنبيه لا مانع */
 export interface DuplicateManagerWarning { kind: 'duplicateManager'; groups: DuplicateManagerGroup[] }
-export type Warning = ReadCheckWarning | OpenClarificationsWarning | InitiativesWarning | DuplicateManagerWarning;
+/** ضوابط رقم (5) أولاً/5: اختيرت الشركة في طلبيات أخرى محفوظة؛ تنبيه لا مانع */
+export interface RepeatedAwardWarning { kind: 'repeatedAward'; name: string; result: RepeatedAward }
+export type Warning = ReadCheckWarning | OpenClarificationsWarning | InitiativesWarning | DuplicateManagerWarning | RepeatedAwardWarning;
 
 export interface AwardBlockers { blocks: Blocker[]; justify: Justification[]; warnings: Warning[] }
 
@@ -48,7 +52,7 @@ const pendingErrorRows = (b: Bidder): number =>
 const readCheckRows = (b: Bidder): number =>
   b.items.filter(i => i.readCheck && !i.unpriced && !isCommitteeCorrected(i)).length;
 
-export function awardBlockers(project: TenderProject, bidderId: string): AwardBlockers {
+export function awardBlockers(project: TenderProject, bidderId: string, projects: TenderProject[] = []): AwardBlockers {
   const rec = buildRecommendation(project);
   const blocks: Blocker[] = [];
   const justify: Justification[] = [];
@@ -90,6 +94,9 @@ export function awardBlockers(project: TenderProject, bidderId: string): AwardBl
 
   const managers = duplicateManagers(project);
   if (managers.length > 0) warnings.push({ kind: 'duplicateManager', groups: managers });
+
+  const repeated = repeatedAwards(project, bidderId, projects, localDate());
+  if (repeated) warnings.push({ kind: 'repeatedAward', name: project.bidders.find(b => b.id === bidderId)!.name, result: repeated });
 
   return { blocks, justify, warnings };
 }

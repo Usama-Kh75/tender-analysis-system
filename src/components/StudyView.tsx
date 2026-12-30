@@ -29,9 +29,14 @@ import { equalTie } from '../utils/equalTie';
 import { INITIATIVE_STATE_LABELS } from '../utils/preferenceBasis';
 import { OfficialText } from './OfficialText';
 import { DuplicateManagerAlert } from './DuplicateManagerAlert';
+import { RepeatedAwardText } from './RepeatedAwardText';
+import { repeatedAwards } from '../utils/repeatedAwards';
+import { localDate } from '../utils/localDate';
 
 interface StudyViewProps {
   project: TenderProject;
+  /** كل المناقصات المحفوظة: لتنبيه الإحالة المتكررة وحده */
+  projects: TenderProject[];
   onOpenExclusionReasons: (id: string) => void;
   /** يعدّل سند إلغاء الاستبعاد */
   onEditReadmission: (id: string) => void;
@@ -61,6 +66,7 @@ interface StudyViewProps {
 /** «الدراسة والتوصية»: مقارنة العطاءات تجارياً، وتوصية اللجنة، وقرار الترسية (اختيار الفائز) */
 export const StudyView: React.FC<StudyViewProps> = ({
   project,
+  projects,
   onOpenExclusionReasons,
   onEditReadmission,
   onSelectBidder,
@@ -89,7 +95,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
     setTimeout(() => { if (window.confirm(`${had} اختارت اللجنة الترسية الآن، فهل تسجّل الموقف الجديد؟`)) onOpenStatus({ award: true }); }, 0);
   };
   const chooseAward = (id: string) => {
-    if (needsAwardDialog(awardBlockers(project, id))) { setPendingAwardId(id); return; }
+    if (needsAwardDialog(awardBlockers(project, id, projects))) { setPendingAwardId(id); return; }
     onSelectBidder(id);
     onUpdateBidderStatus(id, 'recommended');
     askRecordStatus();
@@ -622,6 +628,16 @@ export const StudyView: React.FC<StudyViewProps> = ({
                   </div>
                 );
               })()}
+              {/* الإحالة المتكررة (ضوابط رقم (5) أولاً/5): قبل الاختيار وبعده */}
+              {rec.kind === 'award' && rec.primary && (() => {
+                const repeated = repeatedAwards(project, rec.primary.id, projects, localDate());
+                return repeated && (
+                  <div className="no-print print:hidden mt-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 leading-relaxed">
+                    <RepeatedAwardText name={rec.primary.name} result={repeated} />
+                    <OfficialText legalKey="ann5_1_5" />
+                  </div>
+                );
+              })()}
               {/* تذكير غير مانع (ضوابط (4) أحد عشر/4 و5): حيث يوجد مرشحون للإحالة، سواء فُتح حوار الترسية أم لا */}
               {(rec.kind === 'award' || rec.kind === 'tie') && (
                 <CandidatesCheckNote key={`${project.id}-${candidatesCheckDateOf(project) ?? ''}`} date={candidatesCheckDateOf(project)} onSave={onSaveCandidatesCheck} onDirtyChange={onCheckDirtyChange} />
@@ -722,7 +738,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
         <AwardBlockersModal
           chosenName={pendingAward.name}
           currency={project.currency}
-          blockers={awardBlockers(project, pendingAward.id)}
+          blockers={awardBlockers(project, pendingAward.id, projects)}
           onClose={() => setPendingAwardId(null)}
           onDirtyChange={onDirtyChange}
           onApply={(reason) => { setPendingAwardId(null); onSelectBidder(pendingAward.id); onUpdateBidderStatus(pendingAward.id, 'recommended', reason); askRecordStatus(); }}

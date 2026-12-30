@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, HelpCircle } from 'lucide-react';
-import type { AwardBlockers, DuplicateManagerWarning, InitiativesWarning, OpenClarificationsWarning, ReadCheckWarning } from '../../utils/awardBlockers';
+import type { AwardBlockers, DuplicateManagerWarning, InitiativesWarning, OpenClarificationsWarning, ReadCheckWarning, RepeatedAwardWarning } from '../../utils/awardBlockers';
 import { LEGAL_TEXTS, type LegalKey } from '../../utils/legalTexts';
 import { itemsCountText, itemsWithErrorsText } from '../../utils/arabicCount';
 import { formatCurrency } from '../../utils/calculations';
+import { RepeatedAwardText } from '../RepeatedAwardText';
 import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface AwardBlockersModalProps {
@@ -82,6 +83,7 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
   const notRequested = blockers.warnings.find((w): w is InitiativesWarning => w.kind === 'initiativesNotRequested');
   const unclear = blockers.warnings.find((w): w is OpenClarificationsWarning => w.kind === 'openClarifications');
   const managers = blockers.warnings.find((w): w is DuplicateManagerWarning => w.kind === 'duplicateManager');
+  const repeated = blockers.warnings.find((w): w is RepeatedAwardWarning => w.kind === 'repeatedAward');
   const prefUnmet = !!preference && !preference.met;
   const canApply = blockers.blocks.length === 0 && !prefUnmet;
   const reasonMissing = !!notLowest && reason.trim() === '';
@@ -201,6 +203,13 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
               {i === 0 && <Legal k="art10_1_y" shown={shown} setShown={setShown} />}
             </div>
           ))}
+
+          {repeated && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">
+              <RepeatedAwardText name={repeated.name} result={repeated.result} /> لا يمنع هذا الاختيار.
+              <Legal k="ann5_1_5" shown={shown} setShown={setShown} />
+            </div>
+          )}
 
           {unclear && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">

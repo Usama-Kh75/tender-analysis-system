@@ -10,6 +10,7 @@ export const unpricedCountText = (n: number): string => count(n, 'فقرة وا�
 /** «N فقرات فيها أخطاء»، وللمثنى «فقرتان فيهما أخطاء» */
 export const itemsWithErrorsText = (n: number): string => `${itemsCountText(n)} ${n === 2 ? 'فيهما' : 'فيها'} أخطاء`;
 /** المجرور بعد مضاف (لإدراج …): «فقرة واحدة / فقرتين / N فقرات / N فقرة» */
+export const ordersCountText = (n: number): string => count(n, 'طلبية واحدة', 'طلبيتين', 'طلبيات', 'طلبية');
 export const itemsCountGenitive = (n: number): string => count(n, 'فقرة واحدة', 'فقرتين', 'فقرات', 'فقرة');
 export const offersCountText = (n: number): string => count(n, 'عرض واحد', 'عرضان', 'عروض', 'عرضاً');
 export const companiesCountText = (n: number): string => count(n, 'شركة واحدة', 'شركتان', 'شركات', 'شركة');

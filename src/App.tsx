@@ -563,6 +563,7 @@ export function App() {
             <>
             <StudyView
               project={currentProject}
+              projects={projects}
               onOpenExclusionReasons={setExclusionBidderId}
               onEditReadmission={(id) => setReadmit({ bidderId: id, status: 'qualified' })}
               onSelectBidder={handlePickBidder}
