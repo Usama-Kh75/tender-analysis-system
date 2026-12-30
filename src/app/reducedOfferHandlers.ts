@@ -76,9 +76,10 @@ export function createReducedOfferHandlers(project: TenderProject, saveProject: 
       return 'تغيّر جدول الفقرات كله بعد استلام العرض المخفّض، فلا تُطابق أسعار العرض السابق بفقراته';
     }
     const recalc = calculateBOQMetrics(restoredItems(bidder.items, previous.prices), project.deviationThreshold);
-    // لا مختاران: إن اختير غيره بعد الاستلام يبقى «قيد التدقيق»
+    // لا مختاران: إن اختير غيره بعد الاستلام، أو استلم مجهز آخر عرضاً مخفّضاً بعده (تغيّرت المقارنة)، يبقى «قيد التدقيق»
+    const laterReceive = project.bidders.some(b => b.id !== bidderId && (b.previousOffers?.at(-1)?.recordedAt ?? '') > previous.recordedAt);
     const otherChosen = project.bidders.some(b => b.id !== bidderId && chosen(b));
-    const status = otherChosen && (previous.status === 'recommended' || previous.status === 'awarded') ? 'pending' : previous.status;
+    const status = (otherChosen || laterReceive) && (previous.status === 'recommended' || previous.status === 'awarded') ? 'pending' : previous.status;
     const { statedTotal: _stated, weightedOffer: _offer, previousOffers, ...rest } = bidder;
     void _stated; void _offer;
     const older = previousOffers!.slice(0, -1);
@@ -94,7 +95,6 @@ export function createReducedOfferHandlers(project: TenderProject, saveProject: 
     // اختيار المجهز الآخر الذي ألغاه الاستلام يعود إن لم يُختر غيره، وما دام لم يستلم أي مجهز آخر عرضاً مخفّضاً بعده
     // (تغيّرت المقارنة، فتختار اللجنة من جديد)
     const cleared = previous.clearedChoice;
-    const laterReceive = project.bidders.some(b => b.id !== bidderId && (b.previousOffers?.at(-1)?.recordedAt ?? '') > previous.recordedAt);
     const winner = cleared && !otherChosen && !chosen(restored) && !laterReceive
       ? project.bidders.find(b => b.id === cleared.bidderId && b.id !== bidderId && hasBidAmounts(b) && b.status !== 'disqualified')
       : undefined;

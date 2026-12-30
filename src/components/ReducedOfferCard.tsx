@@ -67,7 +67,7 @@ export const ReducedOfferCard: React.FC<ReducedOfferCardProps> = ({ project, def
           <input id="reduced-letter-date" type="date" value={letterDate} onChange={(e) => setLetterDate(e.target.value)} className={field} />
         </div>
         <div className="sm:col-span-3">
-          <button type="submit" disabled={!bidder} className="disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-bold px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white cursor-pointer transition">
+          <button type="submit" disabled={!bidder} className="disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-bold px-4 py-2 rounded-xl bg-slate-700 enabled:hover:bg-slate-800 text-white cursor-pointer transition">
             استلام العرض المخفّض وإدخاله
           </button>
         </div>

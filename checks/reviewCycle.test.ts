@@ -279,6 +279,16 @@ test('العودة لا تعيد الاختيار الملغى إن استلم �
   assert.equal(restore(first, a.id).bidders[1].status, 'recommended');
 });
 
+test('العودة لا تعيد المستعاد نفسه موصى به إن استلم مجهز آخر بعده', async () => {
+  const p = tender([900, 950, 960], 0);
+  const [a, , c] = p.bidders;
+  const first = reduce(p, a.id);
+  await new Promise(r => setTimeout(r, 5));
+  const second = reduce(first, c.id);
+  assert.deepEqual(restore(second, a.id).bidders.map(x => x.status), ['pending', 'pending', 'pending']);
+  assert.equal(restore(first, a.id).bidders[0].status, 'recommended');
+});
+
 test('المصطلحات: نص كل مرحلة بالحالات الثلاث للجنة', () => {
   const texts = (stage: StatusStage) => ([undefined, 'sub', 'central'] as const).map(committee => statusText({ stage, committee }));
   assert.deepEqual(texts('reviewCommittee'), ['لدى لجنة المصادقة على الإحالة', 'لدى اللجنة الفرعية للمصادقة على الإحالة', 'لدى اللجنة المركزية للمصادقة على الإحالة']);
