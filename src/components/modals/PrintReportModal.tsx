@@ -47,14 +47,18 @@ interface PrintReportModalProps {
 // كلمات الشرط: التوصية لا تُقيَّد بشروط (قرار أسامة 2026-10-23)، فيُسأل عنها إن لم تكن في صياغة النظام
 const CONDITION_WORDS = ['بشرط', 'شريطة', 'مشروط', 'شرط أن'];
 
+// النسبة ذات الإشارة تُعزل من اليسار إلى اليمين، وإلا طُبعت إشارتها على يمين الرقم أو علامة % على يساره
+const signedLtr = (text: string): React.ReactNode =>
+  text.split(/([+-]\d[\d,.]*%)/).map((part, i) => i % 2 ? <bdi key={i} dir="ltr">{part}</bdi> : part);
+
 /** نص التوصية كما يصوغه النظام، بمقاطعه العريضة */
 const RecommendationBlocks: React.FC<{ blocks: RecommendationBlock[] }> = ({ blocks }) => (
   <>
     {blocks.map((b, i) => b.type === 'p' ? (
       <p key={i}>
-        {b.runs.map((r, j) => r.underline ? <span key={j} className="text-slate-800 font-bold underline">{r.text}</span>
-          : r.strong ? <strong key={j}>{r.text}</strong>
-          : <React.Fragment key={j}>{r.text}</React.Fragment>)}
+        {b.runs.map((r, j) => r.underline ? <span key={j} className="text-slate-800 font-bold underline">{signedLtr(r.text)}</span>
+          : r.strong ? <strong key={j}>{signedLtr(r.text)}</strong>
+          : <React.Fragment key={j}>{signedLtr(r.text)}</React.Fragment>)}
       </p>
     ) : (
       <ul key={i} className="list-disc pr-6 my-1.5 font-bold">
@@ -371,7 +375,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                       {rec.kind === 'no-estimate' ? (
                         <td colSpan={ratioShown ? 3 : 2} className="border border-slate-300 p-2 text-center text-slate-500">بانتظار الكلفة التخمينية</td>
                       ) : (<>
-                        <td className="border border-slate-300 p-2 text-center">{formatPercent(b.totals.totalDeviationPercent, 2, exclusion)}</td>
+                        <td className="border border-slate-300 p-2 text-center">{signedLtr(formatPercent(b.totals.totalDeviationPercent, 2, exclusion))}</td>
                         <td className="border border-slate-300 p-2 text-center">{b.totals.partialDeviationPercent.toFixed(2)}%</td>
                         {ratioShown && <td className="border border-slate-300 p-2 text-center font-mono">{b.totals.overallPriceRatio.toFixed(4)}</td>}
                       </>)}
@@ -469,7 +473,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 <div><strong>الكلفة التخمينية:</strong> {formatCurrency(subject.totals.totalEstimatedAmount, project.currency)}</div>
                 <div><strong>مبلغ العرض:</strong> {formatCurrency(subject.totals.totalBidderAmount, project.currency)}</div>
                 {ratioShown && <div><strong>النسبة السعرية:</strong> {subject.totals.overallPriceRatio.toFixed(4)}</div>}
-                <div><strong>الانحراف الكلي:</strong> {formatPercent(subject.totals.totalDeviationPercent, 2, exclusion)}</div>
+                <div><strong>الانحراف الكلي:</strong> {signedLtr(formatPercent(subject.totals.totalDeviationPercent, 2, exclusion))}</div>
               </div>
             </div>
 
@@ -517,7 +521,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                   <td className="border border-slate-400 p-2 text-center">المجموع</td>
                   <td className="border border-slate-400 p-2 text-center">{formatNumber(subject.totals.totalEstimatedAmount)}</td>
                   <td className="border border-slate-400 p-2 text-center">{formatNumber(subject.totals.totalBidderAmount)}</td>
-                  <td className="border border-slate-400 p-2 text-center">{formatPercent(subject.totals.totalDeviationPercent, 2, exclusion)}</td>
+                  <td className="border border-slate-400 p-2 text-center">{signedLtr(formatPercent(subject.totals.totalDeviationPercent, 2, exclusion))}</td>
                   <td className="border border-slate-400 p-2 text-center text-rose-800">{formatNumber(subject.totals.deviatedItemsSum)}</td>
                   <td className="border border-slate-400 p-2 text-center font-mono">{subject.totals.overallPriceRatio.toFixed(4)}</td>
                   <td className="border border-slate-400 p-2 text-center">-</td>
@@ -625,7 +629,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             {/* أثناء التحرير يبقى النص المحفوظ للطباعة وحدها */}
             <div className={editing ? 'hidden print:block' : undefined}>
               {savedEdit
-                ? <p className="whitespace-pre-line">{savedEdit.text}</p>
+                ? <p className="whitespace-pre-line">{signedLtr(savedEdit.text)}</p>
                 : <RecommendationBlocks blocks={blocks} />}
             </div>
 
@@ -644,7 +648,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                     <li key={b.id}>
                       <bdi>{b.name}</bdi>
                       {b.nationality && <> — الجنسية: {b.nationality}</>}
-                      {' '}— المبلغ: {money(b)} — الانحراف: <bdi>{formatPercent(b.totals.totalDeviationPercent, 2, exclusion)}</bdi>
+                      {' '}— المبلغ: {money(b)} — الانحراف: {signedLtr(formatPercent(b.totals.totalDeviationPercent, 2, exclusion))}
                       {i === 0 && <strong> — الموصى بالإحالة عليه</strong>}
                     </li>
                   ))}
