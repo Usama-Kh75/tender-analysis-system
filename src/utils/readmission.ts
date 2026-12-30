@@ -6,24 +6,29 @@ export type ReadmissionInput = Pick<Readmission, 'letterNo' | 'letterDate' | 'no
 
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim()) ? v.trim() : undefined;
 
-/** undefined إن لم يبق فيه شيء يُذكر */
+/** السجل يبقى ولو بلا سند (وقت التسجيل وحده) ليظهر «تعديل» فيُضاف السند لاحقاً؛ undefined لما ليس سجلاً */
 export function cleanReadmission(raw: unknown): Readmission | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Readmission;
   const letterNo = text(r.letterNo);
   const letterDate = formatSheetDate(r.letterDate) !== '' ? r.letterDate : undefined;
   const note = text(r.note);
-  if (!letterNo && !letterDate && !note) return undefined;
+  const recordedAt = typeof r.recordedAt === 'string' ? r.recordedAt : '';
+  if (!letterNo && !letterDate && !note && !recordedAt) return undefined;
   return {
     ...(letterNo ? { letterNo } : {}), ...(letterDate ? { letterDate } : {}), ...(note ? { note } : {}),
-    recordedAt: typeof r.recordedAt === 'string' ? r.recordedAt : ''
+    recordedAt
   };
 }
+
+/** تُقارَن الحقول لا السطر المعروض: حقلان مختلفان قد يعطيان النص نفسه */
+export const sameReadmissionBasis = (a?: Readmission, b?: Readmission): boolean =>
+  a?.letterNo === b?.letterNo && a?.letterDate === b?.letterDate && a?.note === b?.note;
 
 export function readmissionLine(r: Readmission): string {
   const date = formatSheetDate(r.letterDate);
   const letter = [r.letterNo && `كتاب (${r.letterNo})`, date && `بتاريخ ${date}`].filter(Boolean).join(' ');
-  return [letter, r.note].filter(Boolean).join(' — ');
+  return [letter, r.note].filter(Boolean).join(' — ') || 'بلا سند مسجَّل';
 }
 
 /** تنظيف عند التحميل: بلا تغيير updatedAt ولا قيد */

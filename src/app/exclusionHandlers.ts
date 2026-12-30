@@ -1,7 +1,7 @@
 import { addAuditLog } from '../utils/storageService';
 import { formatSheetDate } from '../utils/orderStatus';
 import { cleanExclusionReasons, cleanTechnicalOpinion, exclusionLabels, reasonLabel } from '../utils/exclusionReasons';
-import { cleanReadmission, readmissionLine, type ReadmissionInput } from '../utils/readmission';
+import { cleanReadmission, readmissionLine, sameReadmissionBasis, type ReadmissionInput } from '../utils/readmission';
 import type { ExclusionReason, TechnicalOpinion, TenderProject } from '../types/tender';
 
 // وصف مصدر الرأي الفني في سجل التدقيق
@@ -59,7 +59,7 @@ export function createExclusionHandlers(project: TenderProject, saveProject: (p:
     const returning = bidder.status === 'disqualified';
     const next = cleanReadmission({ ...input, recordedAt: new Date().toISOString() });
     const prev = cleanReadmission(bidder.readmission);
-    if (!returning && (next && readmissionLine(next)) === (prev && readmissionLine(prev))) return;
+    if (!returning && sameReadmissionBasis(next, prev)) return;
 
     const labels = exclusionLabels(bidder);
     const basis = next ? readmissionLine(next) : 'بلا سند مسجَّل';

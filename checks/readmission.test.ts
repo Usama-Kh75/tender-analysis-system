@@ -36,11 +36,16 @@ test('إعادة القبول تغيّر الحالة وتحفظ السند وت
   assert.ok(bidderRecord(saved, b.id)!.changes.some(c => c.log.action === 'إعادة قبول عطاء مستبعد'));
 });
 
-test('بلا سند: تتغير الحالة ولا يُحفظ سجل فارغ، ويُمحى سند سابق', () => {
+test('بلا سند: تتغير الحالة ويبقى سجل بوقته وحده فيُضاف السند لاحقاً، ويُمحى سند سابق', () => {
   const p = mkProject('disqualified', { readmission: { letterNo: '1', recordedAt: '2026-01-01' } });
   const b = run(p, 'pending', {})!.bidders[0];
   assert.equal(b.status, 'pending');
-  assert.equal(b.readmission, undefined);
+  assert.equal(b.readmission?.letterNo, undefined);
+  assert.ok(b.readmission?.recordedAt);
+  assert.equal(readmissionLine(b.readmission!), 'بلا سند مسجَّل');
+  const loaded = mkProject('pending', { readmission: b.readmission });
+  assert.equal(sanitizeReadmission(loaded), loaded);
+  assert.equal(run(loaded, 'pending', { letterNo: '9' })!.bidders[0].readmission?.letterNo, '9');
 });
 
 test('تعديل السند لعطاء غير مستبعد لا يغيّر حالته', () => {
@@ -54,6 +59,11 @@ test('تعديل السند لعطاء غير مستبعد لا يغيّر حا�
 test('تعديل بلا تغيير لا يحفظ شيئاً', () => {
   const p = mkProject('qualified', { readmission: { letterNo: '1', recordedAt: '2026-01-01' } });
   assert.equal(run(p, 'qualified', { letterNo: '1' }), undefined);
+});
+
+test('تصحيح يغيّر الحقل ولا يغيّر السطر المعروض يُحفظ', () => {
+  const p = mkProject('qualified', { readmission: { note: 'كتاب (77)', recordedAt: '2026-01-01' } });
+  assert.equal(run(p, 'qualified', { letterNo: '77' })!.bidders[0].readmission?.letterNo, '77');
 });
 
 test('التنظيف عند التحميل: تاريخ فاسد يُسقط، وسجل فارغ يُحذف، والسليم كما هو', () => {
