@@ -172,7 +172,8 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
             <h3 className="text-sm font-black text-slate-800">{editingId ? 'تعديل الموقف' : 'إضافة موقف جديد'}</h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className={branches.length === 0 && !hasCommittee ? 'sm:col-span-2' : undefined}>
+              {/* مع الفرع واللجنة معاً يأخذ الإجراء سطراً كاملاً فلا تبقى خانة فارغة */}
+              <div className={(branches.length > 0) === hasCommittee ? 'sm:col-span-2' : undefined}>
                 <label htmlFor="status-stage" className={labelClass}>الإجراء</label>
                 <select id="status-stage" ref={stageRef} value={stage} onChange={(e) => handleStageChange(e.target.value as StatusStage)} className={fieldClass}>
                   {STAGE_ORDER.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
@@ -181,8 +182,8 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
 
               {branches.length > 0 && (
                 <div>
-                  <label htmlFor="status-branch" className={labelClass}>{stage === 'returnedFromReview' ? 'سبب الإعادة' : 'الفرع (اختياري)'}</label>
-                  <select id="status-branch" value={branch} onChange={(e) => setBranch(e.target.value as StatusBranch | '')} className={fieldClass}>
+                  <label htmlFor="status-branch" className={labelClass}>{stage === 'returnedFromReview' ? <>سبب الإعادة <span className="text-rose-600">*</span></> : 'الفرع (اختياري)'}</label>
+                  <select id="status-branch" aria-required={stage === 'returnedFromReview' || undefined} value={branch} onChange={(e) => setBranch(e.target.value as StatusBranch | '')} className={fieldClass}>
                     <option value="">{stage === 'returnedFromReview' ? '— اختر سبب الإعادة —' : '— بلا فرع —'}</option>
                     {branches.map(b => <option key={b} value={b}>{BRANCH_LABELS[b]}</option>)}
                   </select>
@@ -211,7 +212,8 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
                 <input
                   id="status-custom" type="text" value={customText} onChange={(e) => setCustomText(e.target.value)} className={fieldClass}
                   list={stage === 'referred' ? 'status-referred-suggestions' : undefined}
-                  placeholder={stage === 'other' || stage === 'referred' ? undefined : 'مثل: على تقديم الأعمال المماثلة أو المبادرات'}
+                  placeholder={stage === 'awaitingBidders' ? 'مثل: على تقديم الأعمال المماثلة أو المبادرات' : undefined}
+                  aria-required={stage === 'other' || branch === 'otherReturn' || undefined}
                 />
                 {stage === 'referred' && (
                   <datalist id="status-referred-suggestions">

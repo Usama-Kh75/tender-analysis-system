@@ -136,7 +136,7 @@ export const ExclusionReasonsModal: React.FC<ExclusionReasonsModalProps> = ({ pr
                       type="button"
                       onClick={() => { setError(null); setReasons(rs => rs.filter((_, j) => j !== i)); }}
                       aria-label={`حذف السبب ${i + 1}`}
-                      className="flex items-center gap-1 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 border border-rose-200 rounded-lg cursor-pointer"
+                      className="flex items-center gap-1 px-3 py-2 max-sm:min-h-10 text-xs font-bold text-rose-700 hover:bg-rose-50 border border-rose-200 rounded-lg cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       حذف
@@ -186,7 +186,7 @@ export const ExclusionReasonsModal: React.FC<ExclusionReasonsModalProps> = ({ pr
               setError(null);
               setReasons(rs => [...rs, { ground: nextGround.ground }]);
             }}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50 border border-indigo-200 rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex items-center gap-1.5 px-3 py-2 max-sm:min-h-10 text-xs font-bold text-indigo-700 hover:bg-indigo-50 border border-indigo-200 rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Plus className="w-3.5 h-3.5" />
             إضافة سبب
@@ -250,8 +250,8 @@ export const ExclusionReasonsModal: React.FC<ExclusionReasonsModalProps> = ({ pr
           <div className="p-4 border-t border-slate-200 bg-white space-y-2">
             {error && <p role="alert" className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">{error}</p>}
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={requestClose} className="px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200 rounded-lg cursor-pointer">إلغاء</button>
-              <button type="submit" className="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg cursor-pointer">حفظ</button>
+              <button type="button" onClick={requestClose} className="px-4 py-2 max-sm:min-h-10 text-xs font-bold text-slate-700 hover:bg-slate-200 rounded-lg cursor-pointer">إلغاء</button>
+              <button type="submit" className="px-4 py-2 max-sm:min-h-10 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg cursor-pointer">حفظ</button>
             </div>
           </div>
         </form>

@@ -265,7 +265,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
         <div
           className={`no-print print:hidden wrap-break-word mt-2 rounded-xl border px-3 py-1.5 text-xs font-bold ${validity.level === 'warn' ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}
         >
-          <span aria-hidden="true">⏳ </span><span role="status">{validity.text}</span>{' '}
+          <span aria-hidden="true">⏳ </span><span>{validity.text}</span>{' '}
           <button
             type="button"
             aria-expanded={legalOpen}
@@ -351,7 +351,9 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
       </div>
 
       {/* موجودة دائماً ويتغير نصها: منطقة تُركَّب مع نصها دفعة واحدة قد لا يعلنها قارئ الشاشة */}
-      <div role="status" className="sr-only no-print">{shownLock ? lockTitle(shownLock) : ''}</div>
+      <div role="status" className="sr-only no-print">{shownLock ? [lockTitle(shownLock), lockGate?.gaps.map(g => g.text).join('؛ ')].filter(Boolean).join(': ') : ''}</div>
+      {/* منطقة دائمة لتنبيه النفاذية (نصه الظاهر أعلاه بلا role كي لا يُعلن مرتين) */}
+      <div role="status" className="sr-only no-print">{validity?.text ?? ''}</div>
 
       {shownLock && lockGate && (
         <StageLockPanel

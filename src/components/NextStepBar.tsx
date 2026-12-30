@@ -41,8 +41,8 @@ export const NextStepBar: React.FC<NextStepBarProps> = ({ project, onGo, activeT
               type="button"
               key={a.label}
               onClick={() => onGo(a)}
-              // الاستيراد يفتح نافذة، وبقية الأهداف تنقل بين التبويبات
-              aria-haspopup={a.target === 'importEstimate' ? 'dialog' : undefined}
+              // الاستيراد وعرض الموقف يفتحان نافذة، وبقية الأهداف تنقل داخل الصفحة أو بين التبويبات
+              aria-haspopup={a.target === 'importEstimate' || a.target === 'status' ? 'dialog' : undefined}
               className={`font-bold whitespace-nowrap px-3 py-1.5 rounded-lg cursor-pointer transition ${btn}`}
             >
               {a.label}
