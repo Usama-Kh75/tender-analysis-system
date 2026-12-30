@@ -222,7 +222,7 @@ teenPrefixes.forEach(([prefix, val]) => {
   rawNumberMap[`${prefix} عشرة`] = val + 10;
 });
 
-const normalizeArabicWord = (w: string): string => {
+export const normalizeArabicWord = (w: string): string => {
   if (!w) return '';
   return w
     .trim()

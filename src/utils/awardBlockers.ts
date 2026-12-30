@@ -6,6 +6,7 @@ import { unresolvedEmptyBidders } from './exclusionReasons';
 import { hasCompletePreferenceRecord, initiativeState, isInitiativeSettled, preferenceRecordOf } from './preferenceBasis';
 import { openClarificationsOf } from './clarifications';
 import type { LegalKey } from './legalTexts';
+import { duplicateManagers, type DuplicateManagerGroup } from './duplicateManagers';
 
 // موانع الترسية عند «اختيار للترسية»: دالة نقية، عرض فقط، لا تغيّر حساباً ولا ترتيباً (docs/superpowers/specs/2026-11-19-award-blockers-design.md)
 
@@ -35,7 +36,9 @@ export interface ReadCheckWarning { kind: 'readCheck'; count: number }
 export interface OpenClarificationsWarning { kind: 'openClarifications'; names: string[] }
 /** ضوابط (5): «بأمكان» جهة التعاقد استكمال المبادرات عند التساوي، فعدم طلبها تنبيه لا مانع */
 export interface InitiativesWarning { kind: 'initiativesNotRequested'; names: string[] }
-export type Warning = ReadCheckWarning | OpenClarificationsWarning | InitiativesWarning;
+/** المادة (10)/أولاً/ي: مدير مفوض في أكثر من عطاء؛ النظام لا يستبعد، فهو تنبيه لا مانع */
+export interface DuplicateManagerWarning { kind: 'duplicateManager'; groups: DuplicateManagerGroup[] }
+export type Warning = ReadCheckWarning | OpenClarificationsWarning | InitiativesWarning | DuplicateManagerWarning;
 
 export interface AwardBlockers { blocks: Blocker[]; justify: Justification[]; warnings: Warning[] }
 
@@ -84,6 +87,9 @@ export function awardBlockers(project: TenderProject, bidderId: string): AwardBl
     .filter(b => !isInitiativeSettled(initiativeState(preferenceRecordOf(project, b.id))))
     .map(b => b.name);
   if (notRequested.length > 0) warnings.push({ kind: 'initiativesNotRequested', names: notRequested });
+
+  const managers = duplicateManagers(project);
+  if (managers.length > 0) warnings.push({ kind: 'duplicateManager', groups: managers });
 
   return { blocks, justify, warnings };
 }

@@ -28,6 +28,7 @@ import { openClarificationsOf } from '../utils/clarifications';
 import { equalTie } from '../utils/equalTie';
 import { INITIATIVE_STATE_LABELS } from '../utils/preferenceBasis';
 import { OfficialText } from './OfficialText';
+import { DuplicateManagerAlert } from './DuplicateManagerAlert';
 
 interface StudyViewProps {
   project: TenderProject;
@@ -192,6 +193,8 @@ export const StudyView: React.FC<StudyViewProps> = ({
           </button>
         </div>
       </div>
+
+      <DuplicateManagerAlert project={project} />
 
       {/* مؤشر الفقرات بانتظار قرار اللجنة: النقر يفتح عرض التدقيق، وهادئ أخضر عند الصفر */}
       {(() => {

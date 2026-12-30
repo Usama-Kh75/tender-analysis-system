@@ -5,6 +5,7 @@ import { toLatinDigits } from '../../utils/calculations';
 import { executionWord } from '../../utils/recommendationText';
 import { bidExpiry, isValidityDays, MAX_VALIDITY_DAYS } from '../../utils/bidValidity';
 import { formatSheetDate } from '../../utils/orderStatus';
+import { managerElsewhere } from '../../utils/duplicateManagers';
 import { useDialogFocus } from '../../app/useDialogFocus';
 
 interface BidValidityModalProps {
@@ -51,6 +52,9 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
   const dialogRef = useRef<HTMLDivElement>(null);
   useDialogFocus(dialogRef, { initialFocus: nationalityRef, onEscape: requestClose });
 
+  // تنبيه حيّ لا يمنع الحفظ (المادة 10/أولاً/ي)
+  const sameManager = managerElsewhere(project, bidder.id, manager);
+
   const preview = bidExpiry(project, { ...bidder, validityDays: daysError ? undefined : daysNum, validityExtendedTo: extended || undefined });
   const hasClosing = !!formatSheetDate(project.closingDate);
 
@@ -94,8 +98,14 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
               type="text"
               value={manager}
               onChange={(e) => setManager(e.target.value)}
+              aria-describedby={sameManager.length ? 'bid-manager-duplicate' : undefined}
               className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
+            {sameManager.length > 0 && (
+              <p id="bid-manager-duplicate" role="status" className="text-xs font-bold text-amber-800 mt-1 leading-relaxed">
+                <span aria-hidden="true">⚠ </span>هذا المدير المفوض مسجَّل أيضاً في عطاء: {sameManager.map((n, i) => <React.Fragment key={i}>{i > 0 && '، '}<bdi>{n}</bdi></React.Fragment>)} (المادة (10)/أولاً/ي)
+              </p>
+            )}
           </div>
           <div>
             <label htmlFor="bid-execution-days" className="block text-xs font-bold text-slate-700 mb-1">{executionLabel}</label>

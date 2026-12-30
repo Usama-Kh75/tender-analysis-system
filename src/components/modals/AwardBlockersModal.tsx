@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, HelpCircle } from 'lucide-react';
-import type { AwardBlockers, InitiativesWarning, OpenClarificationsWarning, ReadCheckWarning } from '../../utils/awardBlockers';
+import type { AwardBlockers, DuplicateManagerWarning, InitiativesWarning, OpenClarificationsWarning, ReadCheckWarning } from '../../utils/awardBlockers';
 import { LEGAL_TEXTS, type LegalKey } from '../../utils/legalTexts';
 import { itemsCountText, itemsWithErrorsText } from '../../utils/arabicCount';
 import { formatCurrency } from '../../utils/calculations';
@@ -81,6 +81,7 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
   const readCheck = blockers.warnings.find((w): w is ReadCheckWarning => w.kind === 'readCheck');
   const notRequested = blockers.warnings.find((w): w is InitiativesWarning => w.kind === 'initiativesNotRequested');
   const unclear = blockers.warnings.find((w): w is OpenClarificationsWarning => w.kind === 'openClarifications');
+  const managers = blockers.warnings.find((w): w is DuplicateManagerWarning => w.kind === 'duplicateManager');
   const prefUnmet = !!preference && !preference.met;
   const canApply = blockers.blocks.length === 0 && !prefUnmet;
   const reasonMissing = !!notLowest && reason.trim() === '';
@@ -193,6 +194,13 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
               تنبيه: تساوت الأسعار ولم تُطلب المبادرات من: {notRequested.names.map((n, i) => <React.Fragment key={i}>{i > 0 && '، '}<bdi>{n}</bdi></React.Fragment>)}. لا يمنع هذا الاختيار.
             </div>
           )}
+
+          {managers && managers.groups.map((g, i) => (
+            <div key={g.bidders[0].id} className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">
+              تنبيه: المدير المفوض (<bdi>{g.manager}</bdi>) مسجَّل في أكثر من عطاء: {g.bidders.map((b, j) => <React.Fragment key={b.id}>{j > 0 && '، '}<bdi>{b.name}</bdi></React.Fragment>)}. لا يمنع هذا الاختيار، والقرار للجنة.
+              {i === 0 && <Legal k="art10_1_y" shown={shown} setShown={setShown} />}
+            </div>
+          ))}
 
           {unclear && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">

@@ -23,6 +23,7 @@ import { StatusWindow } from './components/modals/StatusWindow';
 import { StudyView } from './components/StudyView';
 import { ReportView } from './components/ReportView';
 import { StartScreen } from './components/StartScreen';
+import { DuplicateManagerAlert } from './components/DuplicateManagerAlert';
 import { ProjectHeader, type StageLockNotice } from './components/ProjectHeader';
 import { openStage, stageGate } from './utils/stageLock';
 import { BidderCards } from './components/BidderCards';
@@ -468,6 +469,7 @@ export function App() {
           onOpenExclusionReasons={setExclusionBidderId}
           onReadmit={(id) => setReadmit({ bidderId: id, status: 'pending' })}
         />
+        <DuplicateManagerAlert project={currentProject} />
 
         {/* Dynamic KPI Cards */}
         <KPIStatsCards
