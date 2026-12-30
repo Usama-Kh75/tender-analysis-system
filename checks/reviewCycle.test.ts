@@ -13,7 +13,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { statusLag } from '../src/utils/statusLag';
 import { validityAlert } from '../src/utils/bidValidity';
 import {
-  REFERRAL_FIRST_ORDER, STAGE_ORDER, branchesOf, sanitizeStatusLog, statusSheetRows, statusText, validateStatusEntry
+  REFERRAL_FIRST_ORDER, STAGE_ORDER, approvalText, branchesOf, centralHint, centralWithoutSub, defaultCommittee, reviewCommitteeName, sanitizeStatusLog, statusBadgeText, statusLine, withLam, statusSheetRows, statusText, validateStatusEntry
 } from '../src/utils/orderStatus';
 import { applyStatusAdd, applyStatusEdit } from '../src/app/statusHandlers';
 import { createReducedOfferHandlers } from '../src/app/reducedOfferHandlers';
@@ -219,7 +219,7 @@ test('حسم الإحالة: كل مرحلة وسببها، وما لا يُعر
   assert.equal(of('awaitingBidders', { customText: 'عن المبادرات' }), 'بانتظار إجابة الشركات — عن المبادرات');
   assert.equal(of('audit'), 'لدى قسم الرقابة والتدقيق الداخلي');
   assert.equal(of('returnedFromAudit'), 'معادة من التدقيق إلى اللجنة');
-  assert.equal(of('reviewCommittee', { committee: 'central', customText: 'نقص توقيع' }), 'بانتظار قرار اللجنة المركزية للمصادقة على الإحالة — نقص توقيع');
+  assert.equal(of('reviewCommittee', { committee: 'central', customText: 'نقص توقيع' }), 'بانتظار قرار اللجنة المركزية، لتجاوز صلاحية لجنة التشكيل — نقص توقيع');
   assert.equal(of('reviewCommittee', { branch: 'negotiation' }), 'قيد التفاوض');
   assert.equal(of('returnedFromReview', { branch: 'reduction', customText: 'إلى الكلفة' }), 'التفاوض لتخفيض الأسعار — إلى الكلفة');
   assert.equal(of('referralPending'), 'لم يُسجَّل قرار لجنة المصادقة على الإحالة');
@@ -291,7 +291,7 @@ test('العودة لا تعيد المستعاد نفسه موصى به إن ا
 
 test('المصطلحات: نص كل مرحلة بالحالات الثلاث للجنة', () => {
   const texts = (stage: StatusStage) => ([undefined, 'sub', 'central'] as const).map(committee => statusText({ stage, committee }));
-  assert.deepEqual(texts('reviewCommittee'), ['لدى لجنة المصادقة على الإحالة', 'لدى اللجنة الفرعية للمصادقة على الإحالة', 'لدى اللجنة المركزية للمصادقة على الإحالة']);
+  assert.deepEqual(texts('reviewCommittee'), ['لدى لجنة المصادقة على الإحالة', 'لدى اللجنة الفرعية للمصادقة على الإحالة', 'رُفعت إلى اللجنة المركزية للمصادقة على الإحالة']);
   assert.deepEqual(texts('returnedFromReview'), ['معادة من لجنة المصادقة على الإحالة', 'معادة من اللجنة الفرعية للمصادقة على الإحالة', 'معادة من اللجنة المركزية للمصادقة على الإحالة']);
   assert.deepEqual(texts('reviewApproved'), ['تمت المصادقة على التوصية', 'صادقت اللجنة الفرعية على التوصية', 'صادقت اللجنة المركزية على التوصية']);
   assert.match(nextStep(withLog(tender(), entry('reviewApproved', 1, { committee: 'sub' })))!.text, /^صادقت اللجنة الفرعية على التوصية\. /);
@@ -324,3 +324,79 @@ test('خلية الحسم في الكشف: السبب معها حين لا يُ�
   assert.deepEqual(cell(withLog(tender(), entry('audit'))), ['لم تُحسم', false]);
   assert.deepEqual(cell(withLog(tender(), entry('referred'))), ['حُسمت', false]);
 });
+
+const ENTITY = 'وزارة الاختبار';
+const SUB_OF = 'لجنة المصادقة على الإحالة لوزارة الاختبار';
+
+test('مسار المصادقة: اللام واسم اللجنة', () => {
+  assert.equal(withLam('الشركة'), 'للشركة');
+  assert.equal(withLam('اللجنة'), 'للجنة');
+  assert.equal(withLam(ENTITY), 'لوزارة الاختبار');
+  assert.equal(withLam('شركة الاختبار'), 'لشركة الاختبار');
+  assert.equal(withLam('Test Co'), 'لـ (Test Co)');
+  assert.equal(reviewCommitteeName('sub', ` ${ENTITY} `), SUB_OF);
+  assert.equal(reviewCommitteeName('sub', '  '), 'اللجنة الفرعية للمصادقة على الإحالة');
+  assert.equal(reviewCommitteeName('central', ENTITY), 'اللجنة المركزية للمصادقة على الإحالة');
+  assert.equal(reviewCommitteeName(undefined, ENTITY), 'لجنة المصادقة على الإحالة');
+  assert.equal(approvalText('sub', ENTITY), `صادقت ${SUB_OF} على التوصية`);
+  assert.equal(approvalText('sub'), 'صادقت اللجنة الفرعية على التوصية');
+  assert.equal(approvalText('central', ENTITY), 'صادقت اللجنة المركزية على التوصية');
+});
+
+test('مسار المصادقة: النصوص الثلاثة لكل مرحلة مع الجهة وبدونها', () => {
+  const cases: [StatusStage, string, string][] = [
+    ['reviewCommittee', `لدى ${SUB_OF}`, 'لدى اللجنة الفرعية للمصادقة على الإحالة'],
+    ['returnedFromReview', `معادة من ${SUB_OF}`, 'معادة من اللجنة الفرعية للمصادقة على الإحالة'],
+    ['reviewApproved', `صادقت ${SUB_OF} على التوصية`, 'صادقت اللجنة الفرعية على التوصية']
+  ];
+  for (const [stage, named, plain] of cases) {
+    const e = entry(stage, 1, { committee: 'sub' });
+    assert.deepEqual([statusText(e, ENTITY), statusLine(e, ENTITY), statusBadgeText([e], ENTITY)], [named, named, `الموقف: ${named}`]);
+    assert.deepEqual([statusText(e), statusLine(e), statusBadgeText([e])], [plain, plain, `الموقف: ${plain}`]);
+  }
+  assert.equal(statusText(entry('reviewCommittee', 1, { committee: 'central', branch: 'negotiation', customText: 'تفصيل' }), ENTITY),
+    'رُفعت إلى اللجنة المركزية للمصادقة على الإحالة: قيد التفاوض — تفصيل');
+});
+
+test('مسار المصادقة: الكشف بجهة المناقصة، والطلبية بلا تحليل على النص العام', () => {
+  const t = { ...withLog(tender(), entry('reviewCommittee', 1, { committee: 'sub' })), referenceNumber: '1 / 26 / 1', entityName: ENTITY };
+  const older = { ...withLog(tender(), entry('reviewApproved', 1, { committee: 'sub' })), referenceNumber: '1 / 26 / 1', entityName: ENTITY, updatedAt: at(0) };
+  const order = { id: 'o', referenceNumber: '2 / 26 / 1', title: 'ط', statusLog: [entry('reviewCommittee', 1, { committee: 'sub' })], createdAt: at(1), updatedAt: at(1) };
+  const rows = statusSheetRows([{ ...t, updatedAt: at(9) }, older], [order]);
+  assert.equal(rows[0].action, `لدى ${SUB_OF}`);
+  assert.equal(rows[0].previous[0].text, `السابق: صادقت ${SUB_OF} على التوصية`);
+  assert.equal(rows[1].action, 'لدى اللجنة الفرعية للمصادقة على الإحالة');
+});
+
+test('مسار المصادقة: افتراضي اللجنة والتذكير', () => {
+  assert.equal(defaultCommittee([]), 'sub');
+  assert.equal(defaultCommittee([entry('reviewCommittee', 1, { committee: 'central' }), entry('audit', 2), entry('returnedFromReview', 3)]), 'central');
+  assert.equal(defaultCommittee([entry('reviewCommittee', 1, { committee: 'central' }), entry('reviewApproved', 2, { committee: 'sub' })]), 'sub');
+  const central = entry('reviewCommittee', 2, { committee: 'central' });
+  assert.equal(centralWithoutSub([], 'reviewCommittee', 'central'), true);
+  assert.equal(centralWithoutSub([central], 'reviewCommittee', 'central'), true);
+  assert.equal(centralWithoutSub([], 'reviewCommittee', 'sub'), false);
+  assert.equal(centralWithoutSub([], 'reviewApproved', 'central'), false);
+  for (const committee of ['sub', undefined] as const) {
+    assert.equal(centralWithoutSub([entry('reviewApproved', 1, { committee })], 'reviewCommittee', 'central'), false);
+  }
+  // عند التعديل يُنظر فيما قبل الإدخال المعدَّل وحده
+  const later = entry('reviewApproved', 3, { committee: 'sub' });
+  assert.equal(centralWithoutSub([central, later], 'reviewCommittee', 'central', central.id), true);
+  assert.equal(centralWithoutSub([entry('reviewApproved', 1, { committee: 'sub' }), central], 'reviewCommittee', 'central', central.id), false);
+  assert.ok(centralHint(ENTITY).startsWith(`تُحال التوصية أولاً إلى ${SUB_OF}، `));
+});
+
+test('مسار المصادقة: مصادقة التشكيل ثم المركزية لا تحسم إلا بقرار المركزية', () => {
+  const base = tender();
+  const first = entry('reviewApproved', 1, { committee: 'sub' });
+  const sent = entry('reviewCommittee', 2, { committee: 'central' });
+  const waiting = withLog(base, first, sent);
+  assert.equal(reviewDecided(waiting), false);
+  assert.deepEqual(referralSettlement(waiting), { settled: false, reason: 'بانتظار قرار اللجنة المركزية، لتجاوز صلاحية لجنة التشكيل' });
+  assert.match(nextStep(waiting)!.text, /^بانتظار قرار اللجنة المركزية/);
+  const done = withLog(base, first, sent, entry('reviewApproved', 3, { committee: 'central' }));
+  assert.equal(reviewDecided(done), true);
+  assert.deepEqual(referralSettlement(done), { settled: true });
+});
+

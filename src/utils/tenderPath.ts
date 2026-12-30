@@ -67,7 +67,7 @@ export function returnedNotice(p: TenderProject): string | null {
   const s = currentStatus(p);
   if (s?.stage !== 'returnedFromReview') return null;
   const reason = returnReason(p);
-  return `أعادت ${reviewCommitteeName(s.committee)} التوصية${reason ? `: ${reason}` : ''}`;
+  return `أعادت ${reviewCommitteeName(s.committee, p.entityName)} التوصية${reason ? `: ${reason}` : ''}`;
 }
 
 const SHOW_STATUS: NextStepAction = { label: 'عرض الموقف', target: 'status' };
@@ -77,7 +77,7 @@ const SHOW_STATUS: NextStepAction = { label: 'عرض الموقف', target: 'sta
 function reviewStep(p: TenderProject, award: string | null, noWinner: string | null): NextStep | null | undefined {
   const s = currentStatus(p);
   const step = (text: string, action: NextStepAction = SHOW_STATUS): NextStep => ({ kind: 'report', text, actions: [action] });
-  const committee = reviewCommitteeName((standingApproval(p.statusLog ?? []) ?? s)?.committee);
+  const committee = reviewCommitteeName((standingApproval(p.statusLog ?? []) ?? s)?.committee, p.entityName);
   if (approvalSuperseded(p)) return step(`تغيّرت التوصية بعد مصادقة ${committee}. حدّث الموقف عند إعادة رفعها`);
   switch (s?.stage) {
     case 'audit':
@@ -106,8 +106,8 @@ function reviewStep(p: TenderProject, award: string | null, noWinner: string | n
     }
     case 'reviewApproved':
       return step(award
-        ? `${approvalText(s.committee)}. تصدر جهة التعاقد كتاب الإحالة خلال سبعة أيام عمل من تاريخ المصادقة (ضوابط رقم (4) أحد عشر/11)، ثم حدّث الموقف`
-        : `${approvalText(s.committee)}. حدّث الموقف عند اتخاذ الإجراء`);
+        ? `${approvalText(s.committee, p.entityName)}. تصدر جهة التعاقد كتاب الإحالة خلال سبعة أيام عمل من تاريخ المصادقة (ضوابط رقم (4) أحد عشر/11)، ثم حدّث الموقف`
+        : `${approvalText(s.committee, p.entityName)}. حدّث الموقف عند اتخاذ الإجراء`);
     case 'referred':
     case 'sentToContracts':
       return null;

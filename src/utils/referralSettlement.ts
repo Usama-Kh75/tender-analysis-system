@@ -12,20 +12,21 @@ export type ReferralSettlement = { settled: true } | {
 };
 
 /** سبب عدم الحسم من آخر موقف بلا تفصيله المكتوب؛ وnull لما لا يُعرض فيه شيء */
-function baseReason(s: StatusEntry): string | null {
+function baseReason(s: StatusEntry, entityName?: string): string | null {
   switch (s.stage) {
     case 'analysis':
     case 'awaitingBidders':
-      return statusLine({ ...s, customText: undefined });
+      return statusLine({ ...s, customText: undefined }, entityName);
     case 'audit':
     case 'returnedFromAudit':
       return STAGE_LABELS[s.stage];
     case 'reviewCommittee':
-      return s.branch === 'negotiation' ? BRANCH_LABELS.negotiation : `بانتظار قرار ${reviewCommitteeName(s.committee)}`;
+      if (s.branch === 'negotiation') return BRANCH_LABELS.negotiation;
+      return s.committee === 'central' ? 'بانتظار قرار اللجنة المركزية، لتجاوز صلاحية لجنة التشكيل' : `بانتظار قرار ${reviewCommitteeName(s.committee, entityName)}`;
     case 'returnedFromReview':
-      return s.branch ? BRANCH_LABELS[s.branch] : statusLine({ ...s, customText: undefined });
+      return s.branch ? BRANCH_LABELS[s.branch] : statusLine({ ...s, customText: undefined }, entityName);
     case 'referralPending':
-      return `لم يُسجَّل قرار ${reviewCommitteeName(s.committee)}`;
+      return `لم يُسجَّل قرار ${reviewCommitteeName(s.committee, entityName)}`;
     case 'reviewApproved':
       return 'تمت المصادقة على التوصية ولم تتم الإحالة';
     default:
@@ -40,9 +41,9 @@ export function referralSettlement(item: TenderProject | StatusOrder): ReferralS
   const s = log.at(-1);
   if (!s) return null;
   if (s.stage === 'referred' || s.stage === 'sentToContracts') return { settled: true };
-  let reason = baseReason(s);
-  if (reason === null) return null;
   const project = 'bidders' in item ? item : undefined;
+  let reason = baseReason(s, project?.entityName);
+  if (reason === null) return null;
   let unwritten = s.stage === 'referralPending';
   if (logReviewDecided(log)) {
     if (project && approvalSuperseded(project)) {

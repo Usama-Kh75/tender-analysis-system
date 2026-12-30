@@ -8,8 +8,8 @@ import type { StatusEntry, TenderProject } from '../types/tender';
 export type StatusInput = Omit<StatusEntry, 'id' | 'recordedAt'>;
 
 // وصف الإدخال في سجل التدقيق: الإجراء والمذكرة وتاريخها إن وُجد
-export const describeStatus = (e: StatusEntry): string =>
-  `${statusLine(e) || 'غير محدد'}${e.memoNo ? ` — مذكرة رقم (${e.memoNo})` : ''}${e.memoDate ? ` — بتاريخ ${formatSheetDate(e.memoDate)}` : ''}`;
+export const describeStatus = (e: StatusEntry, entityName?: string): string =>
+  `${statusLine(e, entityName) || 'غير محدد'}${e.memoNo ? ` — مذكرة رقم (${e.memoNo})` : ''}${e.memoDate ? ` — بتاريخ ${formatSheetDate(e.memoDate)}` : ''}`;
 
 // الملاحظة متعددة الأسطر: توحيد نهايات الأسطر، وحذف الأسطر الفارغة وفراغات نهاية كل سطر، وتبقى الأسطر الداخلية كما كُتبت
 const cleanNote = (note?: string): string | undefined =>
@@ -64,7 +64,7 @@ export function withDefaultReadvertise(next: TenderProject, wasWithoutAnalysis: 
   if ('error' in r) return next;
   return addAuditLog(
     { ...next, statusLog: r.log, updatedAt: new Date().toISOString() },
-    'إضافة موقف للطلبية', `سُجّل الموقف الافتراضي تلقائياً: ${describeStatus(r.entry)}`, { newValue: describeStatus(r.entry) }
+    'إضافة موقف للطلبية', `سُجّل الموقف الافتراضي تلقائياً: ${describeStatus(r.entry, next.entityName)}`, { newValue: describeStatus(r.entry, next.entityName) }
   );
 }
 
@@ -84,7 +84,7 @@ export function createStatusHandlers(project: TenderProject, saveProject: (p: Te
   const handleAddStatus = (input: StatusInput): string | null => {
     const r = applyStatusAdd(log, input);
     if ('error' in r) return r.error;
-    commit(r.log, 'إضافة موقف للطلبية', `سُجّل الموقف: ${describeStatus(r.entry)}`, { newValue: describeStatus(r.entry) });
+    commit(r.log, 'إضافة موقف للطلبية', `سُجّل الموقف: ${describeStatus(r.entry, project.entityName)}`, { newValue: describeStatus(r.entry, project.entityName) });
     return null;
   };
 
@@ -94,8 +94,8 @@ export function createStatusHandlers(project: TenderProject, saveProject: (p: Te
     commit(
       r.log,
       'تعديل موقف الطلبية',
-      `عُدّل الموقف من (${describeStatus(r.old!)}) إلى (${describeStatus(r.entry)})`,
-      { oldValue: describeStatus(r.old!), newValue: describeStatus(r.entry) }
+      `عُدّل الموقف من (${describeStatus(r.old!, project.entityName)}) إلى (${describeStatus(r.entry, project.entityName)})`,
+      { oldValue: describeStatus(r.old!, project.entityName), newValue: describeStatus(r.entry, project.entityName) }
     );
     return null;
   };
@@ -103,7 +103,7 @@ export function createStatusHandlers(project: TenderProject, saveProject: (p: Te
   const handleDeleteStatus = (id: string): void => {
     const r = applyStatusDelete(log, id);
     if (!r) return;
-    commit(r.log, 'حذف موقف من الطلبية', `حُذف الموقف: ${describeStatus(r.old)}`, { oldValue: describeStatus(r.old) });
+    commit(r.log, 'حذف موقف من الطلبية', `حُذف الموقف: ${describeStatus(r.old, project.entityName)}`, { oldValue: describeStatus(r.old, project.entityName) });
   };
 
   // الإعلان وتاريخ الاستلام من كشف الموقف: بصياغة حفظ الإعدادات نفسها، ولا يمسّان statusLog أبداً

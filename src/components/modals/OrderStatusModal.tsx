@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { X, MapPin } from 'lucide-react';
 import type { ReviewCommitteeKind, StatusBranch, StatusEntry, StatusStage } from '../../types/tender';
-import { branchesOf, BRANCH_LABELS, COMMITTEE_LABELS, COMMITTEE_STAGES, MEMO_HINT, MEMO_HINT_STAGES, STAGE_LABELS, STAGE_ORDER, formatSheetDate, statusLine, statusText } from '../../utils/orderStatus';
+import { branchesOf, BRANCH_LABELS, centralHint, centralWithoutSub, COMMITTEE_OPTIONS, COMMITTEE_STAGES, defaultCommittee, MEMO_HINT, MEMO_HINT_STAGES, STAGE_LABELS, STAGE_ORDER, formatSheetDate, statusLine, statusText } from '../../utils/orderStatus';
 import { localDate } from '../../utils/localDate';
 import type { StatusInput } from '../../app/statusHandlers';
 import { WINNER_DETAIL_STAGES } from '../../utils/statusPreset';
@@ -19,6 +19,8 @@ interface OrderStatusModalProps {
   suggestions?: string[];
   // اسم العطاء الذي اختارته اللجنة (إن وُجد): يملأ تفصيل «قيد الإحالة» و«تمت الإحالة» حين يكون فارغاً
   winnerName?: string | null;
+  /** جهة المناقصة لاسم لجنة التشكيل؛ الطلبية بلا تحليل لا جهة لها */
+  entityName?: string;
   // حسم الإحالة (يحسبه من يملك الطلبية)
   settlement?: ReferralSettlement | null;
   // قسم بيانات يظهر فوق نموذج الموقف (المحرر في كشف الموقف)
@@ -39,11 +41,12 @@ const labelClass = 'block text-xs font-bold text-slate-700 mb-1';
 // نافذة موقف الطلبية: إضافة موقف جديد، وسجل المواقف (الأحدث أولاً) مع تعديل وحذف
 export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
   isOpen, onClose, title = 'موقف الطلبية', subtitle = 'أين الطلبية الآن وبأي مذكرة، والأخير في السجل هو الموقف الحالي',
-  statusLog, suggestions = [], winnerName, settlement = null, detailsSlot, statusHidden, statusHiddenNote, stacked, onAdd, onEdit, onDelete
+  statusLog, suggestions = [], winnerName, entityName, settlement = null, detailsSlot, statusHidden, statusHiddenNote, stacked, onAdd, onEdit, onDelete
 }) => {
   const [stage, setStage] = useState<StatusStage>('analysis');
   const [branch, setBranch] = useState<StatusBranch | ''>('');
-  const [committee, setCommittee] = useState<ReviewCommitteeKind | ''>('sub');
+  // null = لم يختر المستخدم فتتبع الافتراضي، فلا يصير النموذج «غير محفوظ» حين يتغير السجل
+  const [committeeChoice, setCommittee] = useState<ReviewCommitteeKind | '' | null>(null);
   const [customText, setCustomText] = useState('');
   const [memoNo, setMemoNo] = useState('');
   const [memoDate, setMemoDate] = useState(localDate());
@@ -59,17 +62,19 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
 
   if (!isOpen) return null;
 
+  const committee = committeeChoice ?? defaultCommittee(statusLog);
+  const centralMissing = centralWithoutSub(statusLog, stage, committee, editingId);
   const branches = branchesOf(stage);
   const hasCommittee = COMMITTEE_STAGES.includes(stage);
   // الأحدث إدخالاً أولاً: الأخير في المصفوفة هو الموقف الحالي
   const entries = [...statusLog].reverse();
   const currentId = statusLog.at(-1)?.id;
-  const preview = statusText({ stage, branch: branch || undefined, committee: committee || undefined, customText });
+  const preview = statusText({ stage, branch: branch || undefined, committee: committee || undefined, customText }, entityName);
 
   const reset = () => {
     setStage('analysis');
     setBranch('');
-    setCommittee('sub');
+    setCommittee(null);
     setCustomText('');
     setMemoNo('');
     setMemoDate(localDate());
@@ -83,7 +88,7 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
     setError(null);
     // التفصيل النصي يبقى عند تبديل الإجراء
     if (branch && !branchesOf(next).includes(branch)) setBranch('');
-    if (!COMMITTEE_STAGES.includes(next)) setCommittee('sub');
+    if (!COMMITTEE_STAGES.includes(next)) setCommittee(null);
     if (winnerName && (WINNER_DETAIL_STAGES as readonly string[]).includes(next) && !customText.trim()) setCustomText(winnerName);
   };
 
@@ -106,7 +111,7 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
     const known = Object.hasOwn(STAGE_LABELS, entry.stage);
     setStage(known ? entry.stage : 'analysis');
     setBranch(known ? entry.branch ?? '' : '');
-    setCommittee(COMMITTEE_STAGES.includes(entry.stage) ? entry.committee ?? '' : 'sub');
+    setCommittee(COMMITTEE_STAGES.includes(entry.stage) ? entry.committee ?? '' : null);
     setCustomText(entry.customText ?? '');
     setMemoNo(entry.memoNo ?? '');
     setMemoDate(entry.memoDate ?? '');
@@ -174,14 +179,16 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
                 <div>
                   <label htmlFor="status-committee" className={labelClass}>اللجنة</label>
                   <select id="status-committee" value={committee} onChange={(e) => setCommittee(e.target.value as ReviewCommitteeKind | '')} className={fieldClass}>
-                    <option value="sub">{COMMITTEE_LABELS.sub}</option>
-                    <option value="central">{COMMITTEE_LABELS.central}</option>
+                    <option value="sub">{COMMITTEE_OPTIONS.sub}</option>
+                    <option value="central">{COMMITTEE_OPTIONS.central}</option>
                     <option value="">غير محددة</option>
                   </select>
                 </div>
               )}
 
               <div className="sm:col-span-2">
+                {/* عنصر ثابت الوجود ليعلنه قارئ الشاشة؛ تذكير لا يمنع الحفظ */}
+                <p role="status" className={centralMissing ? 'text-[11px] text-slate-500 mb-2' : undefined}>{centralMissing ? centralHint(entityName) : ''}</p>
                 <label htmlFor="status-custom" className={labelClass}>
                   {stage === 'other' ? <>النص <span className="text-rose-600">*</span></>
                     : branch === 'otherReturn' ? <>سبب الإعادة بالتفصيل <span className="text-rose-600">*</span></>
@@ -246,7 +253,7 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
                     <div className="text-xs space-y-0.5 min-w-0 flex-1">
                       {(() => {
                         // شارة «الحالي» تلازم سطر الإجراء الأول، والتفصيل (إن وُجد) في السطر التالي
-                        const [head, ...rest] = (statusText(entry) || 'غير محدد').split('\n');
+                        const [head, ...rest] = (statusText(entry, entityName) || 'غير محدد').split('\n');
                         return (
                           <div className="font-black text-slate-900">
                             {head}
@@ -261,8 +268,8 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
                       {entry.note && <div className="text-slate-500 break-words whitespace-pre-line">{entry.note}</div>}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <button type="button" onClick={() => startEdit(entry.id)} aria-label={`تعديل موقف: ${[statusLine(entry) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg cursor-pointer">تعديل</button>
-                      <button type="button" onClick={() => handleDelete(entry.id)} aria-label={`حذف موقف: ${[statusLine(entry) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer">حذف</button>
+                      <button type="button" onClick={() => startEdit(entry.id)} aria-label={`تعديل موقف: ${[statusLine(entry, entityName) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg cursor-pointer">تعديل</button>
+                      <button type="button" onClick={() => handleDelete(entry.id)} aria-label={`حذف موقف: ${[statusLine(entry, entityName) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer">حذف</button>
                     </div>
                   </li>
                 ))}

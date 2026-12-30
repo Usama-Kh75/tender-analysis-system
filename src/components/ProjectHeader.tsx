@@ -235,7 +235,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               : 'bg-blue-50 hover:bg-blue-100 text-blue-900 text-xs font-bold px-3.5 py-1 rounded-full border border-blue-200 cursor-pointer transition'}
           >
             {lag && <span aria-hidden="true">⚠ </span>}
-            {statusBadgeText(currentProject.statusLog)}
+            {statusBadgeText(currentProject.statusLog, currentProject.entityName)}
             {lag && <span className="sr-only"> — {lag.text}</span>}
           </button>
           <button

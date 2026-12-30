@@ -64,13 +64,44 @@ export const COMMITTEE_STAGES: StatusStage[] = ['reviewCommittee', 'returnedFrom
 export const COMMITTEE_LABELS: Record<ReviewCommitteeKind, string> = { sub: 'الفرعية', central: 'المركزية' };
 const isCommittee = (v: unknown): v is ReviewCommitteeKind => typeof v === 'string' && Object.hasOwn(COMMITTEE_LABELS, v);
 
-/** اسم اللجنة على نص التعليمات (المادة 16/أولاً وثالثاً)، بوصفها إن سُجّل */
-export const reviewCommitteeName = (committee?: ReviewCommitteeKind): string =>
-  isCommittee(committee) ? `اللجنة ${COMMITTEE_LABELS[committee]} للمصادقة على الإحالة` : 'لجنة المصادقة على الإحالة';
+/** خيارا قائمة «اللجنة» في نموذجي الموقف */
+export const COMMITTEE_OPTIONS: Record<ReviewCommitteeKind, string> = { sub: 'الفرعية (لجنة التشكيل)', central: 'المركزية (ما تجاوز صلاحية التشكيل)' };
+
+/** لام الجر على اسم الجهة: «للشركة»، «للجنة»، «لوزارة»، وما لا يبدأ بحرف عربي «لـ (الاسم)» */
+export function withLam(name: string): string {
+  if (name.startsWith('الل')) return `ل${name.slice(2)}`;
+  if (name.startsWith('ال')) return `لل${name.slice(2)}`;
+  return /^[\u0621-\u064A]/.test(name) ? `ل${name}` : `لـ (${name})`;
+}
+
+/** اسم اللجنة على نص التعليمات (المادة 16/أولاً وثالثاً)، بوصفها إن سُجّل؛ ولجنة التشكيل تُضاف إلى اسم الجهة (أسامة 2026-12-30) */
+export const reviewCommitteeName = (committee?: ReviewCommitteeKind, entityName?: string): string => {
+  if (!isCommittee(committee)) return 'لجنة المصادقة على الإحالة';
+  const entity = committee === 'sub' ? entityName?.trim() : '';
+  return entity ? `لجنة المصادقة على الإحالة ${withLam(entity)}` : `اللجنة ${COMMITTEE_LABELS[committee]} للمصادقة على الإحالة`;
+};
 
 /** نص المصادقة (المادة 16/ثانياً/أ) */
-export const approvalText = (committee?: ReviewCommitteeKind): string =>
-  isCommittee(committee) ? `صادقت اللجنة ${COMMITTEE_LABELS[committee]} على التوصية` : 'تمت المصادقة على التوصية';
+export const approvalText = (committee?: ReviewCommitteeKind, entityName?: string): string => {
+  if (!isCommittee(committee)) return 'تمت المصادقة على التوصية';
+  return committee === 'sub' && entityName?.trim()
+    ? `صادقت ${reviewCommitteeName(committee, entityName)} على التوصية`
+    : `صادقت اللجنة ${COMMITTEE_LABELS[committee]} على التوصية`;
+};
+
+/** لجنة الإدخال الجديد الافتراضية: لجنة آخر إدخال لمرحلة لجنة في السجل، وإلا الفرعية */
+export const defaultCommittee = (log: StatusEntry[] = []): ReviewCommitteeKind =>
+  [...log].reverse().find(e => COMMITTEE_STAGES.includes(e.stage) && isCommittee(e.committee))?.committee ?? 'sub';
+
+/** رفعٌ إلى المركزية بلا ذكر سابق للجنة التشكيل (أو غير المحددة) في السجل؛ للتذكير وحده */
+export function centralWithoutSub(log: StatusEntry[], stage: StatusStage, committee: ReviewCommitteeKind | '' | undefined, editingId?: string | null): boolean {
+  if (stage !== 'reviewCommittee' || committee !== 'central') return false;
+  const i = editingId ? log.findIndex(e => e.id === editingId) : -1;
+  return !(i < 0 ? log : log.slice(0, i)).some(e => COMMITTEE_STAGES.includes(e.stage) && e.committee !== 'central');
+}
+
+export const centralHint = (entityName?: string): string =>
+  `تُحال التوصية أولاً إلى ${reviewCommitteeName('sub', entityName)}، وتُرفع إلى المركزية إذا تجاوزت صلاحيتها المالية. إن سبق ذلك فسجّله في الموقف`;
 
 /** مراحل يُذكَّر عندها برقم القرار أو المذكرة (اختياري، لا يمنع الحفظ) */
 export const MEMO_HINT_STAGES: StatusStage[] = ['returnedFromReview', 'reviewApproved', 'returnedFromAudit'];
@@ -87,15 +118,16 @@ function isValidDate(v: unknown): v is string {
 
 const DASHED_DETAIL_STAGES: StatusStage[] = ['audit', 'returnedFromAudit', 'reviewCommittee', 'returnedFromReview'];
 
-export function statusText(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'committee'>): string {
+export function statusText(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'committee'>, entityName?: string): string {
   const detail = typeof e.customText === 'string' ? e.customText.trim() : '';
   if (e.stage === 'other') return e.customText ?? '';
   // مرحلة غير معروفة (من نسخة أحدث) تُعامل «غير محدد» ولا تُحذف
   if (!isStage(e.stage)) return 'غير محدد';
   // الإجراء في سطر والتفصيل في السطر التالي (التفصيل حقل حر قد يكون جهة أو جملة، فلا «إلى»)
   if (e.stage === 'referred') return detail ? `${STAGE_LABELS.referred}\n${detail}` : STAGE_LABELS.referred;
-  const label = e.stage === 'reviewApproved' ? approvalText(e.committee)
-    : COMMITTEE_STAGES.includes(e.stage) ? STAGE_LABELS[e.stage].replace(reviewCommitteeName(), reviewCommitteeName(e.committee))
+  const label = e.stage === 'reviewApproved' ? approvalText(e.committee, entityName)
+    : e.stage === 'reviewCommittee' && e.committee === 'central' ? `رُفعت إلى ${reviewCommitteeName('central')}`
+    : COMMITTEE_STAGES.includes(e.stage) ? STAGE_LABELS[e.stage].replace(reviewCommitteeName(), () => reviewCommitteeName(e.committee, entityName))
     : STAGE_LABELS[e.stage];
   const base = e.branch ? `${label}: ${BRANCH_LABELS[e.branch]}` : label;
   // التفصيل مع هذه المراحل جملة مستقلة (سبب عدم الحسم)، ومع غيرها تكملة للإجراء
@@ -103,7 +135,7 @@ export function statusText(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText
 }
 
 /** نص الموقف في سطر واحد (سجل التدقيق، الترويسة، بطاقة المناقصة): الأسطر تُوصل بـ « — ». */
-export const statusLine = (e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'committee'>): string => statusText(e).replace(/\s*\n\s*/g, ' — ');
+export const statusLine = (e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'committee'>, entityName?: string): string => statusText(e, entityName).replace(/\s*\n\s*/g, ' — ');
 
 export function validateStatusEntry(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'memoDate'>): string | null {
   if (!isStage(e.stage)) return 'الإجراء غير معروف';
@@ -223,6 +255,9 @@ export const REFERRAL_FIRST_ORDER: StatusStage[] = ['referred', 'referralPending
 
 type SheetSource = { kind: 'tender' | 'order'; item: TenderProject | StatusOrder };
 
+// الطلبية بلا تحليل لا اسم جهة لها
+const entityOf = (item: TenderProject | StatusOrder): string | undefined => 'bidders' in item ? item.entityName : undefined;
+
 /**
  * كشف الموقف: المناقصات المحفوظة والطلبيات بلا تحليل معاً.
  * 'number' (الافتراضي): برقم الطلبية (السنة ثم التسلسل ثم الرمز).
@@ -270,7 +305,7 @@ export function statusSheetRows(projects: TenderProject[], orders: StatusOrder[]
   const previousLine = (src: SheetSource): string => {
     const label = announcementLabel(src.item.announcementNo);
     const s = src.item.statusLog?.at(-1);
-    const status = s ? (statusLine(s) || 'غير محدد') : 'لم يُسجَّل موقف';
+    const status = s ? (statusLine(s, entityOf(src.item)) || 'غير محدد') : 'لم يُسجَّل موقف';
     return `${label ? `السابق (${label})` : 'السابق'}: ${status}`;
   };
   const sorted = merged.sort((a, b) => {
@@ -295,7 +330,7 @@ export function statusSheetRows(projects: TenderProject[], orders: StatusOrder[]
       announcement: announcementLabel(p.announcementNo) ?? '',
       receivedAt: formatSheetDate(p.receivedAt),
       receivedBids: receivedBidsText(p.receivedBidsCount),
-      action: s ? statusText(s) : '',
+      action: s ? statusText(s, entityOf(p)) : '',
       ...settlementCell(referralSettlement(p)),
       memoNo: s?.memoNo ?? '',
       date: s ? formatSheetDate(s.memoDate) : '',
@@ -309,7 +344,7 @@ export function statusSheetRows(projects: TenderProject[], orders: StatusOrder[]
 export { isValidDate };
 
 /** نص زر الموقف في رأس المناقصة: آخر مدخل في المصفوفة (لا الأحدث تاريخاً) */
-export function statusBadgeText(log: StatusEntry[] | undefined): string {
+export function statusBadgeText(log: StatusEntry[] | undefined, entityName?: string): string {
   const last = log?.[log.length - 1];
-  return last ? `الموقف: ${statusLine(last) || 'غير محدد'}` : 'الموقف: لم يُسجَّل';
+  return last ? `الموقف: ${statusLine(last, entityName) || 'غير محدد'}` : 'الموقف: لم يُسجَّل';
 }

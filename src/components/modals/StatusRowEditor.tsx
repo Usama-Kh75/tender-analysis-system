@@ -119,7 +119,7 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
       <OrderStatusModal
         isOpen stacked onClose={onClose}
         title="تعديل موقف الطلبية" subtitle={[project!.referenceNumber, project!.title].filter(Boolean).join(' — ')}
-        statusLog={project!.statusLog ?? []} suggestions={[...new Set(project!.bidders.map(b => b.name.trim()).filter(Boolean))]} winnerName={chosenWinnerName(project!)} settlement={referralSettlement(project!)} detailsSlot={detailsSection}
+        statusLog={project!.statusLog ?? []} suggestions={[...new Set(project!.bidders.map(b => b.name.trim()).filter(Boolean))]} winnerName={chosenWinnerName(project!)} entityName={project!.entityName} settlement={referralSettlement(project!)} detailsSlot={detailsSection}
         onAdd={tenderHandlers!.handleAddStatus} onEdit={tenderHandlers!.handleEditStatus} onDelete={tenderHandlers!.handleDeleteStatus}
       />
     );

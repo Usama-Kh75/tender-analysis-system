@@ -92,7 +92,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
     // وكذا بعد الإعادة إلى اللجنة من التدقيق أو المراجعة: التوصية ستُرفع من جديد
     const last = project.statusLog?.at(-1)?.stage;
     if (!isPreAwardStatus(project) && last !== 'returnedFromReview' && last !== 'returnedFromAudit') return;
-    const had = project.statusLog?.length ? `الموقف المسجَّل للطلبية: «${statusBadgeText(project.statusLog).replace(/^الموقف: /, '')}».` : 'لم يُسجَّل موقف للطلبية.';
+    const had = project.statusLog?.length ? `الموقف المسجَّل للطلبية: «${statusBadgeText(project.statusLog, project.entityName).replace(/^الموقف: /, '')}».` : 'لم يُسجَّل موقف للطلبية.';
     // بعد أن يُرسَل تحديث الحالة وتُغلق النافذة، فلا تقطع نقل التركيز
     setTimeout(() => { if (window.confirm(`${had} اختارت اللجنة الترسية الآن، فهل تسجّل الموقف الجديد؟`)) onOpenStatus({ award: true }); }, 0);
   };

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { ReviewCommitteeKind, StatusBranch, StatusStage, TenderProject } from '../types/tender';
-import { branchesOf, BRANCH_LABELS, COMMITTEE_LABELS, COMMITTEE_STAGES, MEMO_HINT, MEMO_HINT_STAGES, STAGE_LABELS, STAGE_ORDER, formatSheetDate, statusLine, statusText } from '../utils/orderStatus';
+import { branchesOf, BRANCH_LABELS, centralHint, centralWithoutSub, COMMITTEE_OPTIONS, COMMITTEE_STAGES, defaultCommittee, MEMO_HINT, MEMO_HINT_STAGES, STAGE_LABELS, STAGE_ORDER, formatSheetDate, statusLine, statusText } from '../utils/orderStatus';
 import { localDate } from '../utils/localDate';
 import { analysisPath } from '../utils/analysisPath';
 import { referralSettlement } from '../utils/referralSettlement';
@@ -36,8 +36,8 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   }));
   const [stage, setStage] = useState<StatusStage>(base.stage);
   const [branch, setBranch] = useState<StatusBranch | ''>('');
-  // الافتراضي «الفرعية» لأنها الغالب (أسامة 2026-12-30)، ولا يجعل النموذج «غير محفوظ» وحده
-  const [committee, setCommittee] = useState<ReviewCommitteeKind | ''>('sub');
+  // null = لم يختر المستخدم فتتبع الافتراضي، فلا يصير النموذج «غير محفوظ» حين يتغير السجل
+  const [committeeChoice, setCommittee] = useState<ReviewCommitteeKind | '' | null>(null);
   const [customText, setCustomText] = useState(base.customText);
   const [memoNo, setMemoNo] = useState('');
   const [memoDate, setMemoDate] = useState(base.memoDate);
@@ -46,9 +46,12 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   const [error, setError] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLSelectElement>(null);
+  const fallback = defaultCommittee(project.statusLog);
+  const committee = committeeChoice ?? fallback;
+  const centralMissing = centralWithoutSub(project.statusLog ?? [], stage, committee, editingId);
 
   // النموذج «متسخ» إن اختلف حقل عن قيمته الابتدائية أو كان تعديلاً جارياً
-  const dirty = editingId !== null || stage !== base.stage || branch !== '' || committee !== 'sub' || customText !== base.customText || memoNo !== '' || memoDate !== base.memoDate || note !== base.note;
+  const dirty = editingId !== null || stage !== base.stage || branch !== '' || committee !== fallback || customText !== base.customText || memoNo !== '' || memoDate !== base.memoDate || note !== base.note;
   useEffect(() => {
     onDirtyChange(dirty);
     return () => onDirtyChange(false);
@@ -59,7 +62,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   // الأحدث إدخالاً أولاً: الأخير في المصفوفة هو الموقف الحالي
   const entries = [...(project.statusLog ?? [])].reverse();
   const currentId = project.statusLog?.at(-1)?.id;
-  const preview = statusText({ stage, branch: branch || undefined, committee: committee || undefined, customText });
+  const preview = statusText({ stage, branch: branch || undefined, committee: committee || undefined, customText }, project.entityName);
   // أسماء مقترحة للجهة المحال إليها: مجهزو المناقصة
   const suggestions = project.bidders.map(b => b.name).filter(Boolean);
 
@@ -67,7 +70,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
     setBase({ stage: 'analysis', customText: '', memoDate: localDate(), note: '' });
     setStage('analysis');
     setBranch('');
-    setCommittee('sub');
+    setCommittee(null);
     setCustomText('');
     setMemoNo('');
     setMemoDate(localDate());
@@ -80,7 +83,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
     setStage(next);
     setError(null);
     if (branch && !branchesOf(next).includes(branch)) setBranch('');
-    if (!COMMITTEE_STAGES.includes(next)) setCommittee('sub');
+    if (!COMMITTEE_STAGES.includes(next)) setCommittee(null);
     // اسم الفائز يملأ التفصيل الفارغ فقط، ولا يستبدل ما كتبه المستخدم
     if ((WINNER_DETAIL_STAGES as readonly string[]).includes(next) && !customText.trim()) {
       const winner = chosenWinnerName(project);
@@ -107,7 +110,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
     const known = Object.hasOwn(STAGE_LABELS, entry.stage);
     setStage(known ? entry.stage : 'analysis');
     setBranch(known ? entry.branch ?? '' : '');
-    setCommittee(COMMITTEE_STAGES.includes(entry.stage) ? entry.committee ?? '' : 'sub');
+    setCommittee(COMMITTEE_STAGES.includes(entry.stage) ? entry.committee ?? '' : null);
     setCustomText(entry.customText ?? '');
     setMemoNo(entry.memoNo ?? '');
     setMemoDate(entry.memoDate ?? '');
@@ -194,14 +197,16 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
                 <div>
                   <label htmlFor="status-committee" className={labelClass}>اللجنة</label>
                   <select id="status-committee" value={committee} onChange={(e) => setCommittee(e.target.value as ReviewCommitteeKind | '')} className={fieldClass}>
-                    <option value="sub">{COMMITTEE_LABELS.sub}</option>
-                    <option value="central">{COMMITTEE_LABELS.central}</option>
+                    <option value="sub">{COMMITTEE_OPTIONS.sub}</option>
+                    <option value="central">{COMMITTEE_OPTIONS.central}</option>
                     <option value="">غير محددة</option>
                   </select>
                 </div>
               )}
 
               <div className="sm:col-span-2">
+                {/* عنصر ثابت الوجود ليعلنه قارئ الشاشة؛ تذكير لا يمنع الحفظ */}
+                <p role="status" className={centralMissing ? 'text-[11px] text-slate-500 mb-2' : undefined}>{centralMissing ? centralHint(project.entityName) : ''}</p>
                 <label htmlFor="status-custom" className={labelClass}>
                   {stage === 'other' ? <>النص <span className="text-rose-600">*</span></>
                     : branch === 'otherReturn' ? <>سبب الإعادة بالتفصيل <span className="text-rose-600">*</span></>
@@ -266,7 +271,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
                     <div className="text-xs space-y-0.5 min-w-0 flex-1">
                       {(() => {
                         // شارة «الحالي» تلازم سطر الإجراء الأول، والتفصيل (إن وُجد) في السطر التالي
-                        const [head, ...rest] = (statusText(entry) || 'غير محدد').split('\n');
+                        const [head, ...rest] = (statusText(entry, project.entityName) || 'غير محدد').split('\n');
                         return (
                           <div className="font-black text-slate-900">
                             {head}
@@ -281,8 +286,8 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
                       {entry.note && <div className="text-slate-500 break-words whitespace-pre-line">{entry.note}</div>}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <button type="button" onClick={() => startEdit(entry.id)} aria-label={`تعديل موقف: ${[statusLine(entry) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg cursor-pointer">تعديل</button>
-                      <button type="button" onClick={() => handleDelete(entry.id)} aria-label={`حذف موقف: ${[statusLine(entry) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer">حذف</button>
+                      <button type="button" onClick={() => startEdit(entry.id)} aria-label={`تعديل موقف: ${[statusLine(entry, project.entityName) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg cursor-pointer">تعديل</button>
+                      <button type="button" onClick={() => handleDelete(entry.id)} aria-label={`حذف موقف: ${[statusLine(entry, project.entityName) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer">حذف</button>
                     </div>
                   </li>
                 ))}

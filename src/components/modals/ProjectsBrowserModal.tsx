@@ -145,7 +145,7 @@ export const ProjectsBrowserModal: React.FC<ProjectsBrowserModalProps> = ({
                   <span className="block text-xs text-slate-600 mt-1">
                     الموقف:{' '}
                     {status
-                      ? <bdi className="font-bold text-amber-800">{statusLine(status) || 'غير محدد'}</bdi>
+                      ? <bdi className="font-bold text-amber-800">{statusLine(status, project.entityName) || 'غير محدد'}</bdi>
                       : <span className="text-slate-500">لم يُحدد</span>}
                   </span>
                 </button>
