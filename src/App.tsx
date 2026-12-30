@@ -23,6 +23,7 @@ import { StatusWindow } from './components/modals/StatusWindow';
 import { StudyView } from './components/StudyView';
 import { ReportView } from './components/ReportView';
 import { StartScreen } from './components/StartScreen';
+import { HelpWindow } from './components/modals/HelpWindow';
 import { DuplicateManagerAlert } from './components/DuplicateManagerAlert';
 import { ProjectHeader, type StageLockNotice } from './components/ProjectHeader';
 import { openStage, stageGate } from './utils/stageLock';
@@ -117,6 +118,8 @@ export function App() {
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
   const [isProjectsOpen, setIsProjectsOpen] = useState(false);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
+  // «مساعدة»: عرض بلا إدخال، خارج blockingWork
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPageBreaksOpen, setIsPageBreaksOpen] = useState(false);
   const [isManualOpen, setIsManualOpen] = useState(false);
   // أرقام مكتوبة في «إدخال يدوي» لم تُحفظ بعد (يمنع التحديث)
@@ -261,7 +264,9 @@ export function App() {
           onImportBackup={importAnyBackup}
           onOpenStatusSheet={hasOrders ? () => setIsStatusSheetOpen(true) : undefined}
           onBackupAll={hasOrders ? handleBackupAll : undefined}
+          onOpenHelp={() => setIsHelpOpen(true)}
         />
+        {isHelpOpen && <HelpWindow onClose={() => setIsHelpOpen(false)} />}
         {/* مركَّب دائماً (يرجع null وهو مغلق): لو رُبط بوجود الطلبيات لأزاله حذف آخر طلبية وهو مفتوح فيبقى isStatusSheetOpen عالقاً */}
         <StatusSheetModal
           key={`status-sheet-${isStatusSheetOpen}`}
@@ -414,6 +419,7 @@ export function App() {
         onOpenStatusSheet={() => setIsStatusSheetOpen(true)}
         onOpenAuditTrail={() => setIsAuditOpen(true)}
         onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
+        onOpenHelp={() => setIsHelpOpen(true)}
         unsavedCount={unsaved.length}
         lastBackupAt={lastBackupTime(backupMarks)}
         onBackupAll={handleBackupAll}
@@ -616,6 +622,7 @@ export function App() {
       <UndoBar notice={shownNotice} onUndo={handleUndo} onClose={closeUndoNotice} />
 
       {/* Modals */}
+      {isHelpOpen && <HelpWindow tab={activeTab} onOpenTab={goTab} onClose={() => setIsHelpOpen(false)} />}
       {validityBidderId && currentProject.bidders.some(b => b.id === validityBidderId) && (
         <BidValidityModal
           key={`${currentProject.id}:${validityBidderId}`}

@@ -10,10 +10,11 @@ interface StartScreenProps {
   // تظهر الزران معاً فقط حين توجد طلبيات كشف بلا تحليل (وإلا تبقى الشاشة بسيطة)
   onOpenStatusSheet?: () => void;
   onBackupAll?: () => void;
+  onOpenHelp: () => void;
 }
 
 // لا مناقصة محفوظة (بعد «إعادة ضبط النظام» أو حذف آخر مناقصة): شاشة بداية بدل مناقصة فارغة تُنشأ تلقائياً
-export const StartScreen: React.FC<StartScreenProps> = ({ recoveryNotice, onCreate, onImportBackup, onOpenStatusSheet, onBackupAll }) => {
+export const StartScreen: React.FC<StartScreenProps> = ({ recoveryNotice, onCreate, onImportBackup, onOpenStatusSheet, onBackupAll, onOpenHelp }) => {
   const [isNewProjectOpen, setIsNewProjectOpen] = useState(false);
   const handleCreateProject = onCreate;
   const handleImportBackup = onImportBackup;
@@ -65,6 +66,9 @@ export const StartScreen: React.FC<StartScreenProps> = ({ recoveryNotice, onCrea
             </button>
           </div>
         )}
+        <button type="button" onClick={onOpenHelp} className="text-sm font-bold text-blue-700 hover:underline cursor-pointer rounded">
+          مساعدة
+        </button>
       </div>
       <NewProjectModal
         isOpen={isNewProjectOpen}
