@@ -189,7 +189,7 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
                 {rows.map(r => (
                   <tr key={`${r.kind}-${r.id}`} className={`break-inside-avoid${r.tone !== 'none' ? ` ${TONE_STYLES[r.tone].className}` : ''}`}>
                     {cols.map(c => (
-                      <td key={c.key} className={`${c.align === 'center' ? `${cell} text-center` : cell}${c.key === 'referenceNumber' || c.key === 'settlement' ? ' whitespace-nowrap' : c.key === 'action' || c.key === 'note' ? ' whitespace-pre-line' : ''}`}>
+                      <td key={c.key} className={`${c.align === 'center' ? `${cell} text-center` : cell}${c.key === 'referenceNumber' || (c.key === 'settlement' && !r.settlementHasReason) ? ' whitespace-nowrap' : c.key === 'action' || c.key === 'note' ? ' whitespace-pre-line' : ''}`}>
                         {c.key === 'no' || c.key === 'announcement' ? r[c.key] : c.align === 'center' ? <bdi>{r[c.key]}</bdi> : r[c.key]}
                         {c.key === 'action' && r.previous.map(p => (
                           <span key={`${p.kind}-${p.id}`} className="block text-[11px] text-slate-600 mt-1 no-print print:hidden">{p.text}</span>

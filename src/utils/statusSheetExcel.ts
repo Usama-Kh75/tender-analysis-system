@@ -29,7 +29,7 @@ export const STATUS_COLUMNS: StatusColumnDef[] = [
   { key: 'receivedAt', header: 'تاريخ الاستلام', wch: 14, align: 'center', optional: true },
   { key: 'receivedBids', header: 'العطاءات المستلمة', wch: 12, align: 'center', optional: true },
   { key: 'action', header: 'الإجراء', wch: 40, align: 'right', optional: false },
-  { key: 'settlement', header: 'حسم الإحالة', wch: 12, align: 'center', optional: true },
+  { key: 'settlement', header: 'حسم الإحالة', wch: 18, align: 'center', optional: true },
   { key: 'memoNo', header: 'رقم المذكرة', wch: 14, align: 'center', optional: true },
   { key: 'date', header: 'التاريخ', wch: 14, align: 'center', optional: true },
   { key: 'note', header: 'الملاحظات', wch: 30, align: 'right', optional: true }

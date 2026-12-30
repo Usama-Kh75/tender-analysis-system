@@ -45,7 +45,7 @@ function bidsGaps(p: TenderProject): StageGap[] {
 export function stageGate(p: TenderProject, tab: StageId): StageGate {
   if (tab === 'bids' || withoutAnalysis(p)) return OPEN;
   const states = stageStates(p);
-  // محضر خرج من اللجنة: لا تُقفل المناقصة المكتملة ولو عادت علامة على فقرة فيها. لا يُشترط قرار المراجعة
+  // محضر خرج من اللجنة: لا تُقفل المناقصة المكتملة ولو عادت علامة على فقرة فيها. لا يُشترط قرار المصادقة
   // (فلا تُقفل طلبية قديمة آخر موقفها التدقيق)، وبالإعادة إلى اللجنة يسقط الاستثناء
   const path = tenderPath(p);
   if ((path.award !== null || path.noWinner !== null) && reportLeftCommittee(p)) return OPEN;

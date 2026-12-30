@@ -16,7 +16,7 @@ interface NextStepBarProps {
 export const NextStepBar: React.FC<NextStepBarProps> = ({ project, onGo, activeTab, activeBidderId }) => {
   // خطوة مرحلة التبويب المفتوح وحدها، بنصها وأزرارها (stageStep)
   const step = stageStep(project, activeTab, activeBidderId);
-  // الإعادة من لجنة المراجعة تُذكر فوق خطوة تبويبي العطاءات والدراسة ولا تحل محلها (تبويب المحضر خطوته هي)
+  // الإعادة من لجنة المصادقة على الإحالة تُذكر فوق خطوة تبويبي العطاءات والدراسة ولا تحل محلها (تبويب المحضر خطوته هي)
   const returned = activeTab === 'report' ? null : returnedNotice(project);
   const notice = returned && (
     <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 px-3 py-1.5 text-xs font-bold wrap-break-word no-print print:hidden">{returned}</div>

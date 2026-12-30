@@ -218,9 +218,9 @@ export type InvitationType = 'general' | 'limited' | 'twoStage' | 'direct' | 'si
 
 /** موقف الطلبية: الإجراء الحالي وفرعه الاختياري (انظر utils/orderStatus.ts). */
 export type StatusStage = 'analysis' | 'awaitingBidders' | 'audit' | 'returnedFromAudit' | 'reviewCommittee' | 'returnedFromReview' | 'reviewApproved' | 'referralPending' | 'referred' | 'sentToContracts' | 'readvertise' | 'other';
-// reduction..otherReturn: أسباب إعادة التوصية من لجنة المراجعة
+// reduction..otherReturn: أسباب إعادة التوصية من لجنة المصادقة على الإحالة
 export type StatusBranch = 'technical' | 'commercial' | 'documents' | 'negotiation' | 'reduction' | 'restudy' | 'completion' | 'otherReturn';
-/** لجنة المراجعة المعنية: الفرعية أو المركزية (مراحل COMMITTEE_STAGES وحدها) */
+/** لجنة المصادقة على الإحالة المعنية: الفرعية أو المركزية (مراحل COMMITTEE_STAGES وحدها) */
 export type ReviewCommitteeKind = 'sub' | 'central';
 
 export interface StatusEntry {

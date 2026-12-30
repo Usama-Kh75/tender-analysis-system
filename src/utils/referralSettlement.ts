@@ -4,7 +4,12 @@ import { BRANCH_LABELS, reviewCommitteeName, STAGE_LABELS, statusLine } from './
 import { approvalSuperseded, logReviewDecided } from './tenderPath';
 import { buildRecommendation } from './recommendation';
 
-export type ReferralSettlement = { settled: true } | { settled: false; reason: string };
+export type ReferralSettlement = { settled: true } | {
+  settled: false;
+  reason: string;
+  /** السبب بلا تفصيله المكتوب، حين لا يُفهم من نص «الإجراء» نفسه فيُكتب في عمود الكشف */
+  cellReason?: string;
+};
 
 /** سبب عدم الحسم من آخر موقف بلا تفصيله المكتوب؛ وnull لما لا يُعرض فيه شيء */
 function baseReason(s: StatusEntry): string | null {
@@ -20,9 +25,9 @@ function baseReason(s: StatusEntry): string | null {
     case 'returnedFromReview':
       return s.branch ? BRANCH_LABELS[s.branch] : statusLine({ ...s, customText: undefined });
     case 'referralPending':
-      return 'لم يُسجَّل قرار لجنة المراجعة';
+      return `لم يُسجَّل قرار ${reviewCommitteeName(s.committee)}`;
     case 'reviewApproved':
-      return 'صادقت اللجنة على التوصية ولم تتم الإحالة';
+      return 'تمت المصادقة على التوصية ولم تتم الإحالة';
     default:
       // «إعادة إعلان» و«إجراء آخر» (ومنه الملغاة) والمرحلة المجهولة
       return null;
@@ -38,17 +43,25 @@ export function referralSettlement(item: TenderProject | StatusOrder): ReferralS
   let reason = baseReason(s);
   if (reason === null) return null;
   const project = 'bidders' in item ? item : undefined;
+  let unwritten = s.stage === 'referralPending';
   if (logReviewDecided(log)) {
     if (project && approvalSuperseded(project)) {
       reason = 'تغيّرت التوصية بعد المصادقة';
+      unwritten = true;
     } else {
       const rec = project ? buildRecommendation(project) : undefined;
       if (!rec || (rec.kind === 'award' && rec.chosenByCommittee)) return { settled: true };
-      reason = 'صادقت اللجنة على التوصية ولم تتم الإحالة';
+      reason = 'تمت المصادقة على التوصية ولم تتم الإحالة';
+      unwritten = true;
     }
   }
   const detail = s.customText?.trim().replace(/\s*\n\s*/g, ' — ');
-  return { settled: false, reason: detail ? `${reason} — ${detail}` : reason };
+  return { settled: false, reason: detail ? `${reason} — ${detail}` : reason, ...(unwritten ? { cellReason: reason } : {}) };
 }
 
-export const settlementLabel = (v: ReferralSettlement | null): string => (v ? (v.settled ? 'حُسمت' : 'لم تُحسم') : '');
+/** خلية عمود «حسم الإحالة» في الكشف */
+export function settlementCell(v: ReferralSettlement | null): { settlement: string; settlementHasReason: boolean } {
+  if (!v) return { settlement: '', settlementHasReason: false };
+  if (v.settled) return { settlement: 'حُسمت', settlementHasReason: false };
+  return { settlement: v.cellReason ? `لم تُحسم: ${v.cellReason}` : 'لم تُحسم', settlementHasReason: !!v.cellReason };
+}

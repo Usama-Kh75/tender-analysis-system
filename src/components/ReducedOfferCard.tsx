@@ -1,3 +1,4 @@
+import { reviewCommitteeName } from '../utils/orderStatus';
 import React, { useEffect, useId, useState } from 'react';
 import type { Bidder, TenderProject } from '../types/tender';
 import { reducedOfferTargets, type ReducedOfferLetter } from '../utils/reducedOffer';
@@ -45,7 +46,7 @@ export const ReducedOfferCard: React.FC<ReducedOfferCardProps> = ({ project, def
     <section id="reduced-offer-card" tabIndex={-1} aria-labelledby={headingId} className="no-print print:hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
       <h3 id={headingId} className="text-sm sm:text-base font-black text-slate-800">عرض مخفّض بعد التفاوض</h3>
       <div className="text-xs font-bold text-slate-600 leading-relaxed">
-        التفاوض من عمل لجنة المراجعة، والمجهز هو من يقدّم العرض المخفّض. تدقّقه اللجنة كأنه أول تقديم.
+        التفاوض من عمل {reviewCommitteeName()}، والمجهز هو من يقدّم العرض المخفّض. تدقّقه اللجنة كأنه أول تقديم.
         <OfficialText legalKey="art16_2_y" />
       </div>
       <p className="text-xs font-semibold text-slate-600">عند الاستلام تُحفظ أسعاره الحالية وتُصفَّر خانات السعر لإدخال الجديد، ويُعاد اختيار الترسية.</p>

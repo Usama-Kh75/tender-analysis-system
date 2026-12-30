@@ -3,7 +3,7 @@ import { announcementLabel, receivedBidsText } from './tenderDetails';
 import { compareOrderNumbers, formatOrderNumber } from './orderNumber';
 import { statusLag } from './statusLag';
 import { validityAlert } from './bidValidity';
-import { referralSettlement, settlementLabel } from './referralSettlement';
+import { referralSettlement, settlementCell } from './referralSettlement';
 import { localDate } from './localDate';
 
 const sheetValidity = (p: TenderProject) => {
@@ -23,9 +23,9 @@ export const STAGE_LABELS: Record<StatusStage, string> = {
   awaitingBidders: 'بانتظار إجابة الشركات',
   audit: 'لدى قسم الرقابة والتدقيق الداخلي',
   returnedFromAudit: 'معادة من التدقيق إلى اللجنة',
-  reviewCommittee: 'لدى لجنة المراجعة',
-  returnedFromReview: 'معادة من لجنة المراجعة',
-  reviewApproved: 'صادقت لجنة المراجعة على التوصية',
+  reviewCommittee: 'لدى لجنة المصادقة على الإحالة',
+  returnedFromReview: 'معادة من لجنة المصادقة على الإحالة',
+  reviewApproved: 'تمت المصادقة على التوصية',
   referralPending: 'قيد الإحالة',
   referred: 'تمت الإحالة',
   sentToContracts: 'أُرسلت إلى العقود',
@@ -53,20 +53,24 @@ export const BRANCH_LABELS: Record<StatusBranch, string> = {
   commercial: 'التحليل التجاري',
   documents: 'استكمال الوثائق (مخاطبة المشتريات المحلية)',
   negotiation: 'قيد التفاوض',
-  reduction: 'تخفيض الأسعار',
-  restudy: 'إعادة الدراسة والتقييم',
-  completion: 'استكمال أو توضيح',
+  reduction: 'التفاوض لتخفيض الأسعار',
+  restudy: 'إعادة الدراسة وتقييم العطاءات',
+  completion: 'استكمال البيانات أو الوثائق',
   otherReturn: 'سبب آخر'
 };
 
-/** المراحل التي تُسمّى فيها لجنة المراجعة (الفرعية أو المركزية) */
+/** المراحل التي تُسمّى فيها لجنة المصادقة على الإحالة (الفرعية أو المركزية) */
 export const COMMITTEE_STAGES: StatusStage[] = ['reviewCommittee', 'returnedFromReview', 'reviewApproved'];
 export const COMMITTEE_LABELS: Record<ReviewCommitteeKind, string> = { sub: 'الفرعية', central: 'المركزية' };
 const isCommittee = (v: unknown): v is ReviewCommitteeKind => typeof v === 'string' && Object.hasOwn(COMMITTEE_LABELS, v);
 
-/** «لجنة المراجعة» ملحقاً بها وصفها إن سُجّل */
+/** اسم اللجنة على نص التعليمات (المادة 16/أولاً وثالثاً)، بوصفها إن سُجّل */
 export const reviewCommitteeName = (committee?: ReviewCommitteeKind): string =>
-  isCommittee(committee) ? `لجنة المراجعة ${COMMITTEE_LABELS[committee]}` : 'لجنة المراجعة';
+  isCommittee(committee) ? `اللجنة ${COMMITTEE_LABELS[committee]} للمصادقة على الإحالة` : 'لجنة المصادقة على الإحالة';
+
+/** نص المصادقة (المادة 16/ثانياً/أ) */
+export const approvalText = (committee?: ReviewCommitteeKind): string =>
+  isCommittee(committee) ? `صادقت اللجنة ${COMMITTEE_LABELS[committee]} على التوصية` : 'تمت المصادقة على التوصية';
 
 /** مراحل يُذكَّر عندها برقم القرار أو المذكرة (اختياري، لا يمنع الحفظ) */
 export const MEMO_HINT_STAGES: StatusStage[] = ['returnedFromReview', 'reviewApproved', 'returnedFromAudit'];
@@ -81,6 +85,8 @@ function isValidDate(v: unknown): v is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
+const DASHED_DETAIL_STAGES: StatusStage[] = ['audit', 'returnedFromAudit', 'reviewCommittee', 'returnedFromReview'];
+
 export function statusText(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'committee'>): string {
   const detail = typeof e.customText === 'string' ? e.customText.trim() : '';
   if (e.stage === 'other') return e.customText ?? '';
@@ -88,11 +94,12 @@ export function statusText(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText
   if (!isStage(e.stage)) return 'غير محدد';
   // الإجراء في سطر والتفصيل في السطر التالي (التفصيل حقل حر قد يكون جهة أو جملة، فلا «إلى»)
   if (e.stage === 'referred') return detail ? `${STAGE_LABELS.referred}\n${detail}` : STAGE_LABELS.referred;
-  const label = COMMITTEE_STAGES.includes(e.stage)
-    ? STAGE_LABELS[e.stage].replace('لجنة المراجعة', reviewCommitteeName(e.committee))
+  const label = e.stage === 'reviewApproved' ? approvalText(e.committee)
+    : COMMITTEE_STAGES.includes(e.stage) ? STAGE_LABELS[e.stage].replace(reviewCommitteeName(), reviewCommitteeName(e.committee))
     : STAGE_LABELS[e.stage];
   const base = e.branch ? `${label}: ${BRANCH_LABELS[e.branch]}` : label;
-  return detail ? `${base} ${detail}` : base;
+  // التفصيل مع هذه المراحل جملة مستقلة (سبب عدم الحسم)، ومع غيرها تكملة للإجراء
+  return detail ? `${base}${DASHED_DETAIL_STAGES.includes(e.stage) ? ' — ' : ' '}${detail}` : base;
 }
 
 /** نص الموقف في سطر واحد (سجل التدقيق، الترويسة، بطاقة المناقصة): الأسطر تُوصل بـ « — ». */
@@ -155,7 +162,7 @@ export function formatSheetDate(iso?: string): string {
 
 /**
  * لون صف الكشف بحسب الموقف الحالي (عرض فقط، طلب أسامة 2026-12-15): المحالة أخضر، وإعادة الإعلان بنفسجي،
- * والمعادة إلى اللجنة (من التدقيق أو من لجنة المراجعة) كهرماني لأنها عمل ينتظرها، وما لم يُنجز بعد (التحليل وما قبل الإحالة) أزرق فاتح؛ و«إجراء آخر» (ومنه الملغاة) أو بلا موقف بلا لون.
+ * والمعادة إلى اللجنة (من التدقيق أو من لجنة المصادقة على الإحالة) كهرماني لأنها عمل ينتظرها، وما لم يُنجز بعد (التحليل وما قبل الإحالة) أزرق فاتح؛ و«إجراء آخر» (ومنه الملغاة) أو بلا موقف بلا لون.
  */
 export type StatusTone = 'referred' | 'readvertise' | 'inProgress' | 'returned' | 'none';
 
@@ -192,8 +199,10 @@ export interface StatusSheetRow {
   /** العطاءات المستلمة: «0» تعني لم ترد عطاءات، وفارغ = غير مُدخل */
   receivedBids: string;
   action: string;
-  /** حسم الإحالة: «حُسمت» أو «لم تُحسم» أو فارغ (السبب في خلية الإجراء بجانبه) */
+  /** حسم الإحالة: «حُسمت» أو «لم تُحسم» أو فارغ ومعها السبب حين لا يُفهم من خلية الإجراء بجانبه */
   settlement: string;
+  /** خلية الحسم فيها السبب فيُسمح لها بالالتفاف */
+  settlementHasReason: boolean;
   memoNo: string;
   date: string;
   note: string;
@@ -287,7 +296,7 @@ export function statusSheetRows(projects: TenderProject[], orders: StatusOrder[]
       receivedAt: formatSheetDate(p.receivedAt),
       receivedBids: receivedBidsText(p.receivedBidsCount),
       action: s ? statusText(s) : '',
-      settlement: settlementLabel(referralSettlement(p)),
+      ...settlementCell(referralSettlement(p)),
       memoNo: s?.memoNo ?? '',
       date: s ? formatSheetDate(s.memoDate) : '',
       note: s?.note ?? '',

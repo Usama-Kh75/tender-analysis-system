@@ -1,5 +1,6 @@
 // «مسار التحليل» في نافذة الموقف (StatusWindow): ما أُنجز وما بقي ومن ينفّذه، مشتق من حالة المناقصة وسجل تدقيقها.
 // لا يُخزَّن ولا يُضاف له حقل، ولا يغيّر statusLog (الموقف الإجرائي يبقى يدوياً تحته). عرض فقط.
+import { reviewCommitteeName } from './orderStatus';
 import type { AuditLogEntry, TenderProject } from '../types/tender';
 import { localDate } from './localDate';
 import { liveLogs } from './bidderAuditEngine';
@@ -7,7 +8,7 @@ import { allExcludedBeforeAnalysis, excludedAllText, unregisteredNote, tenderPat
 import { singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 
 export type PathState = 'done' | 'current' | 'pending';
-export type PathActor = 'النظام' | 'اللجنة' | 'لجنة المراجعة';
+export type PathActor = 'النظام' | 'اللجنة' | 'لجنة المصادقة';
 export interface PathStep {
   text: string;
   state: PathState;
@@ -26,7 +27,7 @@ const logDate = (logs: AuditLogEntry[], match: RegExp): string | undefined => {
   return undefined;
 };
 
-/** أُرسل المحضر: الطلبية خارج اللجنة، أو عادت من لجنة المراجعة (فقد وصلها) */
+/** أُرسل المحضر: الطلبية خارج اللجنة، أو عادت من لجنة المصادقة على الإحالة (فقد وصلها) */
 const sentToReview = (p: TenderProject): boolean => reportLeftCommittee(p) || p.statusLog?.at(-1)?.stage === 'returnedFromReview';
 
 /** مناقصة لم ترد عطاءات: لا كلفة ولا إدخال ولا تدقيق، فخطواتها الاستلام والتوصية والمحضر وحدها */
@@ -36,7 +37,7 @@ function noBidsPath(p: TenderProject): PathStage[] {
     { text: single ? 'استلام الطلبية: ورد عطاء واحد (1) في الإعلان الأول، لم يُكشف سعره' : 'استلام الطلبية: لم ترد عطاءات (0)', ok: true, actor: 'اللجنة', date: p.receivedAt },
     { text: `التوصية بإعادة الإعلان ${single ? 'لورود عطاء واحد في الإعلان الأول' : 'لعدم ورود عطاءات'} (المادة 20/ثانياً)`, ok: true, actor: 'النظام' },
     { text: 'معاينة المحضر وطباعته', ok: noBidsReportDone(p) || sentToReview(p), actor: 'اللجنة' },
-    { text: 'قرار لجنة المراجعة', ok: stageStates(p).report === 'done', actor: 'لجنة المراجعة' }
+    { text: `قرار ${reviewCommitteeName()}`, ok: stageStates(p).report === 'done', actor: 'لجنة المصادقة' }
   ];
   let currentTaken = false;
   return [{
@@ -94,7 +95,7 @@ export function analysisPath(p: TenderProject): PathStage[] {
           date: path.award ? logDate(logs, /تحديث حالة العطاء/) : undefined
         },
         { text: 'معاينة المحضر وطباعته', ok: (!!path.award || !!path.noWinner) && (sentToReview(p) || stageStates(p).report === 'done'), actor: 'اللجنة' },
-        { text: 'قرار لجنة المراجعة', ok: stageStates(p).report === 'done', actor: 'لجنة المراجعة' }
+        { text: `قرار ${reviewCommitteeName()}`, ok: stageStates(p).report === 'done', actor: 'لجنة المصادقة' }
       ]
     }
   ];
