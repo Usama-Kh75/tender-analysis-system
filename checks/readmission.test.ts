@@ -1,4 +1,4 @@
-// إعادة قبول عطاء مستبعد (src/utils/readmission.ts): حفظ السند والحالة معاً، والسجل، والتنظيف عند التحميل
+// إلغاء استبعاد عطاء (src/utils/readmission.ts): حفظ السند والحالة معاً، والسجل، والتنظيف عند التحميل
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createNewTenderProject } from '../src/utils/storageService';
@@ -18,7 +18,7 @@ const run = (p: TenderProject, status: 'pending' | 'qualified', input: Parameter
   return saved;
 };
 
-test('إعادة القبول تغيّر الحالة وتحفظ السند وتبقي أسباب الاستبعاد وتكتب قيداً واحداً', () => {
+test('إلغاء الاستبعاد يغيّر الحالة وتحفظ السند وتبقي أسباب الاستبعاد وتكتب قيداً واحداً', () => {
   const p = mkProject('disqualified', { exclusionReasons: [{ ground: 'technical' }] });
   const saved = run(p, 'qualified', { letterNo: ' 77 ', letterDate: '2026-03-07', note: ' طابق بعد الإنضاج ' })!;
   const b = saved.bidders[0];
@@ -29,11 +29,11 @@ test('إعادة القبول تغيّر الحالة وتحفظ السند وت
   assert.equal(readmissionLine(b.readmission!), 'كتاب (77) بتاريخ 07/03/2026 — طابق بعد الإنضاج');
   assert.notEqual(saved.updatedAt, p.updatedAt);
   assert.equal(saved.auditLogs.length, p.auditLogs.length + 1);
-  const log = saved.auditLogs[0].action === 'إعادة قبول عطاء مستبعد' ? saved.auditLogs[0] : saved.auditLogs.at(-1)!;
-  assert.equal(log.action, 'إعادة قبول عطاء مستبعد');
+  const log = saved.auditLogs[0].action === 'إلغاء استبعاد عطاء' ? saved.auditLogs[0] : saved.auditLogs.at(-1)!;
+  assert.equal(log.action, 'إلغاء استبعاد عطاء');
   assert.equal(log.bidderId, b.id);
   assert.ok(log.details.includes('عدم المطابقة الفنية') && log.details.includes('كتاب (77)'), log.details);
-  assert.ok(bidderRecord(saved, b.id)!.changes.some(c => c.log.action === 'إعادة قبول عطاء مستبعد'));
+  assert.ok(bidderRecord(saved, b.id)!.changes.some(c => c.log.action === 'إلغاء استبعاد عطاء'));
 });
 
 test('بلا سند: تتغير الحالة ويبقى سجل بوقته وحده فيُضاف السند لاحقاً، ويُمحى سند سابق', () => {
@@ -53,7 +53,7 @@ test('تعديل السند لعطاء غير مستبعد لا يغيّر حا�
   const saved = run(p, 'qualified', { letterNo: '2' })!;
   assert.equal(saved.bidders[0].status, 'recommended');
   assert.equal(saved.bidders[0].readmission?.letterNo, '2');
-  assert.ok(saved.auditLogs.some(l => l.action === 'تعديل سند إعادة القبول'));
+  assert.ok(saved.auditLogs.some(l => l.action === 'تعديل سند إلغاء الاستبعاد'));
 });
 
 test('تعديل بلا تغيير لا يحفظ شيئاً', () => {
@@ -78,7 +78,17 @@ test('التنظيف عند التحميل: تاريخ فاسد يُسقط، و�
   assert.equal(fixed.updatedAt, bad.updatedAt);
 });
 
-test('مجهز له سند إعادة قبول ليس فارغاً لم يُمسّ', () => {
+test('مجهز له سند إلغاء استبعاد ليس فارغاً لم يُمسّ', () => {
   const p = mkProject('pending', { readmission: { note: 'س', recordedAt: '2026-01-01' } });
   assert.equal(isUntouchedBidder(p, p.bidders[0]), false);
+});
+
+test('الاستبعاد الفني لا يُلغى بلا سبب مكتوب، ولا يُحفظ شيء', () => {
+  const p = mkProject('disqualified', { exclusionReasons: [{ ground: 'technical' }] });
+  let saved: TenderProject | undefined;
+  const h = createExclusionHandlers(p, x => { saved = x; });
+  assert.ok(h.handleReadmitBidder(p.bidders[0].id, 'pending', { letterNo: '1' }));
+  assert.equal(saved, undefined);
+  assert.equal(h.handleReadmitBidder(p.bidders[0].id, 'pending', { note: 'سُجّل خطأً' }), null);
+  assert.ok(saved);
 });

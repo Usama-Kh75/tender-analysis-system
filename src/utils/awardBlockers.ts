@@ -4,6 +4,7 @@ import { preferenceReference } from './contractTypes';
 import { isCommitteeCorrected } from './bidderAuditEngine';
 import { unresolvedEmptyBidders } from './exclusionReasons';
 import { hasCompletePreferenceRecord } from './preferenceBasis';
+import { openClarificationsOf } from './clarifications';
 import type { LegalKey } from './legalTexts';
 
 // موانع الترسية عند «اختيار للترسية»: دالة نقية، عرض فقط، لا تغيّر حساباً ولا ترتيباً (docs/superpowers/specs/2026-11-19-award-blockers-design.md)
@@ -30,7 +31,9 @@ export interface NotLowestJustification { kind: 'notLowest'; legalKey: LegalKey;
 export type Justification = PreferenceJustification | NotLowestJustification;
 
 export interface ReadCheckWarning { kind: 'readCheck'; count: number }
-export type Warning = ReadCheckWarning;
+/** طلب التوضيح جوازي (ثامناً) فالمفتوح منه تنبيه لا مانع */
+export interface OpenClarificationsWarning { kind: 'openClarifications'; names: string[] }
+export type Warning = ReadCheckWarning | OpenClarificationsWarning;
 
 export interface AwardBlockers { blocks: Blocker[]; justify: Justification[]; warnings: Warning[] }
 
@@ -71,6 +74,9 @@ export function awardBlockers(project: TenderProject, bidderId: string): AwardBl
 
   const readCheck = ranked.reduce((n, b) => n + readCheckRows(b), 0);
   if (readCheck > 0) warnings.push({ kind: 'readCheck', count: readCheck });
+
+  const unclear = ranked.filter(b => openClarificationsOf(b).length > 0).map(b => b.name);
+  if (unclear.length > 0) warnings.push({ kind: 'openClarifications', names: unclear });
 
   return { blocks, justify, warnings };
 }

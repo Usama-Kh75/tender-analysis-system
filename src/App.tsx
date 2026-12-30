@@ -44,6 +44,8 @@ import { ExclusionReasonsModal } from './components/modals/ExclusionReasonsModal
 import { createExclusionHandlers } from './app/exclusionHandlers';
 import { ReadmitModal } from './components/modals/ReadmitModal';
 import { createPreferenceHandlers } from './app/preferenceHandlers';
+import { createClarificationHandlers } from './app/clarificationHandlers';
+import { ClarificationsModal } from './components/modals/ClarificationsModal';
 import { createCommitteeRecordHandlers } from './app/committeeRecordHandlers';
 import { createReducedOfferHandlers } from './app/reducedOfferHandlers';
 import { saveCommitteeName } from './utils/committeeName';
@@ -131,7 +133,7 @@ export function App() {
   const [auditFocusItemId, setAuditFocusItemId] = useState<string | undefined>(undefined);
   // العطاء الذي تُسجَّل أسباب استبعاده في نافذة «أسباب الاستبعاد»؛ null = مغلقة
   const [exclusionBidderId, setExclusionBidderId] = useState<string | null>(null);
-  // نافذة سند إعادة قبول عطاء مستبعد (المجهز والحالة المختارة)؛ null = مغلقة
+  // نافذة إلغاء استبعاد عطاء (المجهز والحالة المختارة)؛ null = مغلقة
   const [readmit, setReadmit] = useState<{ bidderId: string; status: 'pending' | 'qualified' } | null>(null);
   // نافذة بيانات العطاء (المجهز المعني) وفيها إدخال لم يُحفظ (يمنع التحديث)
   const [validityBidderId, setValidityBidderId] = useState<string | null>(null);
@@ -139,6 +141,9 @@ export function App() {
   // نافذة المبادرات المقدَّمة مع العطاء (المجهز المعني) وفيها إدخال لم يُحفظ
   const [initiativesBidderId, setInitiativesBidderId] = useState<string | null>(null);
   const [isInitiativesDirty, setIsInitiativesDirty] = useState(false);
+  // نافذة طلبات التوضيح (المجهز المعني) وفيها إدخال لم يُحفظ
+  const [clarificationsBidderId, setClarificationsBidderId] = useState<string | null>(null);
+  const [isClarificationsDirty, setIsClarificationsDirty] = useState(false);
   // اسم شركة مكتوب في بطاقة فرق عدد العطاءات ولم يُحفظ (يمنع التحديث)
   const [isGapNameDirty, setIsGapNameDirty] = useState(false);
   // كتاب العرض المخفّض مكتوب في بطاقته (المحضر) ولم يُستلم العرض بعد
@@ -158,8 +163,9 @@ export function App() {
     : isPrintOpen && isRecEditing ? 'صياغة التوصية'
     : validityBidderId && isValidityDirty ? 'بيانات العطاء'
     : initiativesBidderId && isInitiativesDirty ? 'المبادرات'
+    : clarificationsBidderId && isClarificationsDirty ? 'طلبات التوضيح'
     : exclusionBidderId ? 'أسباب الاستبعاد'
-    : readmit ? 'إعادة قبول العطاء'
+    : readmit ? 'إلغاء استبعاد عطاء'
     : isGapNameDirty ? 'اسم الشركة المستبعدة قبل التحليل'
     : isReducedDirty ? 'العرض المخفّض'
     : isCheckDirty ? 'تاريخ إيعاز التحقق من المرشحين'
@@ -305,6 +311,8 @@ export function App() {
   const { handleSaveExclusionReasons, handleReadmitBidder } = createExclusionHandlers(currentProject, ctx.saveProject);
   const readmitBidder = readmit ? currentProject.bidders.find(b => b.id === readmit.bidderId) : undefined;
   const { handleSavePreferenceInitiatives } = createPreferenceHandlers(currentProject, ctx.saveProject);
+  const { handleSaveClarifications } = createClarificationHandlers(currentProject, ctx.saveProject);
+  const clarificationsBidder = clarificationsBidderId ? currentProject.bidders.find(b => b.id === clarificationsBidderId) : undefined;
   const { handleSaveCandidatesCheck, handleSaveDissent, handleSaveAwardJustification } = createCommitteeRecordHandlers(currentProject, ctx.saveProject);
   const { handleReceiveReducedOffer, handleRestorePreviousOffer } = createReducedOfferHandlers(currentProject, ctx.saveProject);
   const exclusionBidder = exclusionBidderId ? currentProject.bidders.find(b => b.id === exclusionBidderId) : undefined;
@@ -419,6 +427,7 @@ export function App() {
           onOpenRecord={setRecordBidderId}
           onEditValidity={setValidityBidderId}
           onEditInitiatives={setInitiativesBidderId}
+          onEditClarifications={setClarificationsBidderId}
           onAddExcluded={(name) => { const id = handleAddExcludedBeforeAnalysis(name); if (id) setExclusionBidderId(id); }}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onGapDirtyChange={setIsGapNameDirty}
@@ -646,6 +655,17 @@ export function App() {
         onReadmit={(bidderId, status) => setReadmit({ bidderId, status })}
         onDeleteBidder={handleDeleteBidder}
       />
+
+      {clarificationsBidder && (
+        <ClarificationsModal
+          key={`${currentProject.id}:${clarificationsBidder.id}`}
+          bidder={clarificationsBidder}
+          onSave={handleSaveClarifications}
+          onDisqualify={(id) => { setClarificationsBidderId(null); handleUpdateBidderStatus(id, 'disqualified'); setExclusionBidderId(id); }}
+          onClose={() => setClarificationsBidderId(null)}
+          onDirtyChange={setIsClarificationsDirty}
+        />
+      )}
 
       {readmit && readmitBidder && (
         <ReadmitModal

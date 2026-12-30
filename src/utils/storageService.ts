@@ -11,6 +11,7 @@ import { sanitizeReadmission } from './readmission';
 import { sanitizePreferenceInitiatives } from './preferenceBasis';
 import { sanitizeBidData, sanitizeBidValidity } from './bidValidity';
 import { sanitizePreviousOffers } from './reducedOffer';
+import { sanitizeClarifications } from './clarifications';
 import { sanitizeAwardJustification, sanitizeCandidatesCheckDate, sanitizeDissentNote } from './committeeRecords';
 import { sanitizeSplitAllowed, sanitizeAnalyseSingleBid, sanitizeHiddenAsPrevious } from './tenderDetails';
 import { sanitizeStatusLog, formatSheetDate } from './orderStatus';
@@ -390,7 +391,7 @@ const normalizeReferenceNumber = (project: TenderProject): TenderProject => {
 };
 
 const normalizeLoadedProject = (project: TenderProject) =>
-  normalizeReferenceNumber(sanitizeReadmission(defaultLegacyBudgetType(sanitizePreviousOffers(sanitizeBidData(sanitizeAwardJustification(sanitizeDissentNote(sanitizeCandidatesCheckDate(sanitizeHiddenAsPrevious(sanitizeAnalyseSingleBid(sanitizeSplitAllowed(sanitizeBidValidity(sanitizePreferenceInitiatives(sanitizeExclusionFields(sanitizeStatusFields(refreshWeightedPrices(refreshDeviationPrecision(recheckStoredFlags(reconcileProjectSharedFields(uniqueItemIds(latinizeItemNumbers(project)))))))))))))))))))));
+  normalizeReferenceNumber(sanitizeReadmission(defaultLegacyBudgetType(sanitizeClarifications(sanitizePreviousOffers(sanitizeBidData(sanitizeAwardJustification(sanitizeDissentNote(sanitizeCandidatesCheckDate(sanitizeHiddenAsPrevious(sanitizeAnalyseSingleBid(sanitizeSplitAllowed(sanitizeBidValidity(sanitizePreferenceInitiatives(sanitizeExclusionFields(sanitizeStatusFields(refreshWeightedPrices(refreshDeviationPrecision(recheckStoredFlags(reconcileProjectSharedFields(uniqueItemIds(latinizeItemNumbers(project))))))))))))))))))))));
 
 // نسخ من نص مخزَّن لم يُقرأ كمشاريع: لا يُكتب فوق شيء قبل حفظه هنا، وتُعرض للمستخدم لينزّله
 const RECOVERY_KEY = 'antigravity_tenders_recovery_v1';

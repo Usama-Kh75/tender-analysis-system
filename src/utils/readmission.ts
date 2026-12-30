@@ -1,7 +1,10 @@
-import type { Readmission, TenderProject } from '../types/tender';
+import type { Bidder, Readmission, TenderProject } from '../types/tender';
 import { formatSheetDate } from './orderStatus';
 
-/** سند إعادة قبول عطاء كان مستبعداً (كتاب الجهة الفنية وسببه): سجل وعرض على الشاشة فقط، لا يُطبع ولا يدخل حساباً */
+/**
+ * سند إلغاء استبعاد سُجّل خطأً (كتاب وسبب): سجل وعرض على الشاشة فقط، لا يُطبع ولا يدخل حساباً. ليس «إعادة قبول»
+ * بعد إنضاج: العرض غير المطابق فنياً لا يصير مطابقاً في الإعلان نفسه، وغير الواضح يُطلب توضيحه قبل الحكم
+ */
 export type ReadmissionInput = Pick<Readmission, 'letterNo' | 'letterDate' | 'note'>;
 
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim()) ? v.trim() : undefined;
@@ -30,6 +33,10 @@ export function readmissionLine(r: Readmission): string {
   const letter = [r.letterNo && `كتاب (${r.letterNo})`, date && `بتاريخ ${date}`].filter(Boolean).join(' ');
   return [letter, r.note].filter(Boolean).join(' — ') || 'بلا سند مسجَّل';
 }
+
+/** الاستبعاد الفني يلزم لإلغائه سبب مكتوب */
+export const needsReadmissionNote = (bidder: Pick<Bidder, 'exclusionReasons'>): boolean =>
+  (bidder.exclusionReasons ?? []).some(x => x.ground === 'technical');
 
 /** تنظيف عند التحميل: بلا تغيير updatedAt ولا قيد */
 export function sanitizeReadmission(project: TenderProject): TenderProject {

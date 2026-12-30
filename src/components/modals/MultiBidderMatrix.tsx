@@ -21,7 +21,7 @@ interface MultiBidderMatrixProps {
   onUpdateBidderStatus: (bidderId: string, status: Bidder['status']) => void;
   // تفتح نافذة أسباب استبعاد العطاء (عند اختيار «مستبعد» وبزر «الأسباب»)
   onOpenExclusionReasons: (bidderId: string) => void;
-  // إخراج عطاء من «مستبعد»: تفتح نافذة سند إعادة القبول، ولا تتغير الحالة إلا بحفظها
+  // إخراج عطاء من «مستبعد»: تفتح نافذة إلغاء الاستبعاد، ولا تتغير الحالة إلا بحفظها
   onReadmit: (bidderId: string, status: 'pending' | 'qualified') => void;
   onDeleteBidder: (bidderId: string) => void;
 }
@@ -276,10 +276,10 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                             type="button"
                             onClick={() => onReadmit(bidder.id, 'qualified')}
                             title={readmissionLine(bidder.readmission)}
-                            aria-label={`سند القبول: ${bidder.name} — ${readmissionLine(bidder.readmission)}`}
+                            aria-label={`سند الإلغاء: ${bidder.name} — ${readmissionLine(bidder.readmission)}`}
                             className="mr-1.5 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold px-2 py-1 rounded border border-emerald-200 cursor-pointer"
                           >
-                            سند القبول
+                            سند الإلغاء
                           </button>
                         )}
                       </td>

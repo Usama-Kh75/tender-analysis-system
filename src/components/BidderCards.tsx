@@ -10,6 +10,7 @@ import { bidExpiry } from '../utils/bidValidity';
 import { formatSheetDate } from '../utils/orderStatus';
 import { BidCountGapCard } from './BidCountGapCard';
 import { ReducedOfferLine } from './ReducedOfferLine';
+import { openClarificationsOf } from '../utils/clarifications';
 
 interface BidderCardsProps {
   project: TenderProject;
@@ -25,6 +26,8 @@ interface BidderCardsProps {
   onEditValidity: (bidderId: string) => void;
   /** فتح نافذة المبادرات المقدَّمة مع العطاء (ضوابط رقم (5)) */
   onEditInitiatives: (bidderId: string) => void;
+  /** فتح نافذة طلبات التوضيح (ضوابط رقم (4) ثامناً) */
+  onEditClarifications: (bidderId: string) => void;
   /** «استُبعد قبل التحليل التجاري» في بطاقة فرق العدد: يضيف مجهزاً مستبعداً بالاسم ويفتح أسباب استبعاده */
   onAddExcluded: (name: string) => void;
   /** «العدد خطأ»: يفتح إعدادات المناقصة */
@@ -36,7 +39,7 @@ interface BidderCardsProps {
 }
 
 // الشركات في قائمة منسدلة (الاسم — المبلغ — حالة التدقيق) وتحتها سطر ملخص للمختارة: المبلغ بعد التدقيق، الحالة (أخضر مدقّق، كهرماني فيها أخطاء، رمادي لم يُدخل)، وشارتا الترسية والاستبعاد
-export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onDelete, onOpenRecord, onEditValidity, onEditInitiatives, onAddExcluded, onOpenSettings, onGapDirtyChange, onRestorePreviousOffer }) => {
+export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onDelete, onOpenRecord, onEditValidity, onEditInitiatives, onEditClarifications, onAddExcluded, onOpenSettings, onGapDirtyChange, onRestorePreviousOffer }) => {
   // الشركة الجاري تعديل اسمها (بمعرّفها): لا يتسرب التعديل إلى بطاقة أخرى عند اختيارها
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tempName, setTempName] = useState('');
@@ -96,6 +99,7 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
   };
   const active = project.bidders.find(b => b.id === activeBidderId);
   const activeState = active ? bidderAuditState(active) : null;
+  const openCount = active ? openClarificationsOf(active).length : 0;
 
   return (
     <>
@@ -180,6 +184,16 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
             المبادرات
           </button>
         )}
+        {active && (
+          <button
+            type="button"
+            onClick={() => onEditClarifications(active.id)}
+            className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg cursor-pointer transition"
+            title="طلبات توضيح ما أُبهم في العطاء، ومنه العرض الفني (ضوابط رقم (4) ثامناً)"
+          >
+            التوضيحات{openCount > 0 && ` (${openCount.toLocaleString('en-US')})`}
+          </button>
+        )}
         {active && project.bidders.length > 1 && (
           <button
             type="button"
@@ -229,6 +243,9 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
               </span>
             );
           })()}
+          {openCount > 0 && (
+            <span className="text-xs font-bold text-amber-700">بانتظار توضيح ({openCount.toLocaleString('en-US')})</span>
+          )}
           {isChosen(active) && (
             <span className="text-[10px] font-black text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-full px-1.5">★ موصى بالترسية</span>
           )}

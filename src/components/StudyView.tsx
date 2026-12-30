@@ -24,11 +24,12 @@ import { candidatesCheckDateOf } from '../utils/committeeRecords';
 import { AwardBlockersModal } from './modals/AwardBlockersModal';
 import { PreferenceBasisModal } from './modals/PreferenceBasisModal';
 import { readmissionLine } from '../utils/readmission';
+import { openClarificationsOf } from '../utils/clarifications';
 
 interface StudyViewProps {
   project: TenderProject;
   onOpenExclusionReasons: (id: string) => void;
-  /** يعدّل سند إعادة قبول عطاء كان مستبعداً */
+  /** يعدّل سند إلغاء الاستبعاد */
   onEditReadmission: (id: string) => void;
   onSelectBidder: (id: string) => void;
   onUpdateBidderStatus: (id: string, status: Bidder['status'], reason?: string) => void;
@@ -414,15 +415,20 @@ export const StudyView: React.FC<StudyViewProps> = ({
                       )}
                       {bidder.status !== 'disqualified' && bidder.readmission && (
                         <div className="no-print mt-1.5 text-[11px] font-bold text-emerald-800">
-                          أُعيد قبوله: <bdi>{readmissionLine(bidder.readmission)}</bdi>{' '}
+                          أُلغي استبعاده: <bdi>{readmissionLine(bidder.readmission)}</bdi>{' '}
                           <button
                             type="button"
                             onClick={() => onEditReadmission(bidder.id)}
-                            aria-label={`تعديل سند إعادة قبول ${bidder.name}`}
+                            aria-label={`تعديل سند إلغاء استبعاد ${bidder.name}`}
                             className="text-blue-700 hover:underline cursor-pointer"
                           >
                             تعديل
                           </button>
+                        </div>
+                      )}
+                      {openClarificationsOf(bidder).length > 0 && (
+                        <div className="no-print mt-1.5 text-[11px] font-bold text-amber-800">
+                          بانتظار توضيح فني: <bdi>{openClarificationsOf(bidder).map(c => c.subject).join('؛ ')}</bdi>
                         </div>
                       )}
                     </td>

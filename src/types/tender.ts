@@ -88,7 +88,7 @@ export interface Bidder {
   // أسباب استبعاد العطاء كله (status 'disqualified')، بنود التعليمات التي استندت إليها اللجنة (utils/exclusionReasons.ts).
   // تبقى محفوظة إن تغيّرت الحالة، ولا تُعرض ولا تُطبع إلا والعطاء مستبعد
   exclusionReasons?: ExclusionReason[];
-  // سند إعادة قبول عطاء كان مستبعداً (utils/readmission.ts): يُعرض والعطاء غير مستبعد، ولا يُطبع
+  // سند إلغاء استبعاد سُجّل خطأً (utils/readmission.ts): يُعرض والعطاء غير مستبعد، ولا يُطبع
   readmission?: Readmission;
   // نفاذية العطاء (المادة 13/أولاً): مدة بالأيام من تاريخ غلق المناقصة، وتمديد إن طُلب من المجهز. عرض فقط (utils/bidValidity.ts)
   validityDays?: number;
@@ -96,6 +96,8 @@ export interface Bidder {
   // يُذكران في توصية المحضر (ضوابط رقم (4) أحد عشر/7)؛ لا يدخلان حساباً ولا ترتيباً
   nationality?: string;
   executionDays?: number;             // مدة التنفيذ أو التجهيز بالأيام
+  // طلبات توضيح ما أُبهم في العطاء (ضوابط رقم (4) ثامناً، utils/clarifications.ts): سجل وعرض على الشاشة فقط
+  clarifications?: Clarification[];
   // أسعار العروض السابقة قبل كل عرض مخفّض بعد التفاوض (utils/reducedOffer.ts)، الأقدم أولاً
   previousOffers?: PreviousOffer[];
 }
@@ -116,7 +118,21 @@ export interface PreviousOffer {
 export interface Readmission {
   letterNo?: string;                  // كتاب الجهة الفنية
   letterDate?: string;                // YYYY-MM-DD
-  note?: string;                      // سبب إعادة القبول
+  note?: string;                      // سبب إلغاء الاستبعاد
+  recordedAt: string;
+}
+
+/** نتيجة طلب التوضيح؛ غيابها = بانتظار التوضيح. لا تستبعد تلقائياً */
+export type ClarificationOutcome = 'clear' | 'nonConforming' | 'noReply';
+
+export interface Clarification {
+  id: string;
+  subject: string;                    // ما طُلب توضيحه
+  letterNo?: string;                  // كتاب الطلب
+  letterDate?: string;                // YYYY-MM-DD
+  outcome?: ClarificationOutcome;
+  replyDate?: string;                 // YYYY-MM-DD
+  replyNote?: string;
   recordedAt: string;
 }
 
