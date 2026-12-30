@@ -184,7 +184,7 @@ export function resumeOfferPatch(item: BOQItem, origin: 'corrected' | 'formula')
  * النص يقبل مبلغ العطاء كما هو عند ≤10% (فالموزون قرار اللجنة)، ويعتمد عند تجاوزها جدول جهة التعاقد معدلاً بنسبة
  * مبلغ العطاء (فالجدول المعدل من أسعار المجهز يُذكر أنه بقرار اللجنة).
  * سبب عدم اللجوء إلى الموزون (عدم تجاوز 10%) يُذكر فقط حين تُعتمد أسعار العطاء كما هي؛ فإن اعتُمد العرض الموزون
- * كفى ذكره، ولا يُذكر معه ما كان يغني عنه (قرار أسامة 2026-10-22، عرض الدرب السالك)
+ * كفى ذكره، ولا يُذكر معه ما كان يغني عنه (قرار أسامة 2026-10-22)
  */
 export function pricingClause(verdict: BalanceVerdict, offer: { final: boolean; origin?: 'corrected' | 'formula'; tableShown?: boolean }): string {
   if (offer.final) {

@@ -22,12 +22,12 @@ const mk = (rows: [number, number, number][], extra: Partial<Bidder> = {}): Bidd
   return { id: 'a', name: 'الشركة', submissionDate: '2026-12-30', items, totals, status: 'pending', ...extra };
 };
 const proj = (b: Bidder): TenderProject => ({
-  id: 'p', title: 'طلبية', referenceNumber: '29 / 26 / 9005', deviationThreshold: 20, currency: 'IQD',
+  id: 'p', title: 'طلبية', referenceNumber: '1 / 26 / 1000', deviationThreshold: 20, currency: 'IQD',
   bidders: [b], activeBidderId: b.id, auditLogs: [], updatedAt: '2026-01-01T00:00:00.000Z'
 } as unknown as TenderProject);
 
 // كميات كبيرة متقاربة وكسرية، وفقرة غير مسعّرة
-const big: [number, number, number][] = [[1650, 990000, 1155000], [1651, 1000000, 1200000], [0.5, 75000, 90000], [4800, 1128000, 1344000], [10, 50000, 0]];
+const big: [number, number, number][] = [[1650, 990000, 1155000], [1651, 1000000, 1200000], [0.5, 75000, 90000], [5000, 1100000, 1300000], [10, 50000, 0]];
 
 test('المجموع يساوي المبلغ المخفّض تماماً للأساسين، وغير المسعّرة في أسعار العطاء شرطة', () => {
   const b = mk(big);
@@ -143,8 +143,8 @@ test('الحفظ والحذف بقيد فيه المجهز والقيمتان، 
 });
 
 test('المصنف: ورقة واحدة، والمجموع معادلة، وأسطر التوقيع، وصف الرأس المكرر، ولا تصدير بعد تغيّر المبلغ', () => {
-  const b = mk(big, { negotiation: { amount: 3500123, basis: 'own', fromAmount: 3789000, letterNo: '7', recordedAt: '' } });
-  assert.equal(b.totals.totalBidderAmount, 3789000);
+  const b = mk(big, { negotiation: { amount: 3500123, basis: 'own', fromAmount: 3745000, letterNo: '7', recordedAt: '' } });
+  assert.equal(b.totals.totalBidderAmount, 3745000);
   const wb = buildNegotiatedWorkbook(proj(b), b)!;
   assert.deepEqual(wb.SheetNames, [NEGOTIATED_SHEET]);
   const ws = wb.Sheets[NEGOTIATED_SHEET] as any;
