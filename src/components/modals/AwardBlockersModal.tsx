@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, HelpCircle } from 'lucide-react';
-import type { AwardBlockers, OpenClarificationsWarning, ReadCheckWarning } from '../../utils/awardBlockers';
+import type { AwardBlockers, InitiativesWarning, OpenClarificationsWarning, ReadCheckWarning } from '../../utils/awardBlockers';
 import { LEGAL_TEXTS, type LegalKey } from '../../utils/legalTexts';
 import { itemsCountText, itemsWithErrorsText } from '../../utils/arabicCount';
 import { formatCurrency } from '../../utils/calculations';
@@ -79,6 +79,7 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
   const preference = blockers.justify.find(j => j.kind === 'preference');
   const notLowest = blockers.justify.find(j => j.kind === 'notLowest');
   const readCheck = blockers.warnings.find((w): w is ReadCheckWarning => w.kind === 'readCheck');
+  const notRequested = blockers.warnings.find((w): w is InitiativesWarning => w.kind === 'initiativesNotRequested');
   const unclear = blockers.warnings.find((w): w is OpenClarificationsWarning => w.kind === 'openClarifications');
   const prefUnmet = !!preference && !preference.met;
   const canApply = blockers.blocks.length === 0 && !prefUnmet;
@@ -184,6 +185,12 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
           {readCheck && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">
               تنبيه: {itemsCountText(readCheck.count)} اختلفت قراءتاها ولم تُطابَق بالورقة بعد في العطاءات غير المستبعدة بقرار اللجنة، ومنها المتجاوز حد الانحراف. لا يمنع هذا الاختيار، لكن طابقها قبل اعتماد الترسية.
+            </div>
+          )}
+
+          {notRequested && (
+            <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">
+              تنبيه: تساوت الأسعار ولم تُطلب المبادرات من: <bdi>{notRequested.names.join('، ')}</bdi>. لا يمنع هذا الاختيار.
             </div>
           )}
 

@@ -25,6 +25,9 @@ import { AwardBlockersModal } from './modals/AwardBlockersModal';
 import { PreferenceBasisModal } from './modals/PreferenceBasisModal';
 import { readmissionLine } from '../utils/readmission';
 import { openClarificationsOf } from '../utils/clarifications';
+import { equalTie } from '../utils/equalTie';
+import { INITIATIVE_STATE_LABELS } from '../utils/preferenceBasis';
+import { OfficialText } from './OfficialText';
 
 interface StudyViewProps {
   project: TenderProject;
@@ -229,6 +232,42 @@ export const StudyView: React.FC<StudyViewProps> = ({
               ))}
             </ul>
             <div className="text-xs font-semibold mt-1.5">تجدها في بطاقة «موثوقية القراءة» فوق جدول المجهز في تبويب «العطاءات والتدقيق». المبلغ حدّ أعلى متحفظ: يعدّ كل مبلغ الفقرة معرَّضاً للخطأ.</div>
+          </div>
+        );
+      })()}
+
+      {/* التساوي لأصغر فئة نقدية: تُطلب المبادرات (ضوابط رقم (5)). كهرماني ما بقي عطاء غير محسوم، وأخضر بعده.
+          المتقاربة غير المتساوية لا إشعار لها: يُفاضَل بينها بما قُدّم */}
+      {(() => {
+        const tie = equalTie(project);
+        if (!tie) return null;
+        const reference = preferenceReference(project.contractType);
+        const amounts = [...new Set(tie.bids.map(b => formatCurrency(b.bidder.totals.totalBidderAmount, project.currency)))];
+        return (
+          <div
+            role={tie.settled ? 'status' : 'alert'}
+            className={`no-print rounded-3xl border shadow-sm p-4 sm:p-5 ${tie.settled ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'}`}
+          >
+            <h3 className="font-black text-sm sm:text-base">
+              {tie.settled ? 'تساوت أسعار العطاءات، وسُجّل موقف المبادرات' : 'تساوت أسعار العطاءات: تُطلب المبادرات لحسم المنافسة'}
+              {' — '}<bdi className="font-mono">{amounts.join('، ')}</bdi>
+            </h3>
+            <ul className="mt-1.5 space-y-0.5 text-xs sm:text-sm">
+              {tie.bids.map(({ bidder, state }) => (
+                <li key={bidder.id}><bdi className="font-black">{bidder.name}</bdi>: <span className="font-semibold">{INITIATIVE_STATE_LABELS[state]}</span></li>
+              ))}
+            </ul>
+            <div className="text-xs font-bold mt-1.5 leading-relaxed">
+              📌 الأسعار متساوية لأصغر فئة نقدية: تُخاطَب الشركات ({tie.bids.map(b => b.bidder.name).join('، ')}) لتقديم مبادراتها لغرض المفاضلة إن لم تقدّمها ابتداءً، وتصبح المبادرات جزءاً من العطاء، ويُستقطع مبلغ ما لا يُلتزم به عند التنفيذ حسب الأسعار السائدة ({reference.clause}).
+              {' '}{project.splitAllowed === true
+                ? 'وشروط المناقصة تجيز إرساءها على أكثر من متقدم: فإن تساوت الشروط أيضاً فللجنة أن توصي بإرسائها عليها مجزّأة (المادة 15/رابعاً/أ).'
+                : 'وإن نصّت شروط المناقصة على جواز إرسائها على أكثر من متقدم وتساوت الشروط أيضاً، فللجنة أن توصي بإرسائها عليها مجزّأة (المادة 15/رابعاً/أ).'}
+              {reference.legalKey && <OfficialText legalKey={reference.legalKey} />}
+            </div>
+            <button type="button" onClick={() => setPrefOpen(true)}
+              className="mt-2 text-xs font-black px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 cursor-pointer">
+              تسجيل المبادرات
+            </button>
           </div>
         );
       })()}
@@ -548,16 +587,6 @@ export const StudyView: React.FC<StudyViewProps> = ({
                   </span>
                 )}
               </div>
-              {/* مرحلة التحليل: التساوي لأصغر فئة نقدية يجيز استكمال المبادرات (ضوابط رقم (5))، فتُنبَّه اللجنة إلى مخاطبة
-                  المجهزين قبل المفاضلة. التقارب لغاية 1% يُفاضَل فيه بما قُدّم فلا يشمله. طلب المستخدم 2026-10-21 */}
-              {rec.kind === 'tie' && equalPriceBids(rec.closeBids).length > 1 && (
-                <div className="text-xs font-bold text-amber-800 mt-1 leading-relaxed">
-                  📌 الأسعار متساوية لأصغر فئة نقدية: تُخاطَب الشركات ({equalPriceBids(rec.closeBids).map(b => b.name).join('، ')}) لتقديم مبادراتها لغرض المفاضلة إن لم تقدّمها ابتداءً، وتصبح المبادرات جزءاً من العطاء، ويُستقطع مبلغ ما لا يُلتزم به عند التنفيذ حسب الأسعار السائدة ({preferenceReference(project.contractType).clause}).
-                  {' '}{project.splitAllowed === true
-                    ? 'وشروط المناقصة تجيز إرساءها على أكثر من متقدم: فإن تساوت الشروط أيضاً فللجنة أن توصي بإرسائها عليها مجزّأة (المادة 15/رابعاً/أ).'
-                    : 'وإن نصّت شروط المناقصة على جواز إرسائها على أكثر من متقدم وتساوت الشروط أيضاً، فللجنة أن توصي بإرسائها عليها مجزّأة (المادة 15/رابعاً/أ).'}
-                </div>
-              )}
               {project.splitAllowed === true && !noEstimate && (
                 <div className="text-xs font-bold text-indigo-900 mt-1.5 leading-relaxed no-print">
                   شروط المناقصة تجيز الإرساء على أكثر من متقدم: عند تساوي الأسعار والشروط (المادة 15/رابعاً/أ)، أو بتجزئة الكميات بين مقدمي العطاءات وفق أقل الأسعار مع إعلام الوزارة (المادة 15/رابعاً/ب، والملحق 1/د). النظام يرسي على مجهز واحد، فإن قررت اللجنة التجزئة تُثبتها في صياغة التوصية.
@@ -608,7 +637,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                         {!r ? <span className="font-bold text-amber-700">لم يُسجَّل بعد</span>
                           : !r.hasInitiative ? <span className="text-slate-500">لم تقدّم مبادرات</span>
                           : <span className="text-slate-700">
-                              {r.items.map(i => `${i.type}: ${i.description}${i.value !== undefined ? ` (${formatCurrency(i.value, project.currency)})` : ''}${i.completedOnRequest ? ' — مستكمَلة بطلب اللجنة' : ''}`).join('؛ ')}
+                              {r.items.map(i => `${i.type}: ${i.description}${i.value !== undefined ? ` (${formatCurrency(i.value, project.currency)})` : ''}${i.completedOnRequest ? ' — بطلب من اللجنة' : ''}`).join('؛ ')}
                             </span>}
                       </li>
                     );

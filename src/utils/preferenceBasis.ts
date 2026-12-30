@@ -53,7 +53,8 @@ export function cleanPreferenceRecord(raw: unknown): PreferenceRecord | null {
   const bidderId = text(r.bidderId);
   if (!bidderId) return null;
   const items = Array.isArray(r.items) ? r.items.map(cleanItem).filter((i): i is PreferenceItem => i !== null) : [];
-  return { bidderId, hasInitiative: r.hasInitiative === true, items };
+  const hasInitiative = r.hasInitiative === true;
+  return { bidderId, hasInitiative, items, ...(!hasInitiative && r.requestedNoReply === true ? { requestedNoReply: true as const } : {}) };
 }
 
 /** تنظيف الحقل عند التحميل بلا تغيير updatedAt ولا سجل تدقيق؛ لا نسخة جديدة إن لم يتغير شيء */
@@ -66,4 +67,35 @@ export function sanitizePreferenceInitiatives(project: TenderProject): TenderPro
   const clean = raw.map(cleanPreferenceRecord).filter((r): r is PreferenceRecord => r !== null);
   if (JSON.stringify(clean) === JSON.stringify(raw)) return project;
   return clean.length ? { ...rest, preferenceInitiatives: clean } : rest;
+}
+
+/** حال مبادرة عطاء متساوٍ (ضوابط رقم (5)): المبادرات تُستكمل بطلب اللجنة إن لم تُقدَّم ابتداءً */
+export type InitiativeState = 'withBid' | 'onRequest' | 'noReply' | 'toRequest' | 'unrecorded';
+
+export const INITIATIVE_STATE_LABELS: Record<InitiativeState, string> = {
+  withBid: 'قدّم مبادرته مع عطائه',
+  onRequest: 'قدّمها بطلب من اللجنة',
+  noReply: 'طُلبت منه ولم يقدّم',
+  toRequest: 'لم يقدّم ابتداءً: تُطلب منه',
+  unrecorded: 'لم يُسجَّل بعد: أقدّم مع عطائه؟'
+};
+
+export function initiativeState(r: PreferenceRecord | undefined): InitiativeState {
+  if (!isCompletePreferenceRecord(r)) return 'unrecorded';
+  if (!r!.hasInitiative) return r!.requestedNoReply ? 'noReply' : 'toRequest';
+  return r!.items.every(i => i.completedOnRequest) ? 'onRequest' : 'withBid';
+}
+
+/** ما حُسم أمره لا يبقى فيه طلب ينتظر */
+export const isInitiativeSettled = (s: InitiativeState): boolean => s === 'withBid' || s === 'onRequest' || s === 'noReply';
+
+export type InitiativeSource = 'bid' | 'request' | '';
+
+/**
+ * «مصدر المبادرة» الافتراضي لعطاء متساوٍ: ما سُجّل قبلاً يبقى (بلا تأشير = مع العطاء)؛ ومبادرة جديدة بعد تسجيل «لم
+ * يقدّم مبادرات» هي بطلب اللجنة؛ وما سوى ذلك بلا افتراض فيُلزم الاختيار قبل الحفظ
+ */
+export function initiativeSourceDefault(previous: PreferenceRecord | undefined, existing?: PreferenceItem): InitiativeSource {
+  if (existing) return existing.completedOnRequest ? 'request' : 'bid';
+  return previous && !previous.hasInitiative ? 'request' : '';
 }

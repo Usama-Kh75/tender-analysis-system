@@ -738,7 +738,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                                   {k > 0 && '؛ '}
                                   {i.type}: {i.description}
                                   {i.value !== undefined && ` — القيمة المالية: ${formatCurrency(i.value, project.currency)}`}
-                                  {i.completedOnRequest && equalIds.has(b.id) && ' (مستكمَلة بطلب اللجنة)'}
+                                  {i.completedOnRequest && equalIds.has(b.id) && ' (بطلب من اللجنة)'}
                                 </React.Fragment>
                               ))
                               : 'لم يقدّم مبادرات'}

@@ -147,6 +147,7 @@ export interface PreferenceRecord {
   bidderId: string;
   hasInitiative: boolean;
   items: PreferenceItem[];
+  requestedNoReply?: true;            // طُلبت منه المبادرات (عند التساوي) ولم يقدّم؛ مع «لا» وحدها
 }
 
 export type ExclusionGround =

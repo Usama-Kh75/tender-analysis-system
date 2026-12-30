@@ -1,6 +1,7 @@
 // «الخطوة التالية» تحت العنوان وحالة كل شركة في بطاقتها.
 // كل ما هنا يُستنتج من بيانات المناقصة ولا يُخزَّن، فلا تحويل للمناقصات القديمة،
 // وإن رجعت اللجنة عن خطوة (ألغت اختيار الترسية) رجع الشريط إليها.
+import { equalTie } from './equalTie';
 import type { Bidder, TenderProject } from '../types/tender';
 import { isPending, isUnpricedRow } from './tableFilters';
 import { itemsWithErrorsText } from './arabicCount';
@@ -186,6 +187,10 @@ export function stageStep(p: TenderProject, tab?: string, activeBidderId?: strin
   }
   if (tab === 'study') {
     // الفائز لم يُختر (وإلا عاد سطر الختام أعلاه). ملاحظة العطاءات المستلمة تخص الإدخال، فمكانها سطر ختام المرحلة الأولى
+    const tie = step.kind === 'award' ? equalTie(p) : null;
+    if (tie && !tie.settled) {
+      return { ...step, text: 'الخطوة التالية: تساوت أسعار العطاءات، فتُطلب المبادرات لحسم المنافسة (زر «تسجيل المبادرات» أعلى جدول المقارنة)', actions: [] };
+    }
     return step.kind === 'award'
       ? { ...step, text: 'الخطوة التالية: دراسة العطاءات ومقارنتها، ثم اختيار العطاء الفائز بزر «اختيار للترسية» في جدول «مقارنة العطاءات وقرار اللجنة»', actions: [] }
       : null;

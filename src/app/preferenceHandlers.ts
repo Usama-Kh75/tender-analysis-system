@@ -27,7 +27,7 @@ export function createPreferenceHandlers(project: TenderProject, saveProject: (p
 
     const details = clean.map(r => {
       const name = project.bidders.find(b => b.id === r.bidderId)?.name ?? 'عطاء';
-      return `${name}: ${r.hasInitiative ? initiativesCountText(r.items.length) : 'لم يقدّم مبادرات'}`;
+      return `${name}: ${r.hasInitiative ? initiativesCountText(r.items.length) : r.requestedNoReply ? 'طُلبت منه المبادرات ولم يقدّم' : 'لم يقدّم مبادرات'}`;
     }).join('؛ ');
     saveProject(addAuditLog(
       { ...project, preferenceInitiatives: next, updatedAt: new Date().toISOString() },

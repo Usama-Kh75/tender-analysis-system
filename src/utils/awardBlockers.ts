@@ -1,9 +1,9 @@
 import type { Bidder, TenderProject } from '../types/tender';
-import { buildRecommendation, hasBidAmounts } from './recommendation';
+import { buildRecommendation, equalPriceBids, hasBidAmounts } from './recommendation';
 import { preferenceReference } from './contractTypes';
 import { isCommitteeCorrected } from './bidderAuditEngine';
 import { unresolvedEmptyBidders } from './exclusionReasons';
-import { hasCompletePreferenceRecord } from './preferenceBasis';
+import { hasCompletePreferenceRecord, initiativeState, isInitiativeSettled, preferenceRecordOf } from './preferenceBasis';
 import { openClarificationsOf } from './clarifications';
 import type { LegalKey } from './legalTexts';
 
@@ -33,7 +33,9 @@ export type Justification = PreferenceJustification | NotLowestJustification;
 export interface ReadCheckWarning { kind: 'readCheck'; count: number }
 /** طلب التوضيح جوازي (ثامناً) فالمفتوح منه تنبيه لا مانع */
 export interface OpenClarificationsWarning { kind: 'openClarifications'; names: string[] }
-export type Warning = ReadCheckWarning | OpenClarificationsWarning;
+/** ضوابط (5): «بأمكان» جهة التعاقد استكمال المبادرات عند التساوي، فعدم طلبها تنبيه لا مانع */
+export interface InitiativesWarning { kind: 'initiativesNotRequested'; names: string[] }
+export type Warning = ReadCheckWarning | OpenClarificationsWarning | InitiativesWarning;
 
 export interface AwardBlockers { blocks: Blocker[]; justify: Justification[]; warnings: Warning[] }
 
@@ -77,6 +79,11 @@ export function awardBlockers(project: TenderProject, bidderId: string): AwardBl
 
   const unclear = ranked.filter(b => openClarificationsOf(b).length > 0).map(b => b.name);
   if (unclear.length > 0) warnings.push({ kind: 'openClarifications', names: unclear });
+
+  const notRequested = equalPriceBids(rec.closeBids)
+    .filter(b => !isInitiativeSettled(initiativeState(preferenceRecordOf(project, b.id))))
+    .map(b => b.name);
+  if (notRequested.length > 0) warnings.push({ kind: 'initiativesNotRequested', names: notRequested });
 
   return { blocks, justify, warnings };
 }
