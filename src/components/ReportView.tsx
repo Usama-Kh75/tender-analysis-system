@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Award, FileSpreadsheet, Printer } from 'lucide-react';
-import { TenderProject } from '../types/tender';
+import { TenderProject, type Negotiation } from '../types/tender';
 import { formatCurrency, formatPercent } from '../utils/calculations';
 import { isThirdOrLaterAnnouncement, reannounceTimes, withoutAnalysis } from '../utils/tenderDetails';
 import { buildRecommendation, hasNoEstimate, exclusionThresholdOf, offerWinner, hasBidAmounts, isCommerciallyExcluded } from '../utils/recommendation';
@@ -9,31 +9,9 @@ import { isOfferFinal, assessBalance, correctedBalanceRows } from '../utils/weig
 import { WeightedOfferBar } from './WeightedOfferBar';
 import { WeightedTableView } from './WeightedTableView';
 import { offerSheetTarget } from '../utils/bidderAuditExcel';
-import { LEGAL_TEXTS, type LegalKey } from '../utils/legalTexts';
-
-// «النص الرسمي» للمادة المذكورة في بطاقة الفائز: يبقى النص في الصفحة مخفياً ليشير إليه aria-controls دائماً (عرض فقط، لا يُطبع)
-const OfficialText: React.FC<{ legalKey: LegalKey }> = ({ legalKey }) => {
-  const [on, setOn] = useState(false);
-  const t = LEGAL_TEXTS[legalKey];
-  return (
-    <span className="no-print print:hidden">
-      {' '}
-      <button
-        type="button"
-        aria-expanded={on}
-        aria-controls={`legal-text-${legalKey}`}
-        aria-label={`${on ? 'إخفاء' : 'عرض'} النص الرسمي لـ ${t.label}`}
-        onClick={() => setOn(!on)}
-        className="font-bold text-indigo-800 underline cursor-pointer rounded whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
-      >
-        {on ? 'إخفاء النص' : 'النص الرسمي'}
-      </button>
-      <blockquote id={`legal-text-${legalKey}`} hidden={!on} className="mt-1 rounded-lg border border-indigo-100 bg-white px-3 py-2 leading-relaxed text-slate-700 font-normal">
-        «{t.text}» (ص {t.page})
-      </blockquote>
-    </span>
-  );
-};
+import { OfficialText } from './OfficialText';
+import { NegotiationCard } from './NegotiationCard';
+import { negotiationTarget } from '../utils/negotiatedPrices';
 
 interface ReportViewProps {
   project: TenderProject;
@@ -45,6 +23,10 @@ interface ReportViewProps {
   onOpenWeightedOffer: (bidderId: string) => void;
   /** يستأنف العرض الموزون الموقوف للعطاء الفائز ثم ينقل إلى جدول فقراته (لا بدء جديد في الواجهة) */
   onResumeWeightedOffer: (bidderId: string) => void;
+  /** تسجيل نتيجة تفاوض لجنة المراجعة وحذفها؛ يعيدان رسالة خطأ أو null */
+  onSaveNegotiation: (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'recordedAt'>) => string | null;
+  onDeleteNegotiation: (bidderId: string) => string | null;
+  onNegotiationDirtyChange: (dirty: boolean) => void;
 }
 
 /** «المحضر»: العطاء الفائز بعد اختيار اللجنة، وعرضه الموزون، ومعاينة المحضر وطباعته */
@@ -54,8 +36,12 @@ export const ReportView: React.FC<ReportViewProps> = ({
   onOpenPrint,
   onExportExcel,
   onOpenWeightedOffer,
-  onResumeWeightedOffer
+  onResumeWeightedOffer,
+  onSaveNegotiation,
+  onDeleteNegotiation,
+  onNegotiationDirtyChange
 }) => {
+  const negotiator = negotiationTarget(project);
   const noEstimate = hasNoEstimate(project);
   const exclusionThreshold = exclusionThresholdOf(project);
   // العرض الموزون للعطاء الفائز وحده (ضوابط (4) سادساً/5) إن تجاوزت فقراته غير المتوازنة 10% من عددها،
@@ -212,7 +198,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
             <div className="no-print print:hidden text-xs font-bold text-indigo-900 mt-3">{thirdNote.text}<OfficialText legalKey={thirdNote.ref} /></div>
           )}
           {approval?.kind === 'missing' && (
-            <div className="text-xs font-bold text-amber-700 mt-3">
+            <div className="no-print print:hidden text-xs font-bold text-amber-700 mt-3">
               حدّد نوع الموازنة في إعدادات المناقصة لتظهر هنا الموافقة المطلوبة لقبول العطاء (ضوابط رقم (2) رابعاً).
             </div>
           )}
@@ -246,9 +232,20 @@ export const ReportView: React.FC<ReportViewProps> = ({
         </div>
       )}
 
+      {negotiator && (
+        <NegotiationCard
+          key={`${project.id}:${negotiator.id}`}
+          project={project}
+          bidder={negotiator}
+          onSave={onSaveNegotiation}
+          onDelete={onDeleteNegotiation}
+          onDirtyChange={onNegotiationDirtyChange}
+        />
+      )}
+
       {otherBalance.length > 0 && (
         <div className="space-y-4 no-print">
-          <h3 className="text-sm sm:text-base font-black text-slate-800">{winnerBalance ? 'عروض موزونة لعطاءات غير الفائز' : rec.kind !== 'award' ? 'العرض الموزون' : rec.chosenByCommittee ? 'العرض الموزون للعطاء الفائز' : 'العرض الموزون لأوطأ العطاءات المؤهلة (المرشّح للترسية)'}</h3>
+          <h3 className="text-sm sm:text-base font-black text-slate-800">{winnerCard ? 'عروض موزونة لعطاءات غير الفائز' : rec.kind !== 'award' || otherBalance.some(b => b.id !== winner?.id) ? 'العرض الموزون' : 'العرض الموزون لأوطأ العطاءات المؤهلة (المرشّح للترسية)'}</h3>
           {otherBalance.map(b => renderBalance(b, true))}
         </div>
       )}

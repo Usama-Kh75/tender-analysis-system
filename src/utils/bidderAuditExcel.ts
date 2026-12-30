@@ -11,6 +11,8 @@ import { assessBalance, correctedBalanceRows, isOfferFinal } from './weightedOff
 import { tenderDetailParts } from './tenderDetails';
 import { downloadXlsx } from './xlsxPrint';
 import { displayDate } from './localDate';
+import { NEGOTIATION_BASIS_LABELS, negotiatedRows, negotiationSummary } from './negotiatedPrices';
+import { formatSheetDate } from './orderStatus';
 
 /**
  * تصدير عطاء مجهز واحد إلى Excel بثلاث أوراق:
@@ -245,6 +247,7 @@ const projectLine = (project: TenderProject) =>
 const HEADER_ROWS = 4; // عنوان، مناقصة، شرح، سطر فارغ، ثم رؤوس الأعمدة
 const FIRST = HEADER_ROWS + 2; // أول صف بيانات بترقيم Excel
 const AS_IS_SHEET = 'واقع الحال';
+export const NEGOTIATED_SHEET = 'الجدول بعد التفاوض';
 
 function buildAsIsSheet(project: TenderProject, bidder: Bidder, rows: RowAnalysis[]): XLSX.WorkSheet {
   const last = FIRST + rows.length - 1;
@@ -519,6 +522,56 @@ export function buildOfferApprovalSheet(project: TenderProject, bidder: Bidder, 
     dataFrom: HEADER_ROWS + 1, dataTo: HEADER_ROWS + items.length,
     center: [0, 2], wrap: [1], filter: false, orientation: 'portrait'
   });
+}
+
+// «الجدول بعد التفاوض» للعطاء المسجَّل له تخفيض: أسعار جديدة مجموعها المبلغ المخفَّض، ليوقّعها المجهز ويختمها.
+// null بلا تسجيل، أو حين تغيّر مبلغ العطاء بعد التسجيل (لا يُصدَّر حتى يُعاد الحفظ)
+export function buildNegotiatedWorkbook(project: TenderProject, bidder: Bidder): XLSX.WorkBook | null {
+  const record = bidder.negotiation;
+  const summary = negotiationSummary(project, bidder);
+  if (!record || !summary || summary.stale) return null;
+  const table = negotiatedRows(bidder, record.amount, record.basis);
+  const last = FIRST + table.rows.length - 1;
+  const data: Cell[][] = table.rows.map(({ item, dash, before, unit, total }) => dash
+    ? [itemNoCell(item.itemNo), item.description, item.unit, amount(item.quantity), '-', '-', '-']
+    : [itemNoCell(item.itemNo), item.description, item.unit, amount(item.quantity), unitCell(before), unitCell(unit), amount(total)]);
+  const tail = (label: string, value: Cell): Cell[] => [label, '', '', '', '', '', value];
+  const letter = [record.letterNo && `رقم ${record.letterNo}`, record.letterDate && `بتاريخ ${formatSheetDate(record.letterDate)}`].filter(Boolean).join(' ');
+
+  const ws = buildSheet([
+    [`الجدول بعد التفاوض: ${bidder.name}${project.title ? ` — ${project.title}` : ''}${project.referenceNumber ? ` — رقم الطلبية: ${project.referenceNumber}` : ''}`],
+    [projectLine(project)],
+    [`للمجهز: أسعار العطاء بعد التخفيض الذي انتهى إليه تفاوض لجنة المراجعة (الأساس: ${NEGOTIATION_BASIS_LABELS[record.basis]})، تُوقَّع وتُختم.`],
+    [],
+    ['ت', 'وصف الفقرة', 'الوحدة', 'الكمية', 'المفرد قبل التفاوض', 'المفرد الجديد', 'المبلغ الجديد'],
+    ...data,
+    [],
+    tail('المجموع بعد التخفيض', formula(`SUM(G${FIRST}:G${last})`, table.sum)),
+    tail('المبلغ قبل التخفيض', amount(bidder.totals.totalBidderAmount)),
+    tail('مقدار التخفيض', amount(summary.reduction)),
+    tail('نسبة التخفيض', pct(summary.reductionPercent)),
+    ...(table.residual !== 0 ? [tail('فرق تقريب باقٍ عن المبلغ المخفّض', amount(table.residual))] : []),
+    ...(letter ? [[`كتاب لجنة المراجعة: ${letter}`]] : []),
+    [],
+    ['اسم المجهز: ' + bidder.name],
+    ['اسم المفوض بالتوقيع: ………………………………………………'],
+    ['التوقيع: ………………………………   الختم: ………………………………'],
+    ['التاريخ: ……… / ……… / ………']
+  ], {
+    widths: [6, 46, 10, 12, 18, 18, 20],
+    dataFrom: HEADER_ROWS + 1, dataTo: HEADER_ROWS + table.rows.length,
+    center: [0, 2], wrap: [1], filter: false, orientation: 'portrait'
+  });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, NEGOTIATED_SHEET);
+  return markRtl(wb);
+}
+
+export function exportNegotiatedToExcel(project: TenderProject, bidder: Bidder) {
+  const wb = buildNegotiatedWorkbook(project, bidder);
+  if (!wb) return;
+  const safe = (s: string) => s.replace(/[\\/:*?"<>|]/g, ' ').trim();
+  downloadXlsx(wb, `${safe(`${NEGOTIATED_SHEET} ${bidder.name} - ${project.title || 'تحليل العطاءات'}`)}.xlsx`);
 }
 
 // ملخص صفحات العطاء: مبلغ كل صفحة كما دوّنه المجهز، وبعد التصحيح؛ المجموع بصيغ Excel

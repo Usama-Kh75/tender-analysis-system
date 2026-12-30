@@ -39,7 +39,8 @@ export function createItemHandlers(ctx: EditContext) {
       items: recalc.items,
       totals: recalc.totals,
       statedTotal: undefined, // المبلغ المدون يخص العطاء الذي صُفّرت مبالغه
-      weightedOffer: undefined // عرض موقوف بأسعار صُفّرت
+      weightedOffer: undefined, // عرض موقوف بأسعار صُفّرت
+      negotiation: undefined // تخفيض تفاوض على مبالغ صُفّرت
     };
 
     const updatedBidders = currentProject.bidders.map(b => b.id === activeBidder.id ? updatedBidder : b);

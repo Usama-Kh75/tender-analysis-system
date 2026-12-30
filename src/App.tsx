@@ -44,6 +44,7 @@ import { ExclusionReasonsModal } from './components/modals/ExclusionReasonsModal
 import { createExclusionHandlers } from './app/exclusionHandlers';
 import { createPreferenceHandlers } from './app/preferenceHandlers';
 import { createCommitteeRecordHandlers } from './app/committeeRecordHandlers';
+import { createNegotiationHandlers } from './app/negotiationHandlers';
 import { saveCommitteeName } from './utils/committeeName';
 import { StatusSheetModal } from './components/modals/StatusSheetModal';
 import { ProjectSettingsModal } from './components/modals/ProjectSettingsModal';
@@ -137,6 +138,8 @@ export function App() {
   const [isInitiativesDirty, setIsInitiativesDirty] = useState(false);
   // اسم شركة مكتوب في بطاقة فرق عدد العطاءات ولم يُحفظ (يمنع التحديث)
   const [isGapNameDirty, setIsGapNameDirty] = useState(false);
+  // نافذة تخفيض التفاوض (المحضر) وفيها إدخال لم يُحفظ
+  const [isNegotiationDirty, setIsNegotiationDirty] = useState(false);
 
   // نافذة مفتوحة فيها عمل لم يُطبَّق أو يُحفظ بعد: يُمنع التحديث حتى تُكمل أو تُغلق
   const blockingWork = loaded && (committeeName === null || isCommitteeEditOpen) ? 'اسم اللجنة'
@@ -154,6 +157,7 @@ export function App() {
     : initiativesBidderId && isInitiativesDirty ? 'المبادرات'
     : exclusionBidderId ? 'أسباب الاستبعاد'
     : isGapNameDirty ? 'اسم الشركة المستبعدة قبل التحليل'
+    : isNegotiationDirty ? 'تخفيض التفاوض'
     : isCheckDirty ? 'تاريخ إيعاز التحقق من المرشحين'
     : isPrintOpen && isDissentDirty ? 'أوجه الخلاف'
     : isPrintOpen && isJustificationDirty ? 'مبرر اختيار غير الأوطأ'
@@ -297,6 +301,7 @@ export function App() {
   const { handleSaveExclusionReasons } = createExclusionHandlers(currentProject, ctx.saveProject);
   const { handleSavePreferenceInitiatives } = createPreferenceHandlers(currentProject, ctx.saveProject);
   const { handleSaveCandidatesCheck, handleSaveDissent, handleSaveAwardJustification } = createCommitteeRecordHandlers(currentProject, ctx.saveProject);
+  const { handleSaveNegotiation, handleDeleteNegotiation } = createNegotiationHandlers(currentProject, ctx.saveProject);
   const exclusionBidder = exclusionBidderId ? currentProject.bidders.find(b => b.id === exclusionBidderId) : undefined;
   const { handleAddStatus, handleEditStatus, handleDeleteStatus } = createStatusHandlers(currentProject, ctx.saveProject);
   const orderHandlers = createStatusOrderHandlers(statusOrders, setStatusOrders);
@@ -537,6 +542,9 @@ export function App() {
               onExportExcel={() => exportTenderToExcel(currentProject, activeBidder)}
               onOpenWeightedOffer={(id) => handleGo({ label: 'فتح العرض الموزون', target: 'bids', bidderId: id })}
               onResumeWeightedOffer={resumeOfferFor}
+              onSaveNegotiation={handleSaveNegotiation}
+              onDeleteNegotiation={handleDeleteNegotiation}
+              onNegotiationDirtyChange={setIsNegotiationDirty}
             />
           )}
         </div>

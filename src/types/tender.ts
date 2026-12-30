@@ -94,6 +94,20 @@ export interface Bidder {
   // يُذكران في توصية المحضر (ضوابط رقم (4) أحد عشر/7)؛ لا يدخلان حساباً ولا ترتيباً
   nationality?: string;
   executionDays?: number;             // مدة التنفيذ أو التجهيز بالأيام
+  // نتيجة تفاوض لجنة المراجعة (utils/negotiatedPrices.ts): تسجيل فقط، وجدول الأسعار الجديد مشتق ولا يُخزَّن
+  negotiation?: Negotiation;
+}
+
+/** أساس توزيع التخفيض: أسعار العطاء بعد التصحيح، أو الجدول الموزون */
+export type NegotiationBasis = 'own' | 'weighted';
+
+export interface Negotiation {
+  amount: number;                     // المبلغ النهائي بعد التخفيض
+  basis: NegotiationBasis;
+  fromAmount: number;                 // مبلغ العطاء بعد التصحيح عند التسجيل
+  letterNo?: string;                  // كتاب لجنة المراجعة
+  letterDate?: string;                // YYYY-MM-DD
+  recordedAt: string;
 }
 
 export interface PreferenceItem {
