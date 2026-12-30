@@ -10,6 +10,7 @@ import { formatPercent, formatCurrency } from '../../utils/calculations';
 import { useDialogFocus } from '../../app/useDialogFocus';
 import { hasBidAmounts, hasNoEstimate, isCommerciallyExcluded, exclusionThresholdOf } from '../../utils/recommendation';
 import { companiesCountText } from '../../utils/arabicCount';
+import { readmissionLine } from '../../utils/readmission';
 
 interface MultiBidderMatrixProps {
   isOpen: boolean;
@@ -267,6 +268,18 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                             className="mr-1.5 text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold px-2 py-1 rounded border border-rose-200 cursor-pointer"
                           >
                             الأسباب ({bidder.exclusionReasons?.length ?? 0})
+                          </button>
+                        )}
+                        {/* هنا يظهر كل مجهز، ومنهم من لم تُدخل أسعاره فليس له سطر في جدول الدراسة */}
+                        {bidder.status !== 'disqualified' && bidder.readmission && (
+                          <button
+                            type="button"
+                            onClick={() => onReadmit(bidder.id, 'qualified')}
+                            title={readmissionLine(bidder.readmission)}
+                            aria-label={`سند إعادة قبول ${bidder.name}: ${readmissionLine(bidder.readmission)}`}
+                            className="mr-1.5 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold px-2 py-1 rounded border border-emerald-200 cursor-pointer"
+                          >
+                            سند القبول
                           </button>
                         )}
                       </td>
