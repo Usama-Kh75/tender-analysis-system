@@ -23,7 +23,8 @@ import { StatusWindow } from './components/modals/StatusWindow';
 import { StudyView } from './components/StudyView';
 import { ReportView } from './components/ReportView';
 import { StartScreen } from './components/StartScreen';
-import { ProjectHeader } from './components/ProjectHeader';
+import { ProjectHeader, type StageLockNotice } from './components/ProjectHeader';
+import { openStage, stageGate } from './utils/stageLock';
 import { BidderCards } from './components/BidderCards';
 import { NoBidsCard, SingleBidAnalysisNote } from './components/NoBidsCard';
 import { singleBidEligible, singleBidFirstAnnouncement, withoutAnalysis } from './utils/tenderDetails';
@@ -87,6 +88,9 @@ export function App() {
   const closeUndoNotice = useCallback(() => setUndoNotice(null), []);
   // بعد «حفظ والتحديث» يُستأنف التبويب الذي كان مفتوحاً (src/resume.ts)
   const [activeTab, setActiveTab] = useState<MainTab>(RESUMED_STATE?.tab ?? 'bids');
+  // لوحة نواقص المرحلة المقفلة (utils/stageLock.ts)، والمناقصة التي ضُبط تبويبها
+  const [lockNotice, setLockNotice] = useState<StageLockNotice | null>(null);
+  const [gatedProjectId, setGatedProjectId] = useState<string | undefined>(undefined);
 
   // Modals
   const [isSmartImportOpen, setIsSmartImportOpen] = useState(false);
@@ -181,6 +185,20 @@ export function App() {
     setPrevProjectId(currentProject?.id);
     setAuditProjectId(null);
     setAuditFocusItemId(undefined);
+  }
+  // قفل المراحل أثناء العرض: عند تبديل المناقصة أو الاستئناف يُضبط التبويب بصمت، وعند رجوع المناقصة نفسها
+  // إلى مرحلة سابقة يُضبط وتُعرض اللوحة. لا دوران: openStage تعيد تبويباً مفتوحاً (العطاءات مفتوح دائماً)
+  if (currentProject && gatedProjectId !== currentProject.id) {
+    setGatedProjectId(currentProject.id);
+    setLockNotice(null);
+    setActiveTab(openStage(currentProject, activeTab));
+  } else if (currentProject && !stageGate(currentProject, activeTab).open) {
+    const back = openStage(currentProject, activeTab);
+    setActiveTab(back);
+    setLockNotice({ tab: activeTab, returnedTo: back });
+  } else if (currentProject && lockNotice && stageGate(currentProject, lockNotice.tab).open) {
+    // اكتملت المتطلبات: تختفي اللوحة ولا يقفز التبويب وحده
+    setLockNotice(null);
   }
   const auditMode = !!currentProject && auditProjectId === currentProject.id;
   const activeBidder = currentProject?.bidders.find(b => b.id === currentProject.activeBidderId) || currentProject?.bidders[0];
@@ -339,6 +357,20 @@ export function App() {
     selectBidder(id);
   };
 
+  // كل تغيير تبويب يمر من هنا: المقفل لا يُفتح، وتُعرض نواقصه
+  const goTab = (tab: MainTab) => {
+    if (stageGate(currentProject, tab).open) setActiveTab(tab);
+    else setLockNotice({ tab });
+  };
+
+  // استبعاد عطاء من بطاقة المجهز: المسار نفسه في «مقارنة المجهزين»
+  const excludeBidder = (bidderId: string) => {
+    const bidder = currentProject.bidders.find(b => b.id === bidderId);
+    if (!bidder || !window.confirm(`يُستبعد عطاء «${bidder.name}» بقرار اللجنة، ثم تُسجَّل أسباب استبعاده. أتستبعده؟`)) return;
+    handleUpdateBidderStatus(bidderId, 'disqualified');
+    setExclusionBidderId(bidderId);
+  };
+
   // الانتقال من أزرار «الخطوة التالية» إلى أماكنها
   const handleGo = (action: NextStepAction) => {
     const scrollToTable = () => setTimeout(() => {
@@ -346,27 +378,25 @@ export function App() {
     }, 50);
     if (action.target === 'importEstimate') {
       // استيراد الكلفة التخمينية يغيّر فقرات مشتركة بين المجهزين، فيُرفض قبل فتح النافذة كما في زر «استيراد جدول»
-      setActiveTab('bids');
+      goTab('bids');
       if (ctx.blockedByOffer({ shared: true })) return;
       setSmartImportDocType('estimated');
       setIsSmartImportOpen(true);
     } else if (action.target === 'bids') {
-      setActiveTab('bids');
+      goTab('bids');
       if (action.bidderId) handlePickBidder(action.bidderId);
       scrollToTable();
     } else if (action.target === 'audit') {
       const first = action.bidderId;
-      setActiveTab('bids');
+      goTab('bids');
       if (first) handlePickBidder(first);
       const target = currentProject.bidders.find(b => b.id === first) ?? activeBidder;
       setAuditFocusItemId(undefined);
       setAuditInitialFilter(initialAuditFilter(target.items));
       setAuditProjectId(currentProject.id);
       scrollToTable();
-    } else if (action.target === 'study') {
-      setActiveTab('study');
     } else {
-      setActiveTab('report');
+      goTab(action.target);
     }
   };
 
@@ -403,7 +433,9 @@ export function App() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenStatus={() => setIsStatusOpen(true)}
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={goTab}
+          lockNotice={lockNotice}
+          onCloseLockNotice={() => setLockNotice(null)}
           pendingAudit={tenderPath(currentProject).audit.pending}
           onGo={handleGo}
           activeBidderId={activeBidder.id}
@@ -432,6 +464,9 @@ export function App() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onGapDirtyChange={setIsGapNameDirty}
           onRestorePreviousOffer={handleRestorePreviousOffer}
+          onExclude={excludeBidder}
+          onOpenExclusionReasons={setExclusionBidderId}
+          onReadmit={(id) => setReadmit({ bidderId: id, status: 'pending' })}
         />
 
         {/* Dynamic KPI Cards */}
@@ -553,7 +588,7 @@ export function App() {
           ) : (
             <ReportView
               project={currentProject}
-              onGoStudy={() => setActiveTab('study')}
+              onGoStudy={() => goTab('study')}
               onOpenPrint={() => setIsPrintOpen(true)}
               onExportExcel={() => exportTenderToExcel(currentProject, activeBidder)}
               onOpenWeightedOffer={(id) => handleGo({ label: 'فتح العرض الموزون', target: 'bids', bidderId: id })}

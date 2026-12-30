@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Settings, Pencil } from 'lucide-react';
+import { Settings, Pencil, Lock, X } from 'lucide-react';
 import type { MainTab } from '../resume';
 import { TenderProject } from '../types/tender';
 import { contractTypeInfo } from '../utils/contractTypes';
@@ -8,6 +8,7 @@ import { announcementLabel, bidCountsLabel, tenderDetailParts } from '../utils/t
 import { statusBadgeText } from '../utils/orderStatus';
 import { statusLag } from '../utils/statusLag';
 import { stageStates, type NextStepAction, type StageState } from '../utils/tenderPath';
+import { stageGate, type StageGap } from '../utils/stageLock';
 import { itemsWithErrorsText } from '../utils/arabicCount';
 import { validityAlert, validityMissing } from '../utils/bidValidity';
 import { localDate, displayDate } from '../utils/localDate';
@@ -30,7 +31,53 @@ const STAGE_LOOK: Record<StageState, { bar: string; pill: string; mark: string; 
   upcoming: { bar: 'bg-slate-300', pill: 'bg-slate-100 text-slate-600', mark: '○', text: 'لم تبدأ' }
 };
 
+// التبويب المقفل: قفل بدل علامة الحال (utils/stageLock.ts)
+const LOCKED_LOOK = { bar: 'bg-slate-300', pill: 'bg-slate-200 text-slate-700', mark: '', text: 'مقفلة' };
+
+/** لوحة نواقص مرحلة مقفلة؛ returnedTo حين رجعت المناقصة إلى مرحلة سابقة فأُقفل التبويب المفتوح */
+export interface StageLockNotice { tab: MainTab; returnedTo?: MainTab }
+
+const tabLabel = (id: MainTab): string => TABS.find(t => t.id === id)!.label;
+
+// الأسماء بين «» تُعزل باتجاهها
+const withIsolatedNames = (text: string): React.ReactNode =>
+  text.split(/«([^»]*)»/).map((part, i) => (i % 2 ? <React.Fragment key={i}>«<bdi>{part}</bdi>»</React.Fragment> : part));
+
+const StageLockPanel: React.FC<{ notice: StageLockNotice; gaps: StageGap[]; onGo: (a: NextStepAction) => void; onClose: () => void }> = ({ notice, gaps, onGo, onClose }) => (
+  <div role="status" className="no-print print:hidden mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+    <div className="flex items-start justify-between gap-2">
+      <p className="font-black leading-relaxed">
+        {notice.returnedTo
+          ? `عادت المناقصة إلى مرحلة «${tabLabel(notice.returnedTo)}»، فأُقفل «${tabLabel(notice.tab)}» حتى يكتمل:`
+          : `تبويب «${tabLabel(notice.tab)}» يُفتح بعد إكمال ما يأتي:`}
+      </p>
+      <button type="button" onClick={onClose} aria-label="إغلاق قائمة النواقص" className="shrink-0 p-1 rounded-lg hover:bg-amber-100 cursor-pointer">
+        <X className="w-4 h-4" />
+      </button>
+    </div>
+    <ul className="mt-1 space-y-1.5">
+      {gaps.map(g => (
+        <li key={`${g.text}:${g.action?.bidderId ?? ''}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <span className="font-bold min-w-0 grow basis-52 leading-relaxed">{withIsolatedNames(g.text)}</span>
+          {g.action && (
+            <button
+              type="button"
+              onClick={() => onGo(g.action!)}
+              aria-haspopup={g.action.target === 'importEstimate' ? 'dialog' : undefined}
+              className="shrink-0 font-bold whitespace-nowrap px-3 py-1.5 rounded-lg cursor-pointer transition bg-amber-700 hover:bg-amber-800 text-white"
+            >
+              {g.action.label}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
 interface ProjectHeaderProps {
+  lockNotice: StageLockNotice | null;
+  onCloseLockNotice: () => void;
   activeTab: MainTab;
   onSelectTab: (t: MainTab) => void;
   /** فقرات فيها أخطاء: شارة على تبويب العطاءات والتدقيق تختفي عند الصفر */
@@ -118,9 +165,12 @@ const TitleEditor: React.FC<{ title: string; onRename: (t: string) => void; onDi
 // بطاقة رأس المناقصة: رقم الطلبية وبياناتها للقراءة فقط (التعديل من الإعدادات)، والعنوان يُعدَّل من الرأس مباشرة، والخطوة التالية
 export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
   project: currentProject, onOpenSettings, onOpenStatus, onGo,
-  activeTab, onSelectTab, pendingAudit, activeBidderId, onRenameTitle, onTitleDirtyChange
+  activeTab, onSelectTab, pendingAudit, activeBidderId, onRenameTitle, onTitleDirtyChange, lockNotice, onCloseLockNotice
 }) => {
   const states = stageStates(currentProject);
+  // النواقص تُحسب حيّة فتقلّ كلما أُنجز شيء
+  const lockGate = lockNotice ? stageGate(currentProject, lockNotice.tab) : null;
+  const shownLock = lockNotice && lockGate && !lockGate.open ? lockNotice : null;
   const lag = statusLag(currentProject);
   const validity = validityAlert(currentProject, localDate());
   const missing = validity ? 0 : validityMissing(currentProject);
@@ -235,7 +285,10 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
         className="mt-2.5 grid grid-cols-3 gap-2.5"
         onKeyDown={(e) => {
           // اتجاه RTL: السهم الأيسر = التالي بصرياً
-          const i = TABS.findIndex(t => t.id === activeTab);
+          // الموضع من التبويب المركَّز لا المفتوح: على مقفل ينتقل التركيز وتُعرض نواقصه بلا نقل
+          const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'));
+          const i = tabs.indexOf(e.target as HTMLElement);
+          if (i < 0) return;
           let n = -1;
           if (e.key === 'ArrowLeft') n = (i + 1) % TABS.length;
           else if (e.key === 'ArrowRight') n = (i - 1 + TABS.length) % TABS.length;
@@ -244,12 +297,13 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
           if (n < 0) return;
           e.preventDefault();
           onSelectTab(TABS[n].id);
-          e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[n]?.focus();
+          tabs[n]?.focus();
         }}
       >
         {TABS.map(({ id, label, question }) => {
           const on = activeTab === id;
-          const look = STAGE_LOOK[states[id]];
+          const locked = !stageGate(currentProject, id).open;
+          const look = locked ? LOCKED_LOOK : STAGE_LOOK[states[id]];
           return (
             <button
               key={id}
@@ -258,6 +312,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               id={`tab-${id}`}
               aria-controls={on ? `tabpanel-${id}` : undefined}
               aria-selected={on}
+              aria-disabled={locked || undefined}
               tabIndex={on ? 0 : -1}
               onClick={() => onSelectTab(id)}
               className={`@container relative overflow-hidden rounded-xl px-3 pt-2.5 pb-1 min-w-0 text-start transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
@@ -274,7 +329,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
                 )}
                 {/* نص الشارة يختفي حسب عرض البطاقة نفسها لا عرض الشاشة، وتبقى العلامة */}
                 <span aria-hidden="true" className={`ms-auto shrink-0 inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${look.pill}`}>
-                  {look.mark}<span className="hidden @min-[15rem]:inline">{look.text}</span>
+                  {locked ? <Lock className="w-3 h-3" /> : look.mark}<span className="hidden @min-[15rem]:inline">{look.text}</span>
                 </span>
               </span>
               <span className="hidden @min-[10rem]:block mt-0.5 text-[11px] font-medium text-slate-600 truncate">{question}</span>
@@ -284,9 +339,23 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
         })}
       </div>
 
+      {shownLock && lockGate && (
+        <StageLockPanel
+          notice={shownLock}
+          gaps={lockGate.gaps}
+          onGo={onGo}
+          onClose={() => {
+            onCloseLockNotice();
+            // لا يضيع التركيز بزوال اللوحة
+            document.getElementById(`tab-${shownLock.tab}`)?.focus();
+          }}
+        />
+      )}
+
       {/* التعليمات أولاً تمهّد للخطوة التالية تحتها */}
       <StageGuidance project={currentProject} activeTab={activeTab} />
-      <NextStepBar project={currentProject} onGo={onGo} activeTab={activeTab} activeBidderId={activeBidderId} />
+      {/* واللوحة ظاهرة لا يُكرَّر الكلام نفسه */}
+      {!shownLock && <NextStepBar project={currentProject} onGo={onGo} activeTab={activeTab} activeBidderId={activeBidderId} />}
 
     </div>
   );

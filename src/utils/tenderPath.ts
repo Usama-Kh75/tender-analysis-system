@@ -61,6 +61,10 @@ const noWinnerText = (p: TenderProject, kind: string): string | null =>
     : 'بعرض الموضوع على جهة التعاقد للنظر في إعادة الإعلان'}`
   : null;
 
+/** كل العطاءات استُبعدت قبل التحليل: لا عطاء يُنتظر إدخاله، فالمرحلة الأولى تكتمل بالكلفة وتنتهي بإعادة الإعلان */
+export const allExcludedBeforeAnalysis = (bids: { registered: number; excludedBefore: number }): boolean =>
+  bids.registered === 0 && bids.excludedBefore > 0;
+
 export function tenderPath(p: TenderProject): TenderPath {
   // العطاء الواحد في الإعلان الأول لا يُكشف سعره: مبالغه المخزَّنة إن وُجدت لا تُعدّ في الإدخال ولا التدقيق
   const withAmounts = singleBidFirstAnnouncement(p) ? [] : p.bidders.filter(hasBidAmounts);
@@ -70,12 +74,14 @@ export function tenderPath(p: TenderProject): TenderPath {
   const rec = buildRecommendation(p);
   const excludedBefore = excludedBeforeAnalysisCount(p);
   const hasEstimate = !hasNoEstimate(p);
-  const complete = hasEstimate && pendingBidders.length === 0 && withAmounts.length > 0 && withAmounts.length === p.bidders.length - excludedBefore;
+  const registered = p.bidders.length - excludedBefore;
+  const complete = hasEstimate && pendingBidders.length === 0
+    && (allExcludedBeforeAnalysis({ registered, excludedBefore }) || (withAmounts.length > 0 && withAmounts.length === registered));
   return {
     hasEstimate,
     bids: {
       entered: withAmounts.length,
-      registered: p.bidders.length - excludedBefore,
+      registered,
       excludedBefore,
       expected: Math.max(p.receivedBidsCount ?? 0, p.bidders.length)
     },
@@ -103,7 +109,8 @@ export function stageStates(p: TenderProject): Record<StageId, StageState> {
   }
   const path = tenderPath(p);
   const done: Record<StageId, boolean> = {
-    bids: path.hasEstimate && path.bids.registered > 0 && (path.bids.entered === path.bids.registered || path.award !== null) && path.audit.pending === 0,
+    bids: path.hasEstimate && path.audit.pending === 0
+      && (allExcludedBeforeAnalysis(path.bids) || (path.bids.registered > 0 && (path.bids.entered === path.bids.registered || path.award !== null))),
     study: path.award !== null || path.noWinner !== null,
     report: path.award !== null ? reportLeftCommittee(p) : path.noWinner !== null && noWinnerReportDone(p)
   };
@@ -156,6 +163,13 @@ export function stageStep(p: TenderProject, tab?: string, activeBidderId?: strin
   const firstStage = !!step && (step.kind === 'estimate' || step.kind === 'audit' || step.kind === 'bids');
   if (tab !== 'study' && tab !== 'report' && !firstStage) {
     const { bids } = tenderPath(p);
+    if (allExcludedBeforeAnalysis(bids)) {
+      return {
+        kind: 'stageDone',
+        text: 'اكتملت مرحلة العطاءات والتدقيق: استُبعدت كل العطاءات قبل التحليل التجاري. المرحلة التالية: الدراسة والتوصية',
+        actions: [{ label: 'الانتقال إلى الدراسة والتوصية', target: 'study' }]
+      };
+    }
     return {
       kind: 'stageDone',
       text: `اكتملت مرحلة العطاءات والتدقيق: أُدخلت العطاءات (${bids.entered} من ${bids.expected}) ودُقّقت. المرحلة التالية: الدراسة والتوصية`

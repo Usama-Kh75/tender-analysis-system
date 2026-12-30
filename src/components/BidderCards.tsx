@@ -11,6 +11,7 @@ import { formatSheetDate } from '../utils/orderStatus';
 import { BidCountGapCard } from './BidCountGapCard';
 import { ReducedOfferLine } from './ReducedOfferLine';
 import { openClarificationsOf } from '../utils/clarifications';
+import { isPlaceholderBidder } from '../utils/placeholderBidder';
 
 interface BidderCardsProps {
   project: TenderProject;
@@ -36,10 +37,15 @@ interface BidderCardsProps {
   onGapDirtyChange: (dirty: boolean) => void;
   /** «العودة إلى العرض السابق» (بعد تأكيد)؛ يعيد رسالة خطأ أو null */
   onRestorePreviousOffer: (bidderId: string) => string | null;
+  /** «استبعاد العطاء» (بتأكيد) ثم أسباب الاستبعاد */
+  onExclude: (bidderId: string) => void;
+  onOpenExclusionReasons: (bidderId: string) => void;
+  /** «إلغاء الاستبعاد»: نافذة سنده */
+  onReadmit: (bidderId: string) => void;
 }
 
 // الشركات في قائمة منسدلة (الاسم — المبلغ — حالة التدقيق) وتحتها سطر ملخص للمختارة: المبلغ بعد التدقيق، الحالة (أخضر مدقّق، كهرماني فيها أخطاء، رمادي لم يُدخل)، وشارتا الترسية والاستبعاد
-export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onDelete, onOpenRecord, onEditValidity, onEditInitiatives, onEditClarifications, onAddExcluded, onOpenSettings, onGapDirtyChange, onRestorePreviousOffer }) => {
+export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onDelete, onOpenRecord, onEditValidity, onEditInitiatives, onEditClarifications, onAddExcluded, onOpenSettings, onGapDirtyChange, onRestorePreviousOffer, onExclude, onOpenExclusionReasons, onReadmit }) => {
   // الشركة الجاري تعديل اسمها (بمعرّفها): لا يتسرب التعديل إلى بطاقة أخرى عند اختيارها
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tempName, setTempName] = useState('');
@@ -193,6 +199,35 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
           >
             التوضيحات{openCount > 0 && <> ({openCount.toLocaleString('en-US')})<span className="sr-only"> بانتظار التوضيح</span></>}
           </button>
+        )}
+        {active && active.status !== 'disqualified' && !isPlaceholderBidder(project, active) && (
+          <button
+            type="button"
+            onClick={() => onExclude(active.id)}
+            className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition"
+            title="استبعاد العطاء بقرار اللجنة وتسجيل أسبابه"
+          >
+            استبعاد العطاء
+          </button>
+        )}
+        {active && active.status === 'disqualified' && (
+          <>
+            <button
+              type="button"
+              onClick={() => onOpenExclusionReasons(active.id)}
+              className="shrink-0 px-3 py-1.5 text-sm font-bold text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition"
+            >
+              أسباب الاستبعاد
+            </button>
+            <button
+              type="button"
+              onClick={() => onReadmit(active.id)}
+              className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg cursor-pointer transition"
+              title="لتصحيح استبعاد سُجّل خطأً"
+            >
+              إلغاء الاستبعاد
+            </button>
+          </>
         )}
         {active && project.bidders.length > 1 && (
           <button

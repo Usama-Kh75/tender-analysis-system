@@ -3,7 +3,7 @@
 import type { AuditLogEntry, TenderProject } from '../types/tender';
 import { localDate } from './localDate';
 import { liveLogs } from './bidderAuditEngine';
-import { tenderPath, noBidsReportDone, noWinnerReportDone, reportLeftCommittee } from './tenderPath';
+import { allExcludedBeforeAnalysis, tenderPath, noBidsReportDone, noWinnerReportDone, reportLeftCommittee } from './tenderPath';
 import { singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 
 export type PathState = 'done' | 'current' | 'pending';
@@ -51,28 +51,29 @@ export function analysisPath(p: TenderProject): PathStage[] {
   const logs = liveLogs(p.auditLogs ?? []);
   const { entered, registered, expected } = path.bids;
   const hasBids = entered > 0;
+  const excludedAll = allExcludedBeforeAnalysis(path.bids);
   // بعد اختيار الترسية لا يمنع مجهز بلا مبالغ اكتمال الإدخال، لأن اللجنة قررت دونه
-  const allEntered = registered > 0 && (entered === registered || path.award !== null);
+  const allEntered = excludedAll || (registered > 0 && (entered === registered || path.award !== null));
 
   type Draft = { text: string; ok: boolean; actor: PathActor; date?: string };
   const stages: { title: string; drafts: Draft[] }[] = [
     {
       title: 'الاستلام والإدخال',
       drafts: [
-        { text: 'استلام العطاءات', ok: !!p.receivedAt || hasBids, actor: 'اللجنة', date: p.receivedAt },
+        { text: 'استلام العطاءات', ok: !!p.receivedAt || hasBids || excludedAll, actor: 'اللجنة', date: p.receivedAt },
         { text: 'إدخال الكلفة التخمينية', ok: path.hasEstimate, actor: 'اللجنة' },
-        { text: `إدخال العطاءات (${entered} من ${expected})`, ok: allEntered, actor: 'اللجنة' }
+        { text: excludedAll ? 'استُبعدت كل العطاءات قبل التحليل التجاري' : `إدخال العطاءات (${entered} من ${expected})`, ok: allEntered, actor: 'اللجنة' }
       ]
     },
     {
       title: 'التدقيق الحسابي',
       drafts: [
-        { text: 'الفحص الحسابي الآلي للفقرات', ok: hasBids, actor: 'النظام' },
+        { text: 'الفحص الحسابي الآلي للفقرات', ok: hasBids || excludedAll, actor: 'النظام' },
         {
           text: path.audit.pending > 0
             ? `قرارات اللجنة على الفقرات التي فيها أخطاء (${path.audit.pending} متبقية)`
             : 'قرارات اللجنة على الفقرات التي فيها أخطاء',
-          ok: hasBids && path.audit.pending === 0,
+          ok: (hasBids || excludedAll) && path.audit.pending === 0,
           actor: 'اللجنة',
           date: hasBids && path.audit.pending === 0 ? logDate(logs, /اعتماد|تصحيح خطأ الضرب|تصحيح قراءة/) : undefined
         }
@@ -81,7 +82,7 @@ export function analysisPath(p: TenderProject): PathStage[] {
     {
       title: 'الدراسة والتوصية',
       drafts: [
-        { text: 'ترتيب العطاءات', ok: hasBids && path.hasEstimate && path.audit.pending === 0, actor: 'النظام' },
+        { text: 'ترتيب العطاءات', ok: (hasBids || excludedAll) && path.hasEstimate && path.audit.pending === 0, actor: 'النظام' },
         {
           text: path.award ? `اختيار الإحالة (${path.award.name})` : path.noWinner ?? 'اختيار الإحالة',
           ok: !!path.award || !!path.noWinner,
