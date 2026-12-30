@@ -1,6 +1,6 @@
 import React from 'react';
 import { Award, FileSpreadsheet, Printer } from 'lucide-react';
-import { TenderProject, type Negotiation } from '../types/tender';
+import { TenderProject } from '../types/tender';
 import { formatCurrency, formatPercent } from '../utils/calculations';
 import { isThirdOrLaterAnnouncement, reannounceTimes, withoutAnalysis } from '../utils/tenderDetails';
 import { buildRecommendation, hasNoEstimate, exclusionThresholdOf, offerWinner, hasBidAmounts, isCommerciallyExcluded } from '../utils/recommendation';
@@ -10,8 +10,8 @@ import { WeightedOfferBar } from './WeightedOfferBar';
 import { WeightedTableView } from './WeightedTableView';
 import { offerSheetTarget } from '../utils/bidderAuditExcel';
 import { OfficialText } from './OfficialText';
-import { NegotiationCard } from './NegotiationCard';
-import { negotiationTarget } from '../utils/negotiatedPrices';
+import { ReducedOfferCard } from './ReducedOfferCard';
+import { reducedOfferDefault, type ReducedOfferLetter } from '../utils/reducedOffer';
 
 interface ReportViewProps {
   project: TenderProject;
@@ -23,10 +23,9 @@ interface ReportViewProps {
   onOpenWeightedOffer: (bidderId: string) => void;
   /** يستأنف العرض الموزون الموقوف للعطاء الفائز ثم ينقل إلى جدول فقراته (لا بدء جديد في الواجهة) */
   onResumeWeightedOffer: (bidderId: string) => void;
-  /** تسجيل نتيجة تفاوض لجنة المراجعة وحذفها؛ يعيدان رسالة خطأ أو null */
-  onSaveNegotiation: (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'basisKey' | 'recordedAt'>) => string | null;
-  onDeleteNegotiation: (bidderId: string) => string | null;
-  onNegotiationDirtyChange: (dirty: boolean) => void;
+  /** استلام العرض المخفّض بعد التفاوض: يُحفظ السابق وتُصفَّر خانات السعر ثم يُنتقل إلى إدخاله */
+  onReceiveReducedOffer: (bidderId: string, letter: ReducedOfferLetter) => void;
+  onReducedDirtyChange: (dirty: boolean) => void;
 }
 
 /** «المحضر»: العطاء الفائز بعد اختيار اللجنة، وعرضه الموزون، ومعاينة المحضر وطباعته */
@@ -37,11 +36,10 @@ export const ReportView: React.FC<ReportViewProps> = ({
   onExportExcel,
   onOpenWeightedOffer,
   onResumeWeightedOffer,
-  onSaveNegotiation,
-  onDeleteNegotiation,
-  onNegotiationDirtyChange
+  onReceiveReducedOffer,
+  onReducedDirtyChange
 }) => {
-  const negotiator = negotiationTarget(project);
+  const reducedDefault = reducedOfferDefault(project);
   const noEstimate = hasNoEstimate(project);
   const exclusionThreshold = exclusionThresholdOf(project);
   // العرض الموزون للعطاء الفائز وحده (ضوابط (4) سادساً/5) إن تجاوزت فقراته غير المتوازنة 10% من عددها،
@@ -232,14 +230,13 @@ export const ReportView: React.FC<ReportViewProps> = ({
         </div>
       )}
 
-      {negotiator && (
-        <NegotiationCard
-          key={`${project.id}:${negotiator.id}`}
+      {reducedDefault && (
+        <ReducedOfferCard
+          key={`${project.id}:${reducedDefault.id}`}
           project={project}
-          bidder={negotiator}
-          onSave={onSaveNegotiation}
-          onDelete={onDeleteNegotiation}
-          onDirtyChange={onNegotiationDirtyChange}
+          defaultBidder={reducedDefault}
+          onReceive={onReceiveReducedOffer}
+          onDirtyChange={onReducedDirtyChange}
         />
       )}
 

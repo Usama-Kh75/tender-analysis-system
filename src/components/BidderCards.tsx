@@ -9,6 +9,7 @@ import { preferenceRecordOf } from '../utils/preferenceBasis';
 import { bidExpiry } from '../utils/bidValidity';
 import { formatSheetDate } from '../utils/orderStatus';
 import { BidCountGapCard } from './BidCountGapCard';
+import { ReducedOfferLine } from './ReducedOfferLine';
 
 interface BidderCardsProps {
   project: TenderProject;
@@ -30,10 +31,12 @@ interface BidderCardsProps {
   onOpenSettings: () => void;
   /** اسم مكتوب في البطاقة لم يُحفظ (يمنع التحديث) */
   onGapDirtyChange: (dirty: boolean) => void;
+  /** «العودة إلى العرض السابق» (بعد تأكيد)؛ يعيد رسالة خطأ أو null */
+  onRestorePreviousOffer: (bidderId: string) => string | null;
 }
 
 // الشركات في قائمة منسدلة (الاسم — المبلغ — حالة التدقيق) وتحتها سطر ملخص للمختارة: المبلغ بعد التدقيق، الحالة (أخضر مدقّق، كهرماني فيها أخطاء، رمادي لم يُدخل)، وشارتا الترسية والاستبعاد
-export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onDelete, onOpenRecord, onEditValidity, onEditInitiatives, onAddExcluded, onOpenSettings, onGapDirtyChange }) => {
+export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderId, onSelect, onRename, onAdd, onDelete, onOpenRecord, onEditValidity, onEditInitiatives, onAddExcluded, onOpenSettings, onGapDirtyChange, onRestorePreviousOffer }) => {
   // الشركة الجاري تعديل اسمها (بمعرّفها): لا يتسرب التعديل إلى بطاقة أخرى عند اختيارها
   const [editingId, setEditingId] = useState<string | null>(null);
   const [tempName, setTempName] = useState('');
@@ -242,6 +245,7 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
           {counterText}
         </p>
       </div>
+      {active && <ReducedOfferLine project={project} bidder={active} onRestore={onRestorePreviousOffer} />}
     </div>
     </>
   );

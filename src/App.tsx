@@ -45,7 +45,7 @@ import { createExclusionHandlers } from './app/exclusionHandlers';
 import { ReadmitModal } from './components/modals/ReadmitModal';
 import { createPreferenceHandlers } from './app/preferenceHandlers';
 import { createCommitteeRecordHandlers } from './app/committeeRecordHandlers';
-import { createNegotiationHandlers } from './app/negotiationHandlers';
+import { createReducedOfferHandlers } from './app/reducedOfferHandlers';
 import { saveCommitteeName } from './utils/committeeName';
 import { StatusSheetModal } from './components/modals/StatusSheetModal';
 import { ProjectSettingsModal } from './components/modals/ProjectSettingsModal';
@@ -141,8 +141,8 @@ export function App() {
   const [isInitiativesDirty, setIsInitiativesDirty] = useState(false);
   // اسم شركة مكتوب في بطاقة فرق عدد العطاءات ولم يُحفظ (يمنع التحديث)
   const [isGapNameDirty, setIsGapNameDirty] = useState(false);
-  // نافذة تخفيض التفاوض (المحضر) وفيها إدخال لم يُحفظ
-  const [isNegotiationDirty, setIsNegotiationDirty] = useState(false);
+  // كتاب العرض المخفّض مكتوب في بطاقته (المحضر) ولم يُستلم العرض بعد
+  const [isReducedDirty, setIsReducedDirty] = useState(false);
 
   // نافذة مفتوحة فيها عمل لم يُطبَّق أو يُحفظ بعد: يُمنع التحديث حتى تُكمل أو تُغلق
   const blockingWork = loaded && (committeeName === null || isCommitteeEditOpen) ? 'اسم اللجنة'
@@ -161,7 +161,7 @@ export function App() {
     : exclusionBidderId ? 'أسباب الاستبعاد'
     : readmit ? 'إعادة قبول العطاء'
     : isGapNameDirty ? 'اسم الشركة المستبعدة قبل التحليل'
-    : isNegotiationDirty ? 'تخفيض التفاوض'
+    : isReducedDirty ? 'العرض المخفّض'
     : isCheckDirty ? 'تاريخ إيعاز التحقق من المرشحين'
     : isPrintOpen && isDissentDirty ? 'أوجه الخلاف'
     : isPrintOpen && isJustificationDirty ? 'مبرر اختيار غير الأوطأ'
@@ -306,7 +306,7 @@ export function App() {
   const readmitBidder = readmit ? currentProject.bidders.find(b => b.id === readmit.bidderId) : undefined;
   const { handleSavePreferenceInitiatives } = createPreferenceHandlers(currentProject, ctx.saveProject);
   const { handleSaveCandidatesCheck, handleSaveDissent, handleSaveAwardJustification } = createCommitteeRecordHandlers(currentProject, ctx.saveProject);
-  const { handleSaveNegotiation, handleDeleteNegotiation } = createNegotiationHandlers(currentProject, ctx.saveProject);
+  const { handleReceiveReducedOffer, handleRestorePreviousOffer } = createReducedOfferHandlers(currentProject, ctx.saveProject);
   const exclusionBidder = exclusionBidderId ? currentProject.bidders.find(b => b.id === exclusionBidderId) : undefined;
   const { handleAddStatus, handleEditStatus, handleDeleteStatus } = createStatusHandlers(currentProject, ctx.saveProject);
   const orderHandlers = createStatusOrderHandlers(statusOrders, setStatusOrders);
@@ -422,6 +422,7 @@ export function App() {
           onAddExcluded={(name) => { const id = handleAddExcludedBeforeAnalysis(name); if (id) setExclusionBidderId(id); }}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onGapDirtyChange={setIsGapNameDirty}
+          onRestorePreviousOffer={handleRestorePreviousOffer}
         />
 
         {/* Dynamic KPI Cards */}
@@ -548,9 +549,12 @@ export function App() {
               onExportExcel={() => exportTenderToExcel(currentProject, activeBidder)}
               onOpenWeightedOffer={(id) => handleGo({ label: 'فتح العرض الموزون', target: 'bids', bidderId: id })}
               onResumeWeightedOffer={resumeOfferFor}
-              onSaveNegotiation={handleSaveNegotiation}
-              onDeleteNegotiation={handleDeleteNegotiation}
-              onNegotiationDirtyChange={setIsNegotiationDirty}
+              onReceiveReducedOffer={(id, letter) => {
+                const error = handleReceiveReducedOffer(id, letter);
+                if (error) { window.alert(error); return; }
+                handleGo({ label: 'إدخال العرض المخفّض', target: 'bids', bidderId: id });
+              }}
+              onReducedDirtyChange={setIsReducedDirty}
             />
           )}
         </div>

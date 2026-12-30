@@ -1,0 +1,110 @@
+import { addAuditLog } from '../utils/storageService';
+import { calculateBOQMetrics } from '../utils/calculations';
+import { liveLogs, RECEIVE_REDUCED_ACTION } from '../utils/bidderAuditEngine';
+import { formatSheetDate } from '../utils/orderStatus';
+import { clearedPrices, lostPreviousRows, priceSnapshot, reducedOfferError, restoredItems, type ReducedOfferLetter } from '../utils/reducedOffer';
+import type { Bidder, PreviousOffer, TenderProject } from '../types/tender';
+
+export const RESTORE_OFFER_ACTION = 'العودة إلى العرض السابق';
+
+const chosen = (b: Bidder) => b.status === 'recommended' || b.status === 'awarded';
+
+/** استلام عرض مخفّض بعد التفاوض والعودة إلى السابق: حفظ واحد وقيد واحد. تعيدان رسالة خطأ عربية أو null. */
+export function createReducedOfferHandlers(project: TenderProject, saveProject: (p: TenderProject) => void) {
+  const money = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+  const handleReceiveReducedOffer = (bidderId: string, letter: ReducedOfferLetter): string | null => {
+    const error = reducedOfferError(project, bidderId);
+    if (error) return error;
+    const bidder = project.bidders.find(b => b.id === bidderId)!;
+    const letterNo = letter.letterNo?.trim() || undefined;
+    const letterDate = letter.letterDate || undefined;
+    if (letterDate && formatSheetDate(letterDate) === '') return 'اكتب تاريخاً صحيحاً';
+    const justification = project.awardJustification?.bidderId === bidderId ? project.awardJustification.text : undefined;
+    const previous: PreviousOffer = {
+      total: bidder.totals.totalBidderAmount,
+      ...(bidder.statedTotal !== undefined ? { statedTotal: bidder.statedTotal } : {}),
+      status: bidder.status,
+      ...(bidder.weightedOffer ? { weightedOffer: bidder.weightedOffer } : {}),
+      ...(justification ? { awardJustification: justification } : {}),
+      prices: priceSnapshot(bidder.items),
+      ...(letterNo ? { letterNo } : {}), ...(letterDate ? { letterDate } : {}),
+      recordedAt: new Date().toISOString()
+    };
+    const recalc = calculateBOQMetrics(bidder.items.map(clearedPrices), project.deviationThreshold);
+    const { statedTotal: _stated, weightedOffer: _offer, ...rest } = bidder;
+    void _stated; void _offer;
+    const next: Bidder = {
+      ...rest,
+      items: recalc.items,
+      totals: recalc.totals,
+      // الاختيار بُني على المبلغ السابق فيُعاد
+      status: chosen(bidder) ? 'pending' : bidder.status,
+      previousOffers: [...(bidder.previousOffers ?? []), previous]
+    };
+    const updated: TenderProject = {
+      ...project,
+      bidders: project.bidders.map(b => b.id === bidderId ? next : b),
+      activeBidderId: bidderId,
+      updatedAt: new Date().toISOString()
+    };
+    if (justification) delete updated.awardJustification;
+    saveProject(addAuditLog(
+      updated,
+      RECEIVE_REDUCED_ACTION,
+      `(${bidder.name}): الجولة ${next.previousOffers!.length}، حُفظ العرض السابق بمبلغ ${money(previous.total)} وصُفّرت خانات السعر لإدخال المخفّض`
+        + (letterNo ? `، كتاب ${letterNo}` : '') + (letterDate ? ` بتاريخ ${formatSheetDate(letterDate)}` : ''),
+      { bidderId, oldValue: previous.total, newValue: null }
+    ));
+    return null;
+  };
+
+  const handleRestorePreviousOffer = (bidderId: string): string | null => {
+    const bidder = project.bidders.find(b => b.id === bidderId);
+    const previous = bidder?.previousOffers?.at(-1);
+    if (!bidder || !previous) return 'لا عرض سابق لهذا المجهز';
+    // استُبدل الجدول كله بعد الاستلام: لا تُطابق فقرة، فتبقى اللقطة ولا تُفقد
+    if (previous.prices.length > 0 && lostPreviousRows(bidder).matched === 0) {
+      return 'تغيّر جدول الفقرات كله بعد استلام العرض المخفّض، فلا تُطابق أسعار العرض السابق بفقراته';
+    }
+    const recalc = calculateBOQMetrics(restoredItems(bidder.items, previous.prices), project.deviationThreshold);
+    // لا مختاران: إن اختير غيره بعد الاستلام يبقى «قيد التدقيق»
+    const otherChosen = project.bidders.some(b => b.id !== bidderId && chosen(b));
+    const status = otherChosen && (previous.status === 'recommended' || previous.status === 'awarded') ? 'pending' : previous.status;
+    const { statedTotal: _stated, weightedOffer: _offer, previousOffers, ...rest } = bidder;
+    void _stated; void _offer;
+    const older = previousOffers!.slice(0, -1);
+    const restored: Bidder = {
+      ...rest,
+      items: recalc.items,
+      totals: recalc.totals,
+      status,
+      ...(previous.statedTotal !== undefined ? { statedTotal: previous.statedTotal } : {}),
+      ...(previous.weightedOffer ? { weightedOffer: previous.weightedOffer } : {}),
+      ...(older.length ? { previousOffers: older } : {})
+    };
+    const updated: TenderProject = {
+      ...project,
+      bidders: project.bidders.map(b => b.id === bidderId ? restored : b),
+      updatedAt: new Date().toISOString()
+    };
+    if (previous.awardJustification && status === 'recommended') {
+      updated.awardJustification = { bidderId, text: previous.awardJustification };
+    } else if (updated.awardJustification?.bidderId === bidderId) {
+      delete updated.awardJustification;
+    }
+    // قيود الجولة الملغاة الخاصة بالمجهز (ومنها الاستلام) لا تعود سارية، فتسري قيود الجولة السابقة
+    const logs = project.auditLogs ?? [];
+    const receive = liveLogs(logs).find(l => l.action === RECEIVE_REDUCED_ACTION && l.bidderId === bidderId);
+    const undone = receive ? logs.slice(0, logs.indexOf(receive) + 1).filter(l => l.bidderId === bidderId).map(l => l.id) : [];
+    saveProject(addAuditLog(
+      updated,
+      RESTORE_OFFER_ACTION,
+      `(${bidder.name}): أُلغيت الجولة ${previousOffers!.length} وأُعيد العرض السابق بمبلغ ${money(previous.total)}`,
+      { bidderId, oldValue: bidder.totals.totalBidderAmount, newValue: previous.total, undoneLogIds: undone }
+    ));
+    return null;
+  };
+
+  return { handleReceiveReducedOffer, handleRestorePreviousOffer };
+}

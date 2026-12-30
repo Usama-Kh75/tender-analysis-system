@@ -32,14 +32,25 @@ const ADOPTION_LIST: string[] = Object.values(ADOPTION_ACTIONS);
 
 /** قيود السجل السارية: بلا ما تراجع عنه المستخدم (يبقى في السجل للتاريخ ولا يُبنى عليه حكم) */
 export const liveLogs = (logs: AuditLogEntry[]): AuditLogEntry[] => {
-  const undone = new Set(logs.flatMap(l => l.undoneLogIds ?? []));
+  // السجل من الأحدث: قيد تُرُوجع عنه لا يسري ما ألغاه هو أيضاً (تراجع عن «العودة إلى العرض السابق» يُحيي الجولة)
+  const undone = new Set<string>();
+  for (const l of logs) if (!undone.has(l.id)) l.undoneLogIds?.forEach(id => undone.add(id));
   return undone.size ? logs.filter(l => !undone.has(l.id)) : logs;
+};
+
+export const RECEIVE_REDUCED_ACTION = 'استلام عرض مخفض بعد التفاوض';
+
+/** قيود الجولة الحالية لمجهز: السارية الأحدث من آخر استلام عرض مخفّض له، فلا يُنسب اعتماد جولة سابقة إلى الجديدة */
+export const bidderLogs = (logs: AuditLogEntry[], bidderId: string): AuditLogEntry[] => {
+  const live = liveLogs(logs);
+  const i = live.findIndex(l => l.action === RECEIVE_REDUCED_ACTION && l.bidderId === bidderId);
+  return i < 0 ? live : live.slice(0, i);
 };
 
 // آخر اعتماد للجنة على الفقرة (السجل من الأحدث): يطابق المجهز ورقم الفقرة والمبلغ الذي انتهى إليه. سجلات ما
 // قبل 1.12.0 بلا مجهز تُطابق بالرقم والمبلغ وحدهما، وإلا التبس تصحيح مجهزين انتهيا إلى المبلغ نفسه
 export const findAdoption = (item: BOQItem, bidderId: string, logs: AuditLogEntry[]) =>
-  liveLogs(logs).find(l => ADOPTION_LIST.includes(l.action) && (!l.bidderId || l.bidderId === bidderId)
+  bidderLogs(logs, bidderId).find(l => ADOPTION_LIST.includes(l.action) && (!l.bidderId || l.bidderId === bidderId)
     && toLatinDigits(String(l.itemNo)) === toLatinDigits(String(item.itemNo)) && Math.abs(Number(l.newValue) - item.bidderTotal) < 0.01);
 
 /**
@@ -49,7 +60,7 @@ export const findAdoption = (item: BOQItem, bidderId: string, logs: AuditLogEntr
  */
 export const readingBeforeCorrection = (item: BOQItem, bidderId: string, logs: AuditLogEntry[]): { field: 'unitPrice' | 'total'; value: number } | null => {
   const no = toLatinDigits(String(item.itemNo));
-  for (const l of liveLogs(logs)) {
+  for (const l of bidderLogs(logs, bidderId)) {
     if (l.action !== 'تصحيح قراءة' || !l.bidderId || l.bidderId !== bidderId) continue;
     if (toLatinDigits(String(l.itemNo)) !== no) continue;
     const field = l.fieldName ?? 'total';

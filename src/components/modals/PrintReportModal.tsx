@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Printer, PenLine, RotateCcw } from 'lucide-react';
 import { TenderProject, Bidder, RecommendationEdit } from '../../types/tender';
 import { formatNumber, formatPercent, formatCurrency } from '../../utils/calculations';
+import { reducedOfferReportLine, reducedOfferSummary } from '../../utils/reducedOffer';
 import { evaluateBids } from '../../utils/bidEvaluation';
 import { tenderPath } from '../../utils/tenderPath';
 import { itemsCountText, itemsWithErrorsText } from '../../utils/arabicCount';
@@ -394,6 +395,22 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 })}
               </tbody>
             </table>
+            {/* العرض المخفّض بعد التفاوض (المادة 16/ثانياً/ي): جملة لكل عطاء ذي مبالغ له عرض سابق */}
+            {evaluateBids(project).map(b => {
+              const summary = reducedOfferSummary(b);
+              const line = reducedOfferReportLine(project, b);
+              if (!summary || !line) return null;
+              return (
+                <React.Fragment key={`reduced-${b.id}`}>
+                  <p className="text-xs leading-relaxed mb-2">{line}</p>
+                  {summary.notReduced && (
+                    <div className="no-print mb-2 p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-bold text-[11px]">
+                      مبلغ عطاء ({b.name}) لم ينخفض عن العرض السابق، فراجِع ما أُدخل قبل الطباعة. (هذه الملاحظة لا تظهر في الطباعة)
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            })}
             {signatures.length > 0 && !adopted && (
               <div className="border border-slate-300 rounded-xl p-3 text-xs leading-relaxed bg-white space-y-1">
                 <strong>التصحيح الحسابي وتوقيع مقدمي العطاءات (ضوابط رقم (4) خامساً/ب/3):</strong>

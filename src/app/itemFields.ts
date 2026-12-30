@@ -11,6 +11,7 @@ export const withoutBidderPrices = (item: BOQItem): Partial<BOQItem> => ({
   originalUnitPrice: undefined,
   enteredBidderTotal: 0,
   writtenText: undefined,
+  originalWrittenText: undefined,
   hasMathError: undefined,
   hasTextDiscrepancy: undefined,
   correctionRationale: undefined,

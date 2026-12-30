@@ -96,28 +96,27 @@ export interface Bidder {
   // يُذكران في توصية المحضر (ضوابط رقم (4) أحد عشر/7)؛ لا يدخلان حساباً ولا ترتيباً
   nationality?: string;
   executionDays?: number;             // مدة التنفيذ أو التجهيز بالأيام
-  // نتيجة تفاوض لجنة المراجعة (utils/negotiatedPrices.ts): تسجيل فقط، وجدول الأسعار الجديد مشتق ولا يُخزَّن
-  negotiation?: Negotiation;
+  // أسعار العروض السابقة قبل كل عرض مخفّض بعد التفاوض (utils/reducedOffer.ts)، الأقدم أولاً
+  previousOffers?: PreviousOffer[];
+}
+
+/** لقطة العرض قبل استلام العرض المخفّض: تُعاد منها أسعاره وحالته إن طُلبت العودة */
+export interface PreviousOffer {
+  total: number;                      // مبلغ العرض السابق بعد التصحيح
+  statedTotal?: number;
+  status: Bidder['status'];
+  weightedOffer?: WeightedOfferState;
+  awardJustification?: string;
+  prices: ({ id: string } & Partial<BOQItem>)[];  // حقول السعر والتدقيق وحدها (مع pageNo)، بلا الحقول المشتركة
+  letterNo?: string;                  // كتاب التفاوض أو كتاب المجهز بالعرض المخفّض
+  letterDate?: string;                // YYYY-MM-DD
+  recordedAt: string;
 }
 
 export interface Readmission {
   letterNo?: string;                  // كتاب الجهة الفنية
   letterDate?: string;                // YYYY-MM-DD
   note?: string;                      // سبب إعادة القبول
-  recordedAt: string;
-}
-
-/** أساس توزيع التخفيض: أسعار العطاء بعد التصحيح، أو الجدول الموزون */
-export type NegotiationBasis = 'own' | 'weighted';
-
-export interface Negotiation {
-  amount: number;                     // المبلغ النهائي بعد التخفيض
-  basis: NegotiationBasis;
-  fromAmount: number;                 // مبلغ العطاء بعد التصحيح عند التسجيل
-  letterNo?: string;                  // كتاب لجنة المراجعة
-  letterDate?: string;                // YYYY-MM-DD
-  /** بصمة كميات الأساس ومبالغه عند التسجيل: تكشف تغيّر توزيع الأسعار ولو بقي المجموع نفسه */
-  basisKey?: string;
   recordedAt: string;
 }
 
