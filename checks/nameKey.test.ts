@@ -17,6 +17,8 @@ test('التشكيل والتطويل والمحارف الخفية والألف
 test('المسافات والترقيم و«عبد الله» وحالة الحروف اللاتينية', () => {
   same(personKey, '  عبد الله   حسن. ', 'عبدالله حسن');
   same(personKey, 'عبد الرحمن', 'عبدالرحمن');
+  same(personKey, 'نور الدين عبد علي', 'نورالدين عبدعلي');
+  assert.notEqual(personKey('علي حسن'), personKey('عليحسن'));
   same(personKey, 'John SMITH', 'john  smith');
 });
 

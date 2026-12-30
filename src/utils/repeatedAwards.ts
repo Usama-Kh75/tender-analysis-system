@@ -39,12 +39,14 @@ const chosenBidder = (p: TenderProject) => {
 export function repeatedAwards(project: TenderProject, bidderId: string, projects: TenderProject[], today: string): RepeatedAward | null {
   const company = companyKey(project.bidders.find(b => b.id === bidderId)?.name);
   if (!company) return null;
-  const year = (chosenBidder(project) ? awardDate(project) : today).slice(0, 4);
+  // تاريخ هذه الإحالة إن كانت الشركة هي المختارة، وإلا اليوم (اختيار يُنظر فيه الآن ولو سبقه فائز آخر)
+  const at = (chosenBidder(project)?.id === bidderId && awardDate(project)) || today;
+  const year = at.slice(0, 4);
   const own = formatOrderNumber(project.referenceNumber);
   const found = projects
     .filter(p => p.id !== project.id && currentStatus(p)?.stage !== 'readvertise' && companyKey(chosenBidder(p)?.name) === company)
     .map(p => ({ id: p.id, orderNumber: formatOrderNumber(p.referenceNumber), title: p.title, date: awardDate(p) }))
-    .filter(x => x.date.slice(0, 4) === year && !(own && x.orderNumber === own))
+    .filter(x => x.date.slice(0, 4) === year && x.date <= at && !(own && x.orderNumber === own))
     .sort((a, b) => a.date.localeCompare(b.date) || a.orderNumber.localeCompare(b.orderNumber, 'ar', { numeric: true }));
   // الطلبية الواحدة برقمها تُعدّ مرة، والرقم الفارغ لا يُجمع
   const seen = new Set<string>();

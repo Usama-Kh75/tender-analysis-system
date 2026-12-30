@@ -73,6 +73,20 @@ test('سنة المناقصة المعنية من تاريخ اختيارها إ
   assert.equal(run(others, old)!.year, 2025);
 });
 
+test('السابق وحده يُعدّ: إحالات بعد تاريخ هذه لا تدخل', () => {
+  const memo = (memoDate: string): Opts => ({ status: [{ id: 's', stage: 'referred', memoDate, recordedAt: '2026-12-01T00:00:00Z' }] });
+  const first = tender('9 / 26 / 9000', 'النور', memo('2026-01-10'));
+  const later = ['1', '2', '3'].map((n, i) => tender(`${n} / 26 / 9000`, 'النور', memo(`2026-0${i + 2}-10`)));
+  assert.equal(run(later, first), null);
+  assert.equal(run(later, tender('9 / 26 / 9000', 'النور', memo('2026-06-10')))!.previous.length, 3);
+});
+
+test('بديل عن فائز سابق: السنة من اليوم لا من تاريخ اختيار الأول', () => {
+  const base = tender('9 / 25 / 9000', 'الفجر', { year: 2025 });
+  const p = { ...base, bidders: [...base.bidders, { ...current.bidders[0], id: 'alt' }] };
+  assert.equal(repeatedAwards(p, 'alt', [p, ...three()], TODAY)!.year, 2026);
+});
+
 test('العدد الترتيبي', () => {
   assert.equal(ordinalOrder(4), 'الرابعة');
   assert.equal(ordinalOrder(10), 'العاشرة');

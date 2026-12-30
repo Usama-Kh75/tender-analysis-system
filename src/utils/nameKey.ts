@@ -13,7 +13,9 @@ const words = (name?: string): string[] => {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .replace(/(^| )عبد ال/g, '$1عبدال');
+    // الأسماء المركبة تُكتب موصولة ومفصولة: عبد الله وعبدالله، نور الدين ونورالدين
+    .replace(/(^| )عبد /g, '$1عبد')
+    .replace(/ الدين(?= |$)/g, 'الدين');
   return text ? text.split(' ') : [];
 };
 

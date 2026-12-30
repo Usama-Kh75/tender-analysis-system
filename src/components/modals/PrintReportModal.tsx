@@ -5,7 +5,7 @@ import { TenderProject, Bidder, RecommendationEdit } from '../../types/tender';
 import { formatNumber, formatPercent, formatCurrency } from '../../utils/calculations';
 import { reducedOfferReportLine, reducedOfferSummary } from '../../utils/reducedOffer';
 import { evaluateBids } from '../../utils/bidEvaluation';
-import { tenderPath } from '../../utils/tenderPath';
+import { allExcludedBeforeAnalysis, tenderPath } from '../../utils/tenderPath';
 import { itemsCountText, itemsWithErrorsText } from '../../utils/arabicCount';
 import { equalPriceBids, hasBidAmounts, isCommerciallyExcluded, PREFERENCE_BAND_PERCENT } from '../../utils/recommendation';
 import { contractTypeInfo } from '../../utils/contractTypes';
@@ -151,6 +151,8 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
   // لم ترد عطاءات: رأس ثم «أولاً» بجملة واحدة ثم التوصية والتواقيع، بلا جداول ولا استبعاد ولا موزون
   // لم ترد عطاءات أو ورد عطاء واحد في الإعلان الأول لا يُكشف سعره: المحضر بلا جداول ولا مبالغ
   const noBids = withoutAnalysis(project);
+  // كل العطاءات استُبعدت قبل التحليل: لا مبالغ، فلا جدول ولا «ثانياً: التحليل المالي» لعطاء مبلغه صفر
+  const noneAnalysed = !noBids && allExcludedBeforeAnalysis(tenderPath(project).bids);
   const adjustedCount = subject.items.filter(i => i.weightedAdjustment).length;
   const residual = subject.totals.weightedRoundingResidual ?? 0;
   // النسبة السعرية أداة الأسعار الموزونة وحدها: حين تُعتمد أسعار المجهز كما هي لا تُذكر (قرار المستخدم 2026-10-21)
@@ -326,7 +328,9 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
           {/* 1. جدول خلاصة كافة العروض والموقف التجاري */}
           <div className="mb-6">
             <h3 className="font-black text-slate-900 text-xs mb-2 bg-slate-100 p-2 rounded border border-slate-300">
-              أولاً: خلاصة العروض التجارية المقدمة وموقف الاستبعاد والتوصية:
+              {noneAnalysed
+                ? 'أولاً: استُبعدت العطاءات المقدمة كلها قبل التحليل التجاري، فلم تُحلَّل ولم تُقارن بالكلفة التخمينية.'
+                : 'أولاً: خلاصة العروض التجارية المقدمة وموقف الاستبعاد والتوصية:'}
             </h3>
             {pendingErrors > 0 && (
               <div className="no-print mb-2 p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-900 font-bold text-[11px]">
@@ -336,6 +340,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
               </div>
             )}
 
+            {!noneAnalysed && (
             <table className="w-full text-xs text-right border-collapse border border-slate-400 mb-4">
               <thead className="bg-slate-200 font-bold border-b border-slate-400">
                 <tr>
@@ -400,6 +405,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 })}
               </tbody>
             </table>
+            )}
             {/* العرض المخفّض بعد التفاوض (المادة 16/ثانياً/ي): جملة لكل عطاء ذي مبالغ له عرض سابق */}
             {evaluateBids(project).map(b => {
               const summary = reducedOfferSummary(b);
@@ -435,7 +441,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 <strong>أسباب استبعاد العطاءات:</strong>
                 {withReasons.map(b => (
                   <div key={b.id} className="mt-1.5">
-                    <p>استُبعد عطاء (<bdi>{b.name}</bdi>){hasBidAmounts(b) ? '' : ' قبل التحليل التجاري، فلم يُحلَّل ولم يُدرج في الجدول أعلاه،'} {b.exclusionReasons!.length > 1 ? 'للأسباب الآتية' : 'للسبب الآتي'}:</p>
+                    <p>استُبعد عطاء (<bdi>{b.name}</bdi>){hasBidAmounts(b) ? '' : noneAnalysed ? '' : ' قبل التحليل التجاري، فلم يُحلَّل ولم يُدرج في الجدول أعلاه،'} {b.exclusionReasons!.length > 1 ? 'للأسباب الآتية' : 'للسبب الآتي'}:</p>
                     <ol className="list-decimal pr-6 space-y-0.5">
                       {b.exclusionReasons!.map((r, i) => <li key={i}>{reasonLine(r, project)}</li>)}
                     </ol>
@@ -462,6 +468,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
           </div>
 
           {/* 2. التحليل التفصيلي للفقرات للعطاء الموصى به */}
+          {!noneAnalysed && (
           <div className="mb-6">
             <h3 className="font-black text-slate-900 text-xs mb-2 bg-slate-100 p-2 rounded border border-slate-300">
               {showWeighted
@@ -552,11 +559,12 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
               </div>
             )}
           </div>
+          )}
           </>)}
 
           {/* 3. توصية وقرار اللجنة القانوني */}
           <div className="border border-slate-300 rounded-xl p-4 mb-8 text-xs leading-relaxed bg-slate-50">
-            <h4 className="font-bold text-slate-900 mb-1 text-sm">{noBids ? 'ثانياً' : 'ثالثاً'}: توصية {committeeName || 'لجنة التحليل'}:</h4>
+            <h4 className="font-bold text-slate-900 mb-1 text-sm">{noBids || noneAnalysed ? 'ثانياً' : 'ثالثاً'}: توصية {committeeName || 'لجنة التحليل'}:</h4>
 
             {/* صياغة اللجنة: إعادة صياغة فقط، لا تضيف شروطاً (قرار أسامة 2026-10-23). أدواتها لا تُطبع */}
             {editable && !editing && (
@@ -707,7 +715,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
               </div>
             )}
 
-            {(exclusion !== 20 || threshold !== 20) && rec.kind !== 'no-estimate' && !noBids && !project.thresholdBasis?.trim() && (
+            {(exclusion !== 20 || threshold !== 20) && rec.kind !== 'no-estimate' && !noBids && !noneAnalysed && !project.thresholdBasis?.trim() && (
               <div className="no-print mt-2 p-2.5 bg-sky-50 border border-sky-300 rounded-lg text-sky-900 font-bold text-[11px]">
                 💡 حد مختلف عن نص التعليمات (20%): اكتب سنده في إعدادات المناقصة (سند الحد المعتمد). (هذه الملاحظة لا تظهر في الطباعة)
               </div>
@@ -766,7 +774,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             })()}
 
             {rec.kind !== 'no-estimate' && <>
-              {!noBids && <ThresholdBasisSentence exclusion={exclusion} item={threshold} basis={project.thresholdBasis} />}
+              {!noBids && !noneAnalysed && <ThresholdBasisSentence exclusion={exclusion} item={threshold} basis={project.thresholdBasis} />}
               <LegalTextsList keys={legalKeys} />
             </>}
           </div>
@@ -848,7 +856,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             </div>
           )}
 
-          {pages && !noBids && (
+          {pages && !noBids && !noneAnalysed && (
             <div className="mb-6">
               <h3 className="font-black text-slate-900 text-xs mb-2 bg-slate-100 p-2 rounded border border-slate-300">
                 ملخص صفحات عطاء ({subject.name}):

@@ -224,10 +224,12 @@ export function needsOpinionSource(project: TenderProject): boolean {
 
 /**
  * كل عطاء مستبعد له مبالغ ذكرت اللجنة لاستبعاده سبباً واحداً على الأقل من بنود التعليمات. «سبب آخر» والسبب غير
- * المعروف لا يُثبتان عدم المطابقة لشروط المناقصة ومعاييرها التي تشترطها المادة (20)/ثالثاً (ملاحظة مراجعة Codex)
+ * المعروف لا يُثبتان عدم المطابقة لشروط المناقصة ومعاييرها التي تشترطها المادة (20)/ثالثاً (ملاحظة مراجعة Codex).
+ * وإن لم يُحلَّل عطاء واحد (استُبعدت كلها قبل التحليل) فالمعيار أسباب المستبعدين كلهم
  */
 export function allExcludedHaveReasons(project: TenderProject): boolean {
-  const list = excludedBidders(project);
+  const analysed = excludedBidders(project);
+  const list = analysed.length > 0 ? analysed : reasonedExclusions(project);
   return list.length > 0 && list.every(b => reasonsOf(b).some(r => !!reasonLegalKey(r)));
 }
 

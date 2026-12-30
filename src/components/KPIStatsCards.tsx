@@ -151,8 +151,10 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
   );
   // قبل إدخال الكلفة التخمينية كل الانحرافات صفر، وكانت البطاقات تعرضها خضراء «ضمن الحد المقبول»
   // و«لا يوجد انحرافات حادة» قبل أي مقارنة ممكنة: تُعرض «—» محايدة بدلها
-  const noEstimate = !(totals.totalEstimatedAmount > 0);
-  const pendingNote = <div className="text-[11px] text-slate-500">بانتظار الكلفة التخمينية</div>;
+  // وكذلك مجهز بلا مبالغ: كان يظهر بانحراف -100% «يتجاوز الحد المسموح» وهو لم يُدخل عطاؤه أو استُبعد قبل التحليل
+  const missingEstimate = !(totals.totalEstimatedAmount > 0);
+  const noFigures = missingEstimate || !(totals.totalBidderAmount > 0);
+  const pendingNote = <div className="text-[11px] text-slate-500">{missingEstimate ? 'بانتظار الكلفة التخمينية' : 'لا مبالغ لهذا العطاء'}</div>;
   const neutralCard = 'bg-white text-slate-900';
   const cell = 'px-3 py-2 min-w-0 leading-tight';
 
@@ -191,7 +193,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
           <span className="break-all">{formatNumber(totals.totalBidderAmount)}</span>
           <span className="text-[11px] font-normal text-slate-500 mr-1 whitespace-nowrap">{currency}</span>
         </div>
-        {noEstimate ? pendingNote : (
+        {noFigures ? pendingNote : (
           <div className="text-[11px] text-slate-500">
             فرق: <bdi dir="ltr" className="whitespace-nowrap">{formatNumber(totals.overallDiffAmount)}</bdi> {currency}
           </div>
@@ -204,10 +206,10 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
           <span className="text-[11px] font-semibold">النسبة السعرية للمجهز</span>
           <Scale className="w-3.5 h-3.5 shrink-0 text-purple-600" aria-hidden="true" />
         </div>
-        <div className={`text-base font-black tracking-tight ${noEstimate ? 'text-slate-500' : 'text-purple-700'}`}>
-          {noEstimate ? '—' : totals.overallPriceRatio.toFixed(4)}
+        <div className={`text-base font-black tracking-tight ${noFigures ? 'text-slate-500' : 'text-purple-700'}`}>
+          {noFigures ? '—' : totals.overallPriceRatio.toFixed(4)}
         </div>
-        {noEstimate ? pendingNote : (
+        {noFigures ? pendingNote : (
           <div className="text-[11px] text-slate-500">
             (مجموع المجهز / التخميني)
           </div>
@@ -216,7 +218,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
 
       {/* 4. الانحراف الكلي */}
       <div className={`${cell} ${
-        noEstimate
+        noFigures
           ? neutralCard
           : isHighTotalDeviation
           ? 'bg-rose-50 text-rose-900'
@@ -224,18 +226,18 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
       }`}>
         <div className="flex items-center justify-between gap-1 opacity-90">
           <span className="text-[11px] font-bold">الانحراف الكلي</span>
-          {noEstimate ? null : totals.totalDeviationPercent >= 0 ? (
+          {noFigures ? null : totals.totalDeviationPercent >= 0 ? (
             <TrendingUp aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${isHighTotalDeviation ? 'text-rose-600' : 'text-emerald-600'}`} />
           ) : (
             <TrendingDown aria-hidden="true" className={`w-3.5 h-3.5 shrink-0 ${isHighTotalDeviation ? 'text-rose-600' : 'text-emerald-600'}`} />
           )}
         </div>
         <div className={`text-base font-black tracking-tight ${
-          noEstimate ? 'text-slate-500' : isHighTotalDeviation ? 'text-rose-700' : 'text-emerald-700'
+          noFigures ? 'text-slate-500' : isHighTotalDeviation ? 'text-rose-700' : 'text-emerald-700'
         }`}>
-          {noEstimate ? '—' : <bdi dir="ltr">{formatPercent(totals.totalDeviationPercent, 2, exclusionThreshold)}</bdi>}
+          {noFigures ? '—' : <bdi dir="ltr">{formatPercent(totals.totalDeviationPercent, 2, exclusionThreshold)}</bdi>}
         </div>
-        {noEstimate ? pendingNote : (
+        {noFigures ? pendingNote : (
           <div className="text-[11px] font-medium opacity-80">
             {isHighTotalDeviation ? 'يتجاوز الحد المسموح' : 'ضمن الحد المقبول'}
           </div>
@@ -248,10 +250,10 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
           <span className="text-[11px] font-semibold">الانحراف الجزئي</span>
           <Percent className="w-3.5 h-3.5 shrink-0 text-amber-600" aria-hidden="true" />
         </div>
-        <div className={`text-base font-black tracking-tight ${noEstimate ? 'text-slate-500' : 'text-slate-800'}`}>
-          {noEstimate ? '—' : <bdi dir="ltr">{partial.partialDeviationPercent.toFixed(2)}%</bdi>}
+        <div className={`text-base font-black tracking-tight ${noFigures ? 'text-slate-500' : 'text-slate-800'}`}>
+          {noFigures ? '—' : <bdi dir="ltr">{partial.partialDeviationPercent.toFixed(2)}%</bdi>}
         </div>
-        {noEstimate ? pendingNote : (
+        {noFigures ? pendingNote : (
           <div>
             <div className="text-[11px] text-slate-500">
               مجموع المنحرف: {formatNumber(partial.deviatedItemsSum)}
@@ -263,7 +265,7 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
 
       {/* 6. الفقرات المنحرفة */}
       <div className={`${cell} ${
-        noEstimate
+        noFigures
           ? neutralCard
           : partial.deviatedItemsCount > 0
           ? 'bg-rose-50'
@@ -271,18 +273,18 @@ export const KPIStatsCards: React.FC<KPIStatsCardsProps> = ({
       }`}>
         <div className="flex items-center justify-between gap-1">
           <span className="text-[11px] font-semibold text-slate-600">الفقرات المنحرفة &gt; {deviationThreshold}%</span>
-          {noEstimate ? null : partial.deviatedItemsCount > 0 ? (
+          {noFigures ? null : partial.deviatedItemsCount > 0 ? (
             <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-600" aria-hidden="true" />
           ) : (
             <CheckCircle className="w-3.5 h-3.5 shrink-0 text-emerald-600" aria-hidden="true" />
           )}
         </div>
         <div className={`text-base font-black tracking-tight ${
-          noEstimate ? 'text-slate-500' : partial.deviatedItemsCount > 0 ? 'text-rose-700' : 'text-emerald-700'
+          noFigures ? 'text-slate-500' : partial.deviatedItemsCount > 0 ? 'text-rose-700' : 'text-emerald-700'
         }`}>
-          {noEstimate ? '—' : itemsCountText(partial.deviatedItemsCount)}
+          {noFigures ? '—' : itemsCountText(partial.deviatedItemsCount)}
         </div>
-        {noEstimate ? pendingNote : (
+        {noFigures ? pendingNote : (
           <div>
             <div className="text-[11px] text-slate-500">
               {partial.deviatedItemsCount === 0 ? 'لا يوجد انحرافات حادة' : !offer && unpricedItems > 0 ? `منها ${unpricedCountText(unpricedItems)}` : 'تتطلب مراجعة وتدقيق'}

@@ -107,8 +107,9 @@ test('مستبعد بلا مبالغ: سبب فني بلا مصدر رأي يُ�
   const p = mkProject([mkBidder('A', 'A', 1000, undefined, 'pending'), mkBidder('C', 'C', 0, [{ ground: 'technical' }])]);
   assert.equal(needsOpinionSource(p), true);
   assert.equal(needsOpinionSource({ ...p, technicalOpinion: opinion }), false);
-  // allExcludedHaveReasons تخص العطاءات المحلَّلة وحدها: لا مستبعد بمبالغ هنا
-  assert.equal(allExcludedHaveReasons(p), false);
+  // لا مستبعد بمبالغ هنا: المعيار أسباب المستبعدين كلهم (استُبعدت قبل التحليل)
+  assert.equal(allExcludedHaveReasons(p), true);
+  assert.equal(allExcludedHaveReasons(mkProject([mkBidder('C', 'C', 0)])), false);
   const q = mkProject([mkBidder('A', 'A', 1000, [{ ground: 'technical' }]), mkBidder('C', 'C', 0, [{ ground: 'bidBond' }])]);
   const r = mkProject([mkBidder('A', 'A', 1000, [{ ground: 'technical' }])]);
   assert.equal(allExcludedHaveReasons(q), allExcludedHaveReasons(r));
