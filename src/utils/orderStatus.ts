@@ -89,15 +89,20 @@ export const approvalText = (committee?: ReviewCommitteeKind, entityName?: strin
     : `صادقت اللجنة ${COMMITTEE_LABELS[committee]} على التوصية`;
 };
 
-/** لجنة الإدخال الجديد الافتراضية: لجنة آخر إدخال لمرحلة لجنة في السجل، وإلا الفرعية */
-export const defaultCommittee = (log: StatusEntry[] = []): ReviewCommitteeKind =>
-  [...log].reverse().find(e => COMMITTEE_STAGES.includes(e.stage) && isCommittee(e.committee))?.committee ?? 'sub';
+/** السجل كله لإدخال جديد، وما قبل الإدخال المعدَّل وحده عند التعديل */
+function entriesBefore(log: StatusEntry[], editingId?: string | null): StatusEntry[] {
+  const i = editingId ? log.findIndex(e => e.id === editingId) : -1;
+  return i < 0 ? log : log.slice(0, i);
+}
+
+/** لجنة الإدخال الافتراضية: لجنة آخر إدخال سابق لمرحلة لجنة، وإلا الفرعية */
+export const defaultCommittee = (log: StatusEntry[] = [], editingId?: string | null): ReviewCommitteeKind =>
+  [...entriesBefore(log, editingId)].reverse().find(e => COMMITTEE_STAGES.includes(e.stage) && isCommittee(e.committee))?.committee ?? 'sub';
 
 /** رفعٌ إلى المركزية بلا ذكر سابق للجنة التشكيل (أو غير المحددة) في السجل؛ للتذكير وحده */
 export function centralWithoutSub(log: StatusEntry[], stage: StatusStage, committee: ReviewCommitteeKind | '' | undefined, editingId?: string | null): boolean {
   if (stage !== 'reviewCommittee' || committee !== 'central') return false;
-  const i = editingId ? log.findIndex(e => e.id === editingId) : -1;
-  return !(i < 0 ? log : log.slice(0, i)).some(e => COMMITTEE_STAGES.includes(e.stage) && e.committee !== 'central');
+  return !entriesBefore(log, editingId).some(e => COMMITTEE_STAGES.includes(e.stage) && e.committee !== 'central');
 }
 
 export const centralHint = (entityName?: string): string =>

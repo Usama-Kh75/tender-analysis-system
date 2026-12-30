@@ -98,7 +98,8 @@ export function buildStatusSheetWorkbook(rows: StatusSheetRow[], asOf: string, c
       const tone = rows[r - o - 2]?.tone;
       style(r, c, {
         font: { name: FONT, sz: 10 },
-        border: BOX,
+        // ما تحت الجدول (سطر فارغ والتوقيع) بلا إطار
+        ...(rows[r - o - 2] ? { border: BOX } : {}),
         ...(tone && tone !== 'none' ? { fill: { patternType: 'solid', fgColor: { rgb: TONE_STYLES[tone].excel } } } : {}),
         // رقم الطلبية سطر واحد لا يلتفّ عند المسافات حول «/» (طلب أسامة 2026-11-10)
         alignment: { horizontal: cols[c].align, vertical: 'center', wrapText: cols[c].key !== 'referenceNumber' },

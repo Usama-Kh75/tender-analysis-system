@@ -46,7 +46,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   const [error, setError] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLSelectElement>(null);
-  const fallback = defaultCommittee(project.statusLog);
+  const fallback = defaultCommittee(project.statusLog, editingId);
   const committee = committeeChoice ?? fallback;
   const centralMissing = centralWithoutSub(project.statusLog ?? [], stage, committee, editingId);
 
@@ -275,7 +275,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
                         return (
                           <div className="font-black text-slate-900">
                             {head}
-                            {entry.id === currentId && <span className="mr-2 text-[10px] bg-blue-50 text-blue-800 border border-blue-300 rounded-full px-2 py-0.5">الموقف الحالي</span>}
+                            {entry.id === currentId && <span className="inline-block whitespace-nowrap mr-2 text-[10px] bg-blue-50 text-blue-800 border border-blue-300 rounded-full px-2 py-0.5">الموقف الحالي</span>}
                             {rest.length > 0 && <div className="whitespace-pre-line">{rest.join('\n')}</div>}
                           </div>
                         );

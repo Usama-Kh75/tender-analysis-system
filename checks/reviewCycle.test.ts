@@ -372,6 +372,9 @@ test('مسار المصادقة: افتراضي اللجنة والتذكير', 
   assert.equal(defaultCommittee([]), 'sub');
   assert.equal(defaultCommittee([entry('reviewCommittee', 1, { committee: 'central' }), entry('audit', 2), entry('returnedFromReview', 3)]), 'central');
   assert.equal(defaultCommittee([entry('reviewCommittee', 1, { committee: 'central' }), entry('reviewApproved', 2, { committee: 'sub' })]), 'sub');
+  // تعديل موقف سابق للرفع إلى المركزية: لا يأخذ لجنة ما بعده
+  const first = entry('audit', 1);
+  assert.equal(defaultCommittee([first, entry('reviewCommittee', 2, { committee: 'central' })], first.id), 'sub');
   const central = entry('reviewCommittee', 2, { committee: 'central' });
   assert.equal(centralWithoutSub([], 'reviewCommittee', 'central'), true);
   assert.equal(centralWithoutSub([central], 'reviewCommittee', 'central'), true);

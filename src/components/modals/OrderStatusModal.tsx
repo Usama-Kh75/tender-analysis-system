@@ -62,7 +62,7 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
 
   if (!isOpen) return null;
 
-  const committee = committeeChoice ?? defaultCommittee(statusLog);
+  const committee = committeeChoice ?? defaultCommittee(statusLog, editingId);
   const centralMissing = centralWithoutSub(statusLog, stage, committee, editingId);
   const branches = branchesOf(stage);
   const hasCommittee = COMMITTEE_STAGES.includes(stage);
