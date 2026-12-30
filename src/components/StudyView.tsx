@@ -632,7 +632,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
               {rec.kind === 'award' && rec.primary && (() => {
                 const repeated = repeatedAwards(project, rec.primary.id, projects, localDate());
                 return repeated && (
-                  <div className="no-print print:hidden mt-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 leading-relaxed">
+                  <div role="status" className="no-print print:hidden mt-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 leading-relaxed">
                     <RepeatedAwardText name={rec.primary.name} result={repeated} />
                     <OfficialText legalKey="ann5_1_5" />
                   </div>

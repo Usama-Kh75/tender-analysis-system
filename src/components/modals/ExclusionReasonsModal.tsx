@@ -7,7 +7,7 @@ import {
 } from '../../utils/exclusionReasons';
 import { bidBondExempt } from '../../utils/tenderDetails';
 import { LEGAL_TEXTS } from '../../utils/legalTexts';
-import { useDialogFocus } from '../../app/useDialogFocus';
+import { useDialogFocus, bidderSelect } from '../../app/useDialogFocus';
 
 interface ExclusionReasonsModalProps {
   project: TenderProject;
@@ -44,7 +44,7 @@ export const ExclusionReasonsModal: React.FC<ExclusionReasonsModalProps> = ({ pr
   // التركيز يدخل النافذة عند فتحها، ويدور Tab داخلها، ويعود إلى ما فتحها عند إغلاقها
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useDialogFocus(dialogRef, { initialFocus: closeRef, onEscape: requestClose });
+  useDialogFocus(dialogRef, { initialFocus: closeRef, onEscape: requestClose, fallback: bidderSelect });
 
   const update = (i: number, patch: Partial<ExclusionReason>) => {
     setError(null);

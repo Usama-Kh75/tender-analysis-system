@@ -440,7 +440,11 @@ export function App() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenStatus={() => setIsStatusOpen(true)}
           activeTab={activeTab}
-          onSelectTab={goTab}
+          // النقر على تبويب مفتوح من الشريط يغلق لوحة النواقص، أما أزرارها (handleGo) فتبقى معها
+          onSelectTab={(tab) => {
+            if (stageGate(currentProject, tab).open) setLockNotice(null);
+            goTab(tab);
+          }}
           lockNotice={lockNotice}
           onCloseLockNotice={() => setLockNotice(null)}
           pendingAudit={tenderPath(currentProject).audit.pending}

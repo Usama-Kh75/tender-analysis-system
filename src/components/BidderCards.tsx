@@ -12,6 +12,7 @@ import { BidCountGapCard } from './BidCountGapCard';
 import { ReducedOfferLine } from './ReducedOfferLine';
 import { openClarificationsOf } from '../utils/clarifications';
 import { isPlaceholderBidder } from '../utils/placeholderBidder';
+import { cleanExclusionReasons } from '../utils/exclusionReasons';
 
 interface BidderCardsProps {
   project: TenderProject;
@@ -106,6 +107,7 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
   const active = project.bidders.find(b => b.id === activeBidderId);
   const activeState = active ? bidderAuditState(active) : null;
   const openCount = active ? openClarificationsOf(active).length : 0;
+  const noReason = active?.status === 'disqualified' && !cleanExclusionReasons(active.exclusionReasons)?.length;
 
   return (
     <>
@@ -206,6 +208,7 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
             onClick={() => onExclude(active.id)}
             className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition"
             title="استبعاد العطاء بقرار اللجنة وتسجيل أسبابه"
+            aria-label={`استبعاد العطاء: ${active.name}`}
           >
             استبعاد العطاء
           </button>
@@ -215,15 +218,20 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
             <button
               type="button"
               onClick={() => onOpenExclusionReasons(active.id)}
-              className="shrink-0 px-3 py-1.5 text-sm font-bold text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition"
+              className={`shrink-0 px-3 py-1.5 text-sm font-bold rounded-lg cursor-pointer transition ${
+                noReason ? 'text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300' : 'text-rose-700 hover:bg-rose-50'
+              }`}
+              title={noReason ? 'لم يُسجَّل سبب لاستبعاد هذا العطاء' : 'أسباب استبعاد العطاء المسجَّلة وتعديلها'}
+              aria-label={`أسباب الاستبعاد${noReason ? ' (لم تُسجَّل)' : ''}: ${active.name}`}
             >
-              أسباب الاستبعاد
+              أسباب الاستبعاد{noReason && ' (لم تُسجَّل)'}
             </button>
             <button
               type="button"
               onClick={() => onReadmit(active.id)}
               className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg cursor-pointer transition"
               title="لتصحيح استبعاد سُجّل خطأً"
+              aria-label={`إلغاء الاستبعاد: ${active.name}`}
             >
               إلغاء الاستبعاد
             </button>

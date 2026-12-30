@@ -101,11 +101,14 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
               aria-describedby={sameManager.length ? 'bid-manager-duplicate' : undefined}
               className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
-            {sameManager.length > 0 && (
-              <p id="bid-manager-duplicate" role="status" className="text-xs font-bold text-amber-800 mt-1 leading-relaxed">
-                <span aria-hidden="true">⚠ </span>هذا المدير المفوض مسجَّل أيضاً في عطاء: {sameManager.map((n, i) => <React.Fragment key={i}>{i > 0 && '، '}<bdi>{n}</bdi></React.Fragment>)} (المادة (10)/أولاً/ي)
-              </p>
-            )}
+            {/* منطقة إعلان ثابتة يتغير نصها، فيقرأ قارئ الشاشة التنبيه لحظة ظهوره */}
+            <p id="bid-manager-duplicate" role="status" className={sameManager.length ? 'text-xs font-bold text-amber-800 mt-1 leading-relaxed' : undefined}>
+              {sameManager.length > 0 && (
+                <>
+                  <span aria-hidden="true">⚠ </span>هذا المدير المفوض مسجَّل أيضاً في عطاء: {sameManager.map((n, i) => <React.Fragment key={i}>{i > 0 && '، '}<bdi>{n}</bdi></React.Fragment>)} (المادة (10)/أولاً/ي)
+                </>
+              )}
+            </p>
           </div>
           <div>
             <label htmlFor="bid-execution-days" className="block text-xs font-bold text-slate-700 mb-1">{executionLabel}</label>

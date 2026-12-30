@@ -20,11 +20,12 @@ const tender = (managers: (string | undefined)[], out: number[] = []): TenderPro
 
 test('مجموعة من مجهزَين فأكثر بالاسم الموحَّد، ولا تطابق للفارغ', () => {
   const p = tender(['السيد أحمد علي', 'احمد  علي', 'سعد', undefined, '']);
-  assert.deepEqual(duplicateManagers(p), [{ manager: 'السيد أحمد علي', bidders: [{ id: p.bidders[0].id, name: 'مجهز 1' }, { id: p.bidders[1].id, name: 'مجهز 2' }] }]);
+  assert.deepEqual(duplicateManagers(p), [{ manager: 'السيد أحمد علي', bidders: [{ id: p.bidders[0].id, name: 'مجهز 1', excluded: false }, { id: p.bidders[1].id, name: 'مجهز 2', excluded: false }] }]);
 });
 
 test('تبقى ما دام في المجموعة غير مستبعد، وتسقط حين يُستبعد كل من فيها', () => {
   assert.equal(duplicateManagers(tender(['علي', 'علي'], [0]))[0].bidders.length, 2);
+  assert.deepEqual(duplicateManagers(tender(['علي', 'علي'], [0]))[0].bidders.map(b => b.excluded), [true, false]);
   assert.deepEqual(duplicateManagers(tender(['علي', 'علي'], [0, 1])), []);
 });
 

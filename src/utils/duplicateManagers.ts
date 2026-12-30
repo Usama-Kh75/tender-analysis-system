@@ -2,7 +2,7 @@
 import type { TenderProject } from '../types/tender';
 import { personKey } from './nameKey';
 
-export interface DuplicateManagerGroup { manager: string; bidders: { id: string; name: string }[] }
+export interface DuplicateManagerGroup { manager: string; bidders: { id: string; name: string; excluded: boolean }[] }
 
 /** مجموعات من مجهزَين فأكثر؛ تسقط المجموعة حين يصير كل من فيها مستبعداً (وإلا بقيت، لأن النص يستبعدها جميعاً) */
 export function duplicateManagers(project: TenderProject): DuplicateManagerGroup[] {
@@ -13,7 +13,7 @@ export function duplicateManagers(project: TenderProject): DuplicateManagerGroup
   }
   return [...groups.values()]
     .filter(g => g.length > 1 && g.some(b => b.status !== 'disqualified'))
-    .map(g => ({ manager: g[0].authorizedManager!.trim(), bidders: g.map(b => ({ id: b.id, name: b.name })) }));
+    .map(g => ({ manager: g[0].authorizedManager!.trim(), bidders: g.map(b => ({ id: b.id, name: b.name, excluded: b.status === 'disqualified' })) }));
 }
 
 /** أسماء المجهزين الآخرين المسجَّل فيهم المدير المفوض المكتوب */

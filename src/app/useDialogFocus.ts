@@ -10,6 +10,8 @@ interface DialogFocusOptions {
   handoff?: RefObject<boolean>;
   // Escape: يصل للنافذة العليا وحدها
   onEscape?: () => void;
+  // يُستعمل عند الإغلاق حين يكون ما فتح النافذة قد أُزيل من الصفحة (يُنادى وقت التنظيف، بعد تحديث الصفحة)
+  fallback?: () => HTMLElement | null;
 }
 
 // آخر العناصر التي نالت التركيز، لمعرفة ما فتح النافذة حتى لو أخذ autoFocus التركيز قبل تشغيل التأثير
@@ -28,6 +30,15 @@ function openerOf(root: HTMLElement): HTMLElement | null {
   for (let i = focusHistory.length - 1; i >= 0; i--) {
     const el = focusHistory[i];
     if (el.isConnected && !root.contains(el) && el !== document.body) return el;
+  }
+  return null;
+}
+
+// ما فتح النافذة ولو أُزيل من الصفحة (زر يختفي بتغيّر حال المجهز)
+function lastOutside(root: HTMLElement): HTMLElement | null {
+  for (let i = focusHistory.length - 1; i >= 0; i--) {
+    const el = focusHistory[i];
+    if (!root.contains(el) && el !== document.body) return el;
   }
   return null;
 }
@@ -56,8 +67,11 @@ function isTopModal(own: HTMLElement): boolean {
 
 // التركيز في النوافذ: يدخل النافذة عند فتحها، ويدور Tab وShift+Tab داخلها، ويعود إلى ما فتحها عند إغلاقها.
 // `ref` على عنصر النافذة الخارجي (الذي عليه aria-modal) أو على لوحتها
+/** قائمة المجهزين في «العطاءات والتدقيق»: بديل التركيز لنوافذ تزيل الزر الذي فتحها */
+export const bidderSelect = (): HTMLElement | null => document.getElementById('bidder-select');
+
 export function useDialogFocus(ref: RefObject<HTMLElement | null>, options: DialogFocusOptions = {}) {
-  const { active = true, initialFocus, handoff } = options;
+  const { active = true, initialFocus, handoff, fallback } = options;
   const escapeRef = useRef(options.onEscape);
   useEffect(() => { escapeRef.current = options.onEscape; });
 
@@ -66,6 +80,7 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, options: Dial
     if (!active || !root) return;
     if (handoff) handoff.current = false;
     const prev = openerOf(root);
+    const opener = fallback ? lastOutside(root) : null;
     const own = (root.closest('[aria-modal="true"]') as HTMLElement | null) ?? root;
 
     if (initialFocus?.current) initialFocus.current.focus();
@@ -84,7 +99,10 @@ export function useDialogFocus(ref: RefObject<HTMLElement | null>, options: Dial
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      if (!handoff?.current && prev && prev.isConnected) prev.focus();
+      if (handoff?.current) return;
+      const connected = prev?.isConnected ? prev : null;
+      const lost = !connected || (opener !== null && !opener.isConnected);
+      ((lost ? fallback?.() : null) ?? connected)?.focus();
     };
     // الخيارات الأخرى مراجع تُقرأ وقت الاستعمال؛ ما يعيد التأثير هو فتح النافذة وإغلاقها فقط
     // eslint-disable-next-line react-hooks/exhaustive-deps

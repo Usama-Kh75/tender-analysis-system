@@ -34,7 +34,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ recoveryNotice, onCrea
             <Plus className="w-4 h-4 text-amber-400" />
             مناقصة جديدة
           </button>
-          <label className="text-sm font-bold text-slate-700 border border-slate-300 hover:bg-slate-50 px-4 py-2 rounded-xl cursor-pointer transition">
+          <label className="text-sm font-bold text-slate-700 border border-slate-300 hover:bg-slate-50 px-4 py-2 rounded-xl cursor-pointer transition focus-within:ring-2 focus-within:ring-blue-600 focus-within:ring-offset-2">
             استيراد نسخة احتياطية
             <input
               type="file"

@@ -65,6 +65,18 @@ const noWinnerText = (p: TenderProject, kind: string): string | null =>
 export const allExcludedBeforeAnalysis = (bids: { registered: number; excludedBefore: number }): boolean =>
   bids.registered === 0 && bids.excludedBefore > 0;
 
+/** تنبيه المستلمة غير المسجّلة، وفارغ حين لا فرق */
+export const unregisteredNote = (bids: TenderPath['bids']): string =>
+  bids.expected > bids.registered + bids.excludedBefore
+    ? `. استُلمت (${bids.expected}) عطاءات، وأُدخل منها (${bids.entered}) للتحليل التجاري. العطاء الذي فيه نقص جوهري (كالتأمينات الأولية) يُعدّ مستلماً ولا يُحلَّل تجارياً، وإن لم يكن فيه نقص فأضفه من «إضافة مجهز».`
+    : '';
+
+/** نص «كل العطاءات استُبعدت»: لا يُقال «كل العطاءات» وفي المستلمة ما لم يُسجَّل */
+export const excludedAllText = (bids: TenderPath['bids']): string =>
+  bids.expected > bids.excludedBefore
+    ? `استُبعدت كل العطاءات المسجّلة قبل التحليل التجاري (${bids.excludedBefore} من ${bids.expected} مستلمة)`
+    : 'استُبعدت كل العطاءات قبل التحليل التجاري';
+
 export function tenderPath(p: TenderProject): TenderPath {
   // العطاء الواحد في الإعلان الأول لا يُكشف سعره: مبالغه المخزَّنة إن وُجدت لا تُعدّ في الإدخال ولا التدقيق
   const withAmounts = singleBidFirstAnnouncement(p) ? [] : p.bidders.filter(hasBidAmounts);
@@ -166,16 +178,14 @@ export function stageStep(p: TenderProject, tab?: string, activeBidderId?: strin
     if (allExcludedBeforeAnalysis(bids)) {
       return {
         kind: 'stageDone',
-        text: 'اكتملت مرحلة العطاءات والتدقيق: استُبعدت كل العطاءات قبل التحليل التجاري. المرحلة التالية: الدراسة والتوصية',
+        text: `اكتملت مرحلة العطاءات والتدقيق: ${excludedAllText(bids)}. المرحلة التالية: الدراسة والتوصية${unregisteredNote(bids)}`,
         actions: [{ label: 'الانتقال إلى الدراسة والتوصية', target: 'study' }]
       };
     }
     return {
       kind: 'stageDone',
       text: `اكتملت مرحلة العطاءات والتدقيق: أُدخلت العطاءات (${bids.entered} من ${bids.expected}) ودُقّقت. المرحلة التالية: الدراسة والتوصية`
-        + (bids.expected > bids.registered + bids.excludedBefore
-          ? `. استُلمت (${bids.expected}) عطاءات، وأُدخل منها (${bids.entered}) للتحليل التجاري. العطاء الذي فيه نقص جوهري (كالتأمينات الأولية) يُعدّ مستلماً ولا يُحلَّل تجارياً، وإن لم يكن فيه نقص فأضفه من «إضافة مجهز».`
-          : ''),
+        + unregisteredNote(bids),
       actions: [{ label: 'الانتقال إلى الدراسة والتوصية', target: 'study' }]
     };
   }
@@ -276,9 +286,7 @@ export function nextStep(p: TenderProject): NextStep | null {
     return {
       kind: 'award',
       text: `اكتمل إدخال العطاءات (${path.bids.entered} من ${path.bids.expected}) والكلفة التخمينية. الخطوة التالية: دراسة العطاءات والتوصية بالإحالة`
-        + (path.bids.expected > path.bids.registered + path.bids.excludedBefore
-          ? `. استُلمت (${path.bids.expected}) عطاءات، وأُدخل منها (${path.bids.entered}) للتحليل التجاري. العطاء الذي فيه نقص جوهري (كالتأمينات الأولية) يُعدّ مستلماً ولا يُحلَّل تجارياً، وإن لم يكن فيه نقص فأضفه من «إضافة مجهز».`
-          : ''),
+        + unregisteredNote(path.bids),
       actions: [{ label: 'الانتقال إلى الدراسة والتوصية', target: 'study' }]
     };
   }

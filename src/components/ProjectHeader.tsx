@@ -43,15 +43,22 @@ const tabLabel = (id: MainTab): string => TABS.find(t => t.id === id)!.label;
 const withIsolatedNames = (text: string): React.ReactNode =>
   text.split(/«([^»]*)»/).map((part, i) => (i % 2 ? <React.Fragment key={i}>«<bdi>{part}</bdi>»</React.Fragment> : part));
 
-const StageLockPanel: React.FC<{ notice: StageLockNotice; gaps: StageGap[]; onGo: (a: NextStepAction) => void; onClose: () => void }> = ({ notice, gaps, onGo, onClose }) => (
-  <div role="status" className="no-print print:hidden mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+const StageLockPanel: React.FC<{ id: string; notice: StageLockNotice; gaps: StageGap[]; onGo: (a: NextStepAction) => void; onClose: () => void }> = ({ id, notice, gaps, onGo, onClose }) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+  // رجوع المرحلة قد يزيل العنصر المركَّز: اللوحة تأخذ التركيز حين يضيع وحده ولا نافذة مفتوحة
+  useEffect(() => {
+    if (notice.returnedTo && document.activeElement === document.body && !document.querySelector('[aria-modal="true"]')) panelRef.current?.focus();
+  }, [notice.returnedTo, notice.tab]);
+  return (
+  <div ref={panelRef} tabIndex={-1} role="group" aria-labelledby={id} className="no-print print:hidden mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
     <div className="flex items-start justify-between gap-2">
-      <p className="font-black leading-relaxed">
+      {/* الإعلان على سطر العنوان وحده لا على اللوحة بأزرارها */}
+      <p id={id} role="status" className="font-black leading-relaxed">
         {notice.returnedTo
           ? `عادت المناقصة إلى مرحلة «${tabLabel(notice.returnedTo)}»، فأُقفل «${tabLabel(notice.tab)}» حتى يكتمل:`
           : `تبويب «${tabLabel(notice.tab)}» يُفتح بعد إكمال ما يأتي:`}
       </p>
-      <button type="button" onClick={onClose} aria-label="إغلاق قائمة النواقص" className="shrink-0 p-1 rounded-lg hover:bg-amber-100 cursor-pointer">
+      <button type="button" onClick={onClose} aria-label="إغلاق قائمة النواقص" className="shrink-0 w-10 h-10 -m-2 flex items-center justify-center rounded-lg hover:bg-amber-100 cursor-pointer">
         <X className="w-4 h-4" />
       </button>
     </div>
@@ -73,7 +80,8 @@ const StageLockPanel: React.FC<{ notice: StageLockNotice; gaps: StageGap[]; onGo
       ))}
     </ul>
   </div>
-);
+  );
+};
 
 interface ProjectHeaderProps {
   lockNotice: StageLockNotice | null;
@@ -171,6 +179,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
   // النواقص تُحسب حيّة فتقلّ كلما أُنجز شيء
   const lockGate = lockNotice ? stageGate(currentProject, lockNotice.tab) : null;
   const shownLock = lockNotice && lockGate && !lockGate.open ? lockNotice : null;
+  const lockPanelId = useId();
   const lag = statusLag(currentProject);
   const validity = validityAlert(currentProject, localDate());
   const missing = validity ? 0 : validityMissing(currentProject);
@@ -282,7 +291,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
       <div
         role="tablist"
         aria-label="مراحل المناقصة"
-        className="mt-2.5 grid grid-cols-3 gap-2.5"
+        className="mt-2.5 grid grid-cols-3 gap-1.5 sm:gap-2.5"
         onKeyDown={(e) => {
           // اتجاه RTL: السهم الأيسر = التالي بصرياً
           // الموضع من التبويب المركَّز لا المفتوح: على مقفل ينتقل التركيز وتُعرض نواقصه بلا نقل
@@ -313,14 +322,15 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               aria-controls={on ? `tabpanel-${id}` : undefined}
               aria-selected={on}
               aria-disabled={locked || undefined}
-              tabIndex={on ? 0 : -1}
+              tabIndex={(shownLock ? id === shownLock.tab : on) ? 0 : -1}
+              aria-describedby={shownLock?.tab === id ? lockPanelId : undefined}
               onClick={() => onSelectTab(id)}
-              className={`@container relative overflow-hidden rounded-xl px-3 pt-2.5 pb-1 min-w-0 text-start transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+              className={`@container relative overflow-hidden rounded-xl px-2 sm:px-3 pt-2.5 pb-1 min-w-0 text-start transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
                 on ? 'bg-white border border-transparent ring-2 ring-blue-600 shadow-md' : 'bg-slate-50 border border-slate-200 hover:bg-white hover:border-slate-300'
               }`}
             >
               <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${look.bar}`} />
-              <span className="flex flex-wrap @min-[10rem]:flex-nowrap items-center gap-2 min-w-0">
+              <span className="flex flex-wrap @min-[10rem]:flex-nowrap items-center gap-1 sm:gap-2 min-w-0">
                 <span className={`text-sm font-black leading-tight min-w-0 ${on ? 'text-slate-950' : 'text-slate-800'}`}>{label}</span>
                 {id === 'bids' && pendingAudit > 0 && (
                   <span aria-hidden="true" title={itemsWithErrorsText(pendingAudit)} className="shrink-0 bg-amber-500 text-slate-950 text-[10px] font-black rounded-full min-w-[1.25rem] px-1.5 py-0.5 text-center">
@@ -341,6 +351,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
 
       {shownLock && lockGate && (
         <StageLockPanel
+          id={lockPanelId}
           notice={shownLock}
           gaps={lockGate.gaps}
           onGo={onGo}

@@ -57,7 +57,7 @@ export function stageGate(p: TenderProject, tab: StageId): StageGate {
     return { open: false, gaps };
   }
   const gaps = bidsGaps(p);
-  if (states.study !== 'done' && !weightedPricesOnly(p)) gaps.push({ text: AWARD_GAP });
+  if (states.study !== 'done' && !weightedPricesOnly(p)) gaps.push({ text: `ثم ${AWARD_GAP} بعد اكتمال «العطاءات والتدقيق»` });
   return { open: false, gaps };
 }
 

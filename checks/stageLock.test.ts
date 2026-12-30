@@ -67,7 +67,7 @@ test('المحضر والأولى ناقصة: نواقص الأولى ثم سط�
   const gaps = stageGate(tender([900, 0]), 'report').gaps;
   assert.equal(gaps.length, 2);
   assert.equal(gaps[0].action?.target, 'bids');
-  assert.deepEqual(gaps[1], { text: 'اختيار العطاء الفائز بزر «اختيار للترسية»' });
+  assert.deepEqual(gaps[1], { text: 'ثم اختيار العطاء الفائز بزر «اختيار للترسية» بعد اكتمال «العطاءات والتدقيق»' });
 });
 
 test('تساوٍ لم يُحسم: تسجيل المبادرات قبل اختيار الفائز', () => {
@@ -128,4 +128,20 @@ test('كل العطاءات مستبعدة قبل التحليل: نصوص ال�
   assert.ok(steps.some(s => s.text === 'استُبعدت كل العطاءات قبل التحليل التجاري' && s.state === 'done'));
   assert.ok(!steps.some(s => s.text.startsWith('إدخال العطاءات')));
   assert.equal(steps.find(s => s.state === 'current')?.text, 'معاينة المحضر وطباعته');
+});
+
+test('كل العطاءات المسجّلة مستبعدة والمستلمة أكثر: العدد وتنبيه غير المسجّلة، والمرحلة مكتملة', () => {
+  const p = { ...allExcluded(), receivedBidsCount: 5 };
+  const head = 'استُبعدت كل العطاءات المسجّلة قبل التحليل التجاري (3 من 5 مستلمة)';
+  const text = stageStep(p, 'bids')?.text ?? '';
+  assert.ok(text.startsWith(`اكتملت مرحلة العطاءات والتدقيق: ${head}. المرحلة التالية: الدراسة والتوصية. استُلمت (5) عطاءات، وأُدخل منها (0)`));
+  assert.ok(analysisPath(p)[0].steps.some(s => s.text.startsWith(`${head}. استُلمت (5) عطاءات`) && s.state === 'done'));
+  assert.equal(stageStates(p).bids, 'done');
+});
+
+test('كل العطاءات مستبعدة قبل التحليل: لا خطوات فحص ولا ترتيب، ولا مرحلة بلا خطوات', () => {
+  const stages = analysisPath(allExcluded());
+  assert.deepEqual(stages.map(s => s.title), ['الاستلام والإدخال', 'الدراسة والتوصية']);
+  assert.ok(stages.every(s => s.steps.length > 0));
+  assert.ok(!stages.flatMap(s => s.steps).some(s => /الفحص الحسابي|قرارات اللجنة|ترتيب العطاءات/.test(s.text)));
 });

@@ -3,7 +3,7 @@ import { RotateCcw, X } from 'lucide-react';
 import type { Bidder } from '../../types/tender';
 import { needsReadmissionNote, type ReadmissionInput } from '../../utils/readmission';
 import { OfficialText } from '../OfficialText';
-import { useDialogFocus } from '../../app/useDialogFocus';
+import { useDialogFocus, bidderSelect } from '../../app/useDialogFocus';
 
 interface ReadmitModalProps {
   bidder: Bidder;
@@ -39,7 +39,7 @@ export const ReadmitModal: React.FC<ReadmitModalProps> = ({ bidder, status, onSa
   const firstRef = useRef<HTMLInputElement>(null);
   const statusRef = useRef<HTMLSelectElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialogRef, { initialFocus: excluded ? statusRef : firstRef, onEscape: requestClose });
+  useDialogFocus(dialogRef, { initialFocus: excluded ? statusRef : firstRef, onEscape: requestClose, fallback: bidderSelect });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();

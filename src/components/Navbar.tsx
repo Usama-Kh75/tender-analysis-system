@@ -196,11 +196,11 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="hidden xl:inline">كشف الموقف</span>
             </button>
 
-            {/* تحت sm تنتقل إلى «⋯» كأخواتها */}
+            {/* تحت lg تنتقل إلى «⋯»: بها يفيض الشريط عند 640–768 مع اسم لجنة طويل ورقم طلبية وعدّاد النسخ */}
             <button
               type="button"
               onClick={onOpenHelp}
-              className="hidden sm:flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-medium px-1.5 sm:px-3 py-2 rounded-xl border border-slate-800 transition cursor-pointer"
+              className="hidden lg:flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-medium px-1.5 sm:px-3 py-2 rounded-xl border border-slate-800 transition cursor-pointer"
               title="كيف يعمل النظام"
               aria-label="مساعدة"
             >
@@ -214,7 +214,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               items={[
                 ...(undoLabel ? [{ label: `تراجع عن: ${undoLabel}`, icon: <Undo2 className="w-3.5 h-3.5 shrink-0" />, onClick: onUndo }] : []),
                 { label: 'كشف الموقف', icon: <ClipboardList className="w-3.5 h-3.5" />, onClick: onOpenStatusSheet, className: 'sm:hidden', title: 'كشف رسمي بموقف كل طلبية: أين هي الآن ومنذ متى وبأي مذكرة' },
-                { label: 'مساعدة', icon: <HelpCircle className="w-3.5 h-3.5" />, onClick: onOpenHelp, className: 'sm:hidden' },
+                { label: 'مساعدة', icon: <HelpCircle className="w-3.5 h-3.5" />, onClick: onOpenHelp, className: 'lg:hidden' },
                 { label: 'سجل التتبع', icon: <History className="w-3.5 h-3.5" />, onClick: onOpenAuditTrail },
                 ...(canInstall ? [{ label: 'تثبيت النظام', icon: <MonitorDown className="w-3.5 h-3.5" />, onClick: () => { void installApp(); }, title: 'تثبيت النظام كتطبيق على الحاسوب — يعمل بنافذته الخاصة وبلا إنترنت' }] : [])
               ]}

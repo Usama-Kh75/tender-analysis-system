@@ -3,7 +3,7 @@
 import type { AuditLogEntry, TenderProject } from '../types/tender';
 import { localDate } from './localDate';
 import { liveLogs } from './bidderAuditEngine';
-import { allExcludedBeforeAnalysis, tenderPath, noBidsReportDone, noWinnerReportDone, reportLeftCommittee } from './tenderPath';
+import { allExcludedBeforeAnalysis, excludedAllText, unregisteredNote, tenderPath, noBidsReportDone, noWinnerReportDone, reportLeftCommittee } from './tenderPath';
 import { singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 
 export type PathState = 'done' | 'current' | 'pending';
@@ -62,18 +62,18 @@ export function analysisPath(p: TenderProject): PathStage[] {
       drafts: [
         { text: 'استلام العطاءات', ok: !!p.receivedAt || hasBids || excludedAll, actor: 'اللجنة', date: p.receivedAt },
         { text: 'إدخال الكلفة التخمينية', ok: path.hasEstimate, actor: 'اللجنة' },
-        { text: excludedAll ? 'استُبعدت كل العطاءات قبل التحليل التجاري' : `إدخال العطاءات (${entered} من ${expected})`, ok: allEntered, actor: 'اللجنة' }
+        { text: excludedAll ? excludedAllText(path.bids) + unregisteredNote(path.bids) : `إدخال العطاءات (${entered} من ${expected})`, ok: allEntered, actor: 'اللجنة' }
       ]
     },
     {
       title: 'التدقيق الحسابي',
       drafts: [
-        { text: 'الفحص الحسابي الآلي للفقرات', ok: hasBids || excludedAll, actor: 'النظام' },
+        { text: 'الفحص الحسابي الآلي للفقرات', ok: hasBids, actor: 'النظام' },
         {
           text: path.audit.pending > 0
             ? `قرارات اللجنة على الفقرات التي فيها أخطاء (${path.audit.pending} متبقية)`
             : 'قرارات اللجنة على الفقرات التي فيها أخطاء',
-          ok: (hasBids || excludedAll) && path.audit.pending === 0,
+          ok: hasBids && path.audit.pending === 0,
           actor: 'اللجنة',
           date: hasBids && path.audit.pending === 0 ? logDate(logs, /اعتماد|تصحيح خطأ الضرب|تصحيح قراءة/) : undefined
         }
@@ -82,7 +82,7 @@ export function analysisPath(p: TenderProject): PathStage[] {
     {
       title: 'الدراسة والتوصية',
       drafts: [
-        { text: 'ترتيب العطاءات', ok: (hasBids || excludedAll) && path.hasEstimate && path.audit.pending === 0, actor: 'النظام' },
+        { text: 'ترتيب العطاءات', ok: hasBids && path.hasEstimate && path.audit.pending === 0, actor: 'النظام' },
         {
           text: path.award ? `اختيار الإحالة (${path.award.name})` : path.noWinner ?? 'اختيار الإحالة',
           ok: !!path.award || !!path.noWinner,
@@ -94,9 +94,15 @@ export function analysisPath(p: TenderProject): PathStage[] {
     }
   ];
 
+  // كل العطاءات مستبعدة قبل التحليل: لا فحص ولا قرارات ولا ترتيب، فتُحذف خطواتها لا تُعلَّم منجزة
+  if (excludedAll) {
+    stages[1].drafts = [];
+    stages[2].drafts = stages[2].drafts.slice(1);
+  }
+
   // أول خطوة غير منجزة في المسار كله هي الحالية، وما بعدها ينتظر
   let currentTaken = false;
-  return stages.map(stage => ({
+  return stages.filter(stage => stage.drafts.length > 0).map(stage => ({
     title: stage.title,
     steps: stage.drafts.map(d => {
       const state: PathState = d.ok ? 'done' : currentTaken ? 'pending' : 'current';

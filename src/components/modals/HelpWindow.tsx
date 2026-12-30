@@ -55,7 +55,7 @@ export const HelpWindow: React.FC<HelpWindowProps> = ({ tab, onOpenTab, onClose 
             <div className="p-2 bg-amber-500/20 text-amber-300 rounded-lg"><HelpCircle className="w-5 h-5" /></div>
             <h2 id="help-title" className="text-base sm:text-lg font-bold">مساعدة</h2>
           </div>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="إغلاق" className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="إغلاق" className="p-1.5 max-sm:min-w-10 max-sm:min-h-10 flex items-center justify-center text-slate-400 hover:text-white rounded-lg cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -63,7 +63,7 @@ export const HelpWindow: React.FC<HelpWindowProps> = ({ tab, onOpenTab, onClose 
         {/* على الهاتف قائمة اختيار بدل العمود */}
         <div className="sm:hidden p-2 border-b border-slate-200">
           <select value={topic.id} onChange={(e) => show(e.target.value)} aria-label="الموضوع" className="w-full bg-white border border-slate-300 rounded-lg px-2 py-2 text-sm font-bold">
-            {HELP_TOPICS.map(t => <option key={t.id} value={t.id}>{t.icon} {t.label}</option>)}
+            {HELP_TOPICS.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
         </div>
 
@@ -80,7 +80,7 @@ export const HelpWindow: React.FC<HelpWindowProps> = ({ tab, onOpenTab, onClose 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-black text-slate-900"><span aria-hidden="true">{topic.icon}</span> {topic.label}</h3>
               {topic.tab && onOpenTab && (
-                <button type="button" onClick={() => openTab(topic.tab!)} className="text-xs font-black px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white cursor-pointer">
+                <button type="button" onClick={() => openTab(topic.tab!)} className="text-xs font-black px-3 py-1.5 max-sm:min-h-10 rounded-lg bg-slate-700 hover:bg-slate-800 text-white cursor-pointer">
                   افتح التبويب
                 </button>
               )}

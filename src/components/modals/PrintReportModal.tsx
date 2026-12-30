@@ -248,6 +248,8 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
           </div>
           
           <div className="flex items-center gap-3">
+            {/* بلا عطاءات محلَّلة لا أثر للمربع */}
+            {!noBids && !noneAnalysed && (
             <div className="flex flex-col items-start gap-0.5">
               <label className="flex items-center gap-1.5 text-white text-xs font-bold cursor-pointer">
                 <input
@@ -264,6 +266,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                 {weightingNeeded && !showWeighted ? 'نص التوصية يحيل إلى الأسعار الموزونة: أرفق جدولها بالمحضر' : ''}
               </span>
             </div>
+            )}
             <button
               onClick={handlePrint}
               className="flex items-center gap-1.5 bg-amber-600 hover:bg-amber-700 text-slate-950 text-xs font-black px-4 py-2 rounded-xl shadow-sm cursor-pointer"
