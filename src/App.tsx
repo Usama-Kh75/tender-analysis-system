@@ -42,6 +42,7 @@ import { CorrectionNoticeModal } from './components/modals/CorrectionNoticeModal
 import { CommitteeNameModal } from './components/modals/CommitteeNameModal';
 import { ExclusionReasonsModal } from './components/modals/ExclusionReasonsModal';
 import { createExclusionHandlers } from './app/exclusionHandlers';
+import { ReadmitModal } from './components/modals/ReadmitModal';
 import { createPreferenceHandlers } from './app/preferenceHandlers';
 import { createCommitteeRecordHandlers } from './app/committeeRecordHandlers';
 import { createNegotiationHandlers } from './app/negotiationHandlers';
@@ -130,6 +131,8 @@ export function App() {
   const [auditFocusItemId, setAuditFocusItemId] = useState<string | undefined>(undefined);
   // العطاء الذي تُسجَّل أسباب استبعاده في نافذة «أسباب الاستبعاد»؛ null = مغلقة
   const [exclusionBidderId, setExclusionBidderId] = useState<string | null>(null);
+  // نافذة سند إعادة قبول عطاء مستبعد (المجهز والحالة المختارة)؛ null = مغلقة
+  const [readmit, setReadmit] = useState<{ bidderId: string; status: 'pending' | 'qualified' } | null>(null);
   // نافذة بيانات العطاء (المجهز المعني) وفيها إدخال لم يُحفظ (يمنع التحديث)
   const [validityBidderId, setValidityBidderId] = useState<string | null>(null);
   const [isValidityDirty, setIsValidityDirty] = useState(false);
@@ -156,6 +159,7 @@ export function App() {
     : validityBidderId && isValidityDirty ? 'بيانات العطاء'
     : initiativesBidderId && isInitiativesDirty ? 'المبادرات'
     : exclusionBidderId ? 'أسباب الاستبعاد'
+    : readmit ? 'إعادة قبول العطاء'
     : isGapNameDirty ? 'اسم الشركة المستبعدة قبل التحليل'
     : isNegotiationDirty ? 'تخفيض التفاوض'
     : isCheckDirty ? 'تاريخ إيعاز التحقق من المرشحين'
@@ -298,7 +302,8 @@ export function App() {
   const { handleUpdateBidderName, handleAddNewBidder, handleAddExcludedBeforeAnalysis, handleDeleteBidder, handleUpdateBidderStatus,
     handleSaveSettings, handleSetAnalyseSingleBid, handleRenameProject, handleSaveBidValidity, handleResetAllBidders, selectBidder } = createBidderHandlers(ctx, { closeSettings: () => setIsSettingsOpen(false) });
   const { handleSaveRecommendationEdit } = createRecommendationHandlers(ctx);
-  const { handleSaveExclusionReasons } = createExclusionHandlers(currentProject, ctx.saveProject);
+  const { handleSaveExclusionReasons, handleReadmitBidder } = createExclusionHandlers(currentProject, ctx.saveProject);
+  const readmitBidder = readmit ? currentProject.bidders.find(b => b.id === readmit.bidderId) : undefined;
   const { handleSavePreferenceInitiatives } = createPreferenceHandlers(currentProject, ctx.saveProject);
   const { handleSaveCandidatesCheck, handleSaveDissent, handleSaveAwardJustification } = createCommitteeRecordHandlers(currentProject, ctx.saveProject);
   const { handleSaveNegotiation, handleDeleteNegotiation } = createNegotiationHandlers(currentProject, ctx.saveProject);
@@ -512,6 +517,7 @@ export function App() {
             <StudyView
               project={currentProject}
               onOpenExclusionReasons={setExclusionBidderId}
+              onEditReadmission={(id) => setReadmit({ bidderId: id, status: 'qualified' })}
               onSelectBidder={handlePickBidder}
               onUpdateBidderStatus={handleUpdateBidderStatus}
               onOpenStatus={(opts) => { if (opts?.award) setStatusPresetSeq(n => n + 1); setIsStatusOpen(true); }}
@@ -633,8 +639,19 @@ export function App() {
         onAddNewBidder={handleAddNewBidder}
         onUpdateBidderStatus={handleUpdateBidderStatus}
         onOpenExclusionReasons={setExclusionBidderId}
+        onReadmit={(bidderId, status) => setReadmit({ bidderId, status })}
         onDeleteBidder={handleDeleteBidder}
       />
+
+      {readmit && readmitBidder && (
+        <ReadmitModal
+          key={readmitBidder.id}
+          bidder={readmitBidder}
+          status={readmit.status}
+          onSave={handleReadmitBidder}
+          onClose={() => setReadmit(null)}
+        />
+      )}
 
       {exclusionBidder && (
         <ExclusionReasonsModal

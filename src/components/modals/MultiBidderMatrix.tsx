@@ -20,6 +20,8 @@ interface MultiBidderMatrixProps {
   onUpdateBidderStatus: (bidderId: string, status: Bidder['status']) => void;
   // تفتح نافذة أسباب استبعاد العطاء (عند اختيار «مستبعد» وبزر «الأسباب»)
   onOpenExclusionReasons: (bidderId: string) => void;
+  // إخراج عطاء من «مستبعد»: تفتح نافذة سند إعادة القبول، ولا تتغير الحالة إلا بحفظها
+  onReadmit: (bidderId: string, status: 'pending' | 'qualified') => void;
   onDeleteBidder: (bidderId: string) => void;
 }
 
@@ -31,6 +33,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
   onAddNewBidder,
   onUpdateBidderStatus,
   onOpenExclusionReasons,
+  onReadmit,
   onDeleteBidder
 }) => {
   const [newBidderName, setNewBidderName] = useState('');
@@ -242,6 +245,10 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                           value={bidder.status}
                           aria-label={`حالة عطاء ${bidder.name}`}
                           onChange={(e) => {
+                            if (bidder.status === 'disqualified') {
+                              onReadmit(bidder.id, e.target.value === 'qualified' ? 'qualified' : 'pending');
+                              return;
+                            }
                             onUpdateBidderStatus(bidder.id, e.target.value as any);
                             if (e.target.value === 'disqualified') onOpenExclusionReasons(bidder.id);
                           }}

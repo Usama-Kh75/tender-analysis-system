@@ -7,6 +7,7 @@ import { formatOrderNumber } from './orderNumber';
 import { exclusionThresholdOf } from './recommendation';
 import { recommendationEditsExport } from './recommendationText';
 import { sanitizeExclusionFields } from './exclusionReasons';
+import { sanitizeReadmission } from './readmission';
 import { sanitizePreferenceInitiatives } from './preferenceBasis';
 import { sanitizeBidData, sanitizeBidValidity } from './bidValidity';
 import { sanitizeNegotiation } from './negotiatedPrices';
@@ -389,7 +390,7 @@ const normalizeReferenceNumber = (project: TenderProject): TenderProject => {
 };
 
 const normalizeLoadedProject = (project: TenderProject) =>
-  normalizeReferenceNumber(defaultLegacyBudgetType(sanitizeNegotiation(sanitizeBidData(sanitizeAwardJustification(sanitizeDissentNote(sanitizeCandidatesCheckDate(sanitizeHiddenAsPrevious(sanitizeAnalyseSingleBid(sanitizeSplitAllowed(sanitizeBidValidity(sanitizePreferenceInitiatives(sanitizeExclusionFields(sanitizeStatusFields(refreshWeightedPrices(refreshDeviationPrecision(recheckStoredFlags(reconcileProjectSharedFields(uniqueItemIds(latinizeItemNumbers(project))))))))))))))))))));
+  normalizeReferenceNumber(sanitizeReadmission(defaultLegacyBudgetType(sanitizeNegotiation(sanitizeBidData(sanitizeAwardJustification(sanitizeDissentNote(sanitizeCandidatesCheckDate(sanitizeHiddenAsPrevious(sanitizeAnalyseSingleBid(sanitizeSplitAllowed(sanitizeBidValidity(sanitizePreferenceInitiatives(sanitizeExclusionFields(sanitizeStatusFields(refreshWeightedPrices(refreshDeviationPrecision(recheckStoredFlags(reconcileProjectSharedFields(uniqueItemIds(latinizeItemNumbers(project)))))))))))))))))))));
 
 // نسخ من نص مخزَّن لم يُقرأ كمشاريع: لا يُكتب فوق شيء قبل حفظه هنا، وتُعرض للمستخدم لينزّله
 const RECOVERY_KEY = 'antigravity_tenders_recovery_v1';

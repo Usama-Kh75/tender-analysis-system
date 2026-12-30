@@ -88,6 +88,8 @@ export interface Bidder {
   // أسباب استبعاد العطاء كله (status 'disqualified')، بنود التعليمات التي استندت إليها اللجنة (utils/exclusionReasons.ts).
   // تبقى محفوظة إن تغيّرت الحالة، ولا تُعرض ولا تُطبع إلا والعطاء مستبعد
   exclusionReasons?: ExclusionReason[];
+  // سند إعادة قبول عطاء كان مستبعداً (utils/readmission.ts): يُعرض والعطاء غير مستبعد، ولا يُطبع
+  readmission?: Readmission;
   // نفاذية العطاء (المادة 13/أولاً): مدة بالأيام من تاريخ غلق المناقصة، وتمديد إن طُلب من المجهز. عرض فقط (utils/bidValidity.ts)
   validityDays?: number;
   validityExtendedTo?: string;        // YYYY-MM-DD
@@ -96,6 +98,13 @@ export interface Bidder {
   executionDays?: number;             // مدة التنفيذ أو التجهيز بالأيام
   // نتيجة تفاوض لجنة المراجعة (utils/negotiatedPrices.ts): تسجيل فقط، وجدول الأسعار الجديد مشتق ولا يُخزَّن
   negotiation?: Negotiation;
+}
+
+export interface Readmission {
+  letterNo?: string;                  // كتاب الجهة الفنية
+  letterDate?: string;                // YYYY-MM-DD
+  note?: string;                      // سبب إعادة القبول
+  recordedAt: string;
 }
 
 /** أساس توزيع التخفيض: أسعار العطاء بعد التصحيح، أو الجدول الموزون */

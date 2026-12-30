@@ -23,10 +23,13 @@ import { CandidatesCheckNote } from './CandidatesCheckNote';
 import { candidatesCheckDateOf } from '../utils/committeeRecords';
 import { AwardBlockersModal } from './modals/AwardBlockersModal';
 import { PreferenceBasisModal } from './modals/PreferenceBasisModal';
+import { readmissionLine } from '../utils/readmission';
 
 interface StudyViewProps {
   project: TenderProject;
   onOpenExclusionReasons: (id: string) => void;
+  /** يعدّل سند إعادة قبول عطاء كان مستبعداً */
+  onEditReadmission: (id: string) => void;
   onSelectBidder: (id: string) => void;
   onUpdateBidderStatus: (id: string, status: Bidder['status'], reason?: string) => void;
   /** يفتح نافذة الموقف (نموذج مدخل جديد بتاريخ اليوم) */
@@ -54,6 +57,7 @@ interface StudyViewProps {
 export const StudyView: React.FC<StudyViewProps> = ({
   project,
   onOpenExclusionReasons,
+  onEditReadmission,
   onSelectBidder,
   onUpdateBidderStatus,
   onOpenStatus,
@@ -407,6 +411,19 @@ export const StudyView: React.FC<StudyViewProps> = ({
                         >
                           أسباب الاستبعاد
                         </button>
+                      )}
+                      {bidder.status !== 'disqualified' && bidder.readmission && (
+                        <div className="no-print mt-1.5 text-[11px] font-bold text-emerald-800">
+                          أُعيد قبوله: <bdi>{readmissionLine(bidder.readmission)}</bdi>{' '}
+                          <button
+                            type="button"
+                            onClick={() => onEditReadmission(bidder.id)}
+                            aria-label={`تعديل سند إعادة قبول ${bidder.name}`}
+                            className="text-blue-700 hover:underline cursor-pointer"
+                          >
+                            تعديل
+                          </button>
+                        </div>
                       )}
                     </td>
 

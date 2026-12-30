@@ -1,0 +1,70 @@
+import React, { useRef, useState } from 'react';
+import { RotateCcw, X } from 'lucide-react';
+import type { Bidder } from '../../types/tender';
+import type { ReadmissionInput } from '../../utils/readmission';
+import { useDialogFocus } from '../../app/useDialogFocus';
+
+interface ReadmitModalProps {
+  bidder: Bidder;
+  /** الحالة المختارة؛ العطاء غير المستبعد تبقى حالته ويُعدَّل السند وحده */
+  status: 'pending' | 'qualified';
+  onSave: (bidderId: string, status: 'pending' | 'qualified', input: ReadmissionInput) => void;
+  onClose: () => void;
+}
+
+const field = 'w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none';
+const label = 'block text-xs font-bold text-slate-700 mb-1';
+
+// إعادة قبول عطاء مستبعد: سند القرار (اختياري). الإلغاء يُبقي العطاء مستبعداً
+export const ReadmitModal: React.FC<ReadmitModalProps> = ({ bidder, status, onSave, onClose }) => {
+  const excluded = bidder.status === 'disqualified';
+  // عطاء استُبعد من جديد يبدأ بحقول فارغة لا بسند المرة السابقة
+  const previous = excluded ? undefined : bidder.readmission;
+  const [letterNo, setLetterNo] = useState(previous?.letterNo ?? '');
+  const [letterDate, setLetterDate] = useState(previous?.letterDate ?? '');
+  const [note, setNote] = useState(previous?.note ?? '');
+  const firstRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(dialogRef, { initialFocus: firstRef, onEscape: onClose });
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSave(bidder.id, status, { letterNo, letterDate: letterDate || undefined, note });
+    onClose();
+  };
+
+  return (
+    <div ref={dialogRef} className="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="readmit-title">
+      <form onSubmit={submit} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
+        <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 bg-emerald-500/20 text-emerald-300 rounded-lg"><RotateCcw className="w-5 h-5" /></div>
+            <h2 id="readmit-title" className="text-base font-bold">{excluded ? 'إعادة قبول عطاء' : 'سند إعادة قبول'} ({bidder.name})</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label="إغلاق" className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="p-4 space-y-3 text-sm">
+          <p className="text-xs font-semibold text-slate-600">تُحفظ في سجل التتبع ولا تُطبع في المحضر. الحقول اختيارية.</p>
+          <div>
+            <label htmlFor="readmit-letter-no" className={label}>رقم كتاب الجهة الفنية</label>
+            <input id="readmit-letter-no" ref={firstRef} type="text" value={letterNo} onChange={(e) => setLetterNo(e.target.value)} className={field} />
+          </div>
+          <div>
+            <label htmlFor="readmit-letter-date" className={label}>تاريخ الكتاب</label>
+            <input id="readmit-letter-date" type="date" value={letterDate} onChange={(e) => setLetterDate(e.target.value)} className={field} />
+          </div>
+          <div>
+            <label htmlFor="readmit-note" className={label}>سبب إعادة القبول</label>
+            <textarea id="readmit-note" rows={3} value={note} placeholder="مثال: تبيّنت مطابقة العرض الفني بعد إنضاجه" onChange={(e) => setNote(e.target.value)} className={field} />
+          </div>
+        </div>
+        <div className="p-4 border-t border-slate-200 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer">إلغاء</button>
+          <button type="submit" className="px-4 py-2 text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg cursor-pointer">{excluded ? 'إعادة القبول' : 'حفظ'}</button>
+        </div>
+      </form>
+    </div>
+  );
+};

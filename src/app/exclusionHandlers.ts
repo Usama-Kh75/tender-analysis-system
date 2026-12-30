@@ -1,6 +1,7 @@
 import { addAuditLog } from '../utils/storageService';
 import { formatSheetDate } from '../utils/orderStatus';
-import { cleanExclusionReasons, cleanTechnicalOpinion, reasonLabel } from '../utils/exclusionReasons';
+import { cleanExclusionReasons, cleanTechnicalOpinion, exclusionLabels, reasonLabel } from '../utils/exclusionReasons';
+import { cleanReadmission, readmissionLine, type ReadmissionInput } from '../utils/readmission';
 import type { ExclusionReason, TechnicalOpinion, TenderProject } from '../types/tender';
 
 // وصف مصدر الرأي الفني في سجل التدقيق
@@ -51,5 +52,37 @@ export function createExclusionHandlers(project: TenderProject, saveProject: (p:
     }));
   };
 
-  return { handleSaveExclusionReasons };
+  // الحالة والسند في حفظ واحد وقيد واحد (استدعاءان في الحدث نفسه يمحو أحدهما الآخر). العطاء غير المستبعد تبقى حالته
+  const handleReadmitBidder = (bidderId: string, status: 'pending' | 'qualified', input: ReadmissionInput): void => {
+    const bidder = project.bidders.find(b => b.id === bidderId);
+    if (!bidder) return;
+    const returning = bidder.status === 'disqualified';
+    const next = cleanReadmission({ ...input, recordedAt: new Date().toISOString() });
+    const prev = cleanReadmission(bidder.readmission);
+    if (!returning && (next && readmissionLine(next)) === (prev && readmissionLine(prev))) return;
+
+    const labels = exclusionLabels(bidder);
+    const basis = next ? readmissionLine(next) : 'بلا سند مسجَّل';
+    const details = returning
+      ? `أُعيد قبول عطاء (${bidder.name}) بعد استبعاده${labels ? ` (${labels})` : ''} إلى (${status === 'qualified' ? 'مؤهل فنياً ومالياً' : 'قيد التدقيق'}) — ${basis}`
+      : `عطاء (${bidder.name}): ${basis}${prev ? ` — وكان: ${readmissionLine(prev)}` : ''}`;
+
+    const updated: TenderProject = {
+      ...project,
+      bidders: project.bidders.map(b => {
+        if (b.id !== bidderId) return b;
+        const { readmission: _old, ...rest } = b;
+        void _old;
+        return { ...rest, status: returning ? status : b.status, ...(next ? { readmission: next } : {}) };
+      }),
+      updatedAt: new Date().toISOString()
+    };
+    saveProject(addAuditLog(updated, returning ? 'إعادة قبول عطاء مستبعد' : 'تعديل سند إعادة القبول', details, {
+      bidderId,
+      oldValue: { status: bidder.status, readmission: prev },
+      newValue: { status: returning ? status : bidder.status, readmission: next }
+    }));
+  };
+
+  return { handleSaveExclusionReasons, handleReadmitBidder };
 }

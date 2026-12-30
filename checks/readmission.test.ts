@@ -1,0 +1,74 @@
+// إعادة قبول عطاء مستبعد (src/utils/readmission.ts): حفظ السند والحالة معاً، والسجل، والتنظيف عند التحميل
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createNewTenderProject } from '../src/utils/storageService';
+import { createExclusionHandlers } from '../src/app/exclusionHandlers';
+import { cleanReadmission, readmissionLine, sanitizeReadmission } from '../src/utils/readmission';
+import { isUntouchedBidder } from '../src/utils/placeholderBidder';
+import { bidderRecord } from '../src/utils/bidderRecord';
+import type { Bidder, TenderProject } from '../src/types/tender';
+
+const mkProject = (status: Bidder['status'], extra: Partial<Bidder> = {}): TenderProject => {
+  const base = createNewTenderProject({ title: 'ت', referenceNumber: '1', contractType: 'supply', budgetType: 'operating', bidderNames: ['شركة أ'] });
+  return { ...base, updatedAt: '2020-01-01T00:00:00.000Z', bidders: [{ ...base.bidders[0], status, ...extra }] };
+};
+const run = (p: TenderProject, status: 'pending' | 'qualified', input: Parameters<ReturnType<typeof createExclusionHandlers>['handleReadmitBidder']>[2]) => {
+  let saved: TenderProject | undefined;
+  createExclusionHandlers(p, x => { saved = x; }).handleReadmitBidder(p.bidders[0].id, status, input);
+  return saved;
+};
+
+test('إعادة القبول تغيّر الحالة وتحفظ السند وتبقي أسباب الاستبعاد وتكتب قيداً واحداً', () => {
+  const p = mkProject('disqualified', { exclusionReasons: [{ ground: 'technical' }] });
+  const saved = run(p, 'qualified', { letterNo: ' 77 ', letterDate: '2026-03-07', note: ' طابق بعد الإنضاج ' })!;
+  const b = saved.bidders[0];
+  assert.equal(b.status, 'qualified');
+  assert.deepEqual(b.exclusionReasons, [{ ground: 'technical' }]);
+  assert.equal(b.readmission?.letterNo, '77');
+  assert.equal(b.readmission?.note, 'طابق بعد الإنضاج');
+  assert.equal(readmissionLine(b.readmission!), 'كتاب (77) بتاريخ 07/03/2026 — طابق بعد الإنضاج');
+  assert.notEqual(saved.updatedAt, p.updatedAt);
+  assert.equal(saved.auditLogs.length, p.auditLogs.length + 1);
+  const log = saved.auditLogs[0].action === 'إعادة قبول عطاء مستبعد' ? saved.auditLogs[0] : saved.auditLogs.at(-1)!;
+  assert.equal(log.action, 'إعادة قبول عطاء مستبعد');
+  assert.equal(log.bidderId, b.id);
+  assert.ok(log.details.includes('عدم المطابقة الفنية') && log.details.includes('كتاب (77)'), log.details);
+  assert.ok(bidderRecord(saved, b.id)!.changes.some(c => c.log.action === 'إعادة قبول عطاء مستبعد'));
+});
+
+test('بلا سند: تتغير الحالة ولا يُحفظ سجل فارغ، ويُمحى سند سابق', () => {
+  const p = mkProject('disqualified', { readmission: { letterNo: '1', recordedAt: '2026-01-01' } });
+  const b = run(p, 'pending', {})!.bidders[0];
+  assert.equal(b.status, 'pending');
+  assert.equal(b.readmission, undefined);
+});
+
+test('تعديل السند لعطاء غير مستبعد لا يغيّر حالته', () => {
+  const p = mkProject('recommended', { readmission: { letterNo: '1', recordedAt: '2026-01-01' } });
+  const saved = run(p, 'qualified', { letterNo: '2' })!;
+  assert.equal(saved.bidders[0].status, 'recommended');
+  assert.equal(saved.bidders[0].readmission?.letterNo, '2');
+  assert.ok(saved.auditLogs.some(l => l.action === 'تعديل سند إعادة القبول'));
+});
+
+test('تعديل بلا تغيير لا يحفظ شيئاً', () => {
+  const p = mkProject('qualified', { readmission: { letterNo: '1', recordedAt: '2026-01-01' } });
+  assert.equal(run(p, 'qualified', { letterNo: '1' }), undefined);
+});
+
+test('التنظيف عند التحميل: تاريخ فاسد يُسقط، وسجل فارغ يُحذف، والسليم كما هو', () => {
+  assert.equal(cleanReadmission({ letterDate: 'x', recordedAt: '' }), undefined);
+  assert.equal(cleanReadmission(null), undefined);
+  assert.equal(cleanReadmission({ letterNo: 5, note: ' ' }), undefined);
+  const good = mkProject('qualified', { readmission: { letterNo: '1', recordedAt: '2026-01-01' } });
+  assert.equal(sanitizeReadmission(good), good);
+  const bad = mkProject('qualified', { readmission: { letterNo: '1', letterDate: 'x', recordedAt: '2026-01-01' } });
+  const fixed = sanitizeReadmission(bad);
+  assert.equal(fixed.bidders[0].readmission?.letterDate, undefined);
+  assert.equal(fixed.updatedAt, bad.updatedAt);
+});
+
+test('مجهز له سند إعادة قبول ليس فارغاً لم يُمسّ', () => {
+  const p = mkProject('pending', { readmission: { note: 'س', recordedAt: '2026-01-01' } });
+  assert.equal(isUntouchedBidder(p, p.bidders[0]), false);
+});
