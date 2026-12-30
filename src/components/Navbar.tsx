@@ -68,11 +68,11 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center justify-between h-20">
           
           {/* Right Side: Full Official Title with Author (Permanent & Sticky) */}
-          <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
             {/* py-1.5 لا p-2: سطر اسم اللجنة يضيف ارتفاعاً، والصندوق يبقى داخل الشريط (h-20) */}
-            <div className="flex items-center gap-3 bg-slate-900/90 border border-amber-500/30 py-1.5 pr-2 pl-3 sm:pr-3 sm:pl-4 rounded-2xl shadow-lg">
+            <div className="flex items-center gap-3 min-w-0 bg-slate-900/90 border border-amber-500/30 py-1.5 pr-2 pl-3 sm:pr-3 sm:pl-4 rounded-2xl shadow-lg">
 
-              <div className="flex flex-col">
+              <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="font-black text-xs sm:text-base tracking-wide text-amber-400">
                     <span className="hidden xl:inline">نظام تحليل العطاءات التجاري المتكامل</span>
@@ -94,7 +94,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 )}
 
                 <div className="flex items-center gap-2 text-[11px] font-medium mt-0.5 flex-wrap">
-                  <span className="text-emerald-400 font-bold flex items-center gap-1 bg-emerald-950/90 px-1.5 sm:px-2 py-0.5 rounded-md border border-emerald-500/40 text-[10px] sm:text-[11px] leading-tight sm:leading-normal max-w-[6.5rem] sm:max-w-none">
+                  <span className="text-emerald-400 font-bold flex items-center gap-1 bg-emerald-950/90 px-1.5 sm:px-2 py-0.5 rounded-md border border-emerald-500/40 text-[10px] sm:text-[11px] leading-tight sm:leading-normal max-w-[6.5rem] sm:max-w-none sm:whitespace-nowrap">
                     <UserCheck className="hidden sm:block w-3.5 h-3.5 shrink-0" />
                     إعداد المهندس أسامة خليل هاشم
                   </span>
@@ -105,7 +105,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* فعل الإنشاء: يُفصل عن أدوات الحفظ والاستعراض بجانب هوية النظام */}
           {/* رقم الإصدار تحت الزر (أسامة 2026-12-15، وهو اقتراحه للموضع)؛ يفتح «ما الجديد».
               تحت sm يبقى في التذييل لأن الشريط يضيق على الهاتف */}
-          <div className="flex flex-col items-center gap-1">
+          <div className="flex flex-col items-center gap-1 shrink-0">
             <button
               onClick={onNewProject}
               className="flex items-center gap-1.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-100 border border-amber-500/60 text-xs sm:text-sm font-bold px-1.5 max-[360px]:px-1 sm:px-3 py-2 rounded-xl transition cursor-pointer"
@@ -131,7 +131,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {orderNumber && (
             <span
               title={tenderTitle ? `رقم الطلبية: ${orderNumber} — ${tenderTitle}` : `رقم الطلبية: ${orderNumber}`}
-              className="hidden md:inline-block max-w-[14rem] truncate whitespace-nowrap bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black px-3 py-1 rounded-full font-mono"
+              className="hidden md:inline-block min-w-[5rem] max-w-[14rem] truncate whitespace-nowrap bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black px-3 py-1 rounded-full font-mono"
             >
               <span className="sr-only">رقم الطلبية: </span>
               {/* بلا bdi: يُعرض باتجاه الصفحة كما في بطاقة المناقصة، فلا يختلف ترتيب أجزائه بين الموضعين */}
@@ -214,7 +214,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               items={[
                 ...(undoLabel ? [{ label: `تراجع عن: ${undoLabel}`, icon: <Undo2 className="w-3.5 h-3.5 shrink-0" />, onClick: onUndo }] : []),
                 { label: 'كشف الموقف', icon: <ClipboardList className="w-3.5 h-3.5" />, onClick: onOpenStatusSheet, className: 'sm:hidden', title: 'كشف رسمي بموقف كل طلبية: أين هي الآن ومنذ متى وبأي مذكرة' },
-                { label: 'مساعدة', icon: <HelpCircle className="w-3.5 h-3.5" />, onClick: onOpenHelp, className: 'lg:hidden' },
+                { label: 'مساعدة', icon: <HelpCircle className="w-3.5 h-3.5" />, onClick: onOpenHelp, className: 'lg:hidden', title: 'كيف يعمل النظام' },
                 { label: 'سجل التتبع', icon: <History className="w-3.5 h-3.5" />, onClick: onOpenAuditTrail },
                 ...(canInstall ? [{ label: 'تثبيت النظام', icon: <MonitorDown className="w-3.5 h-3.5" />, onClick: () => { void installApp(); }, title: 'تثبيت النظام كتطبيق على الحاسوب — يعمل بنافذته الخاصة وبلا إنترنت' }] : [])
               ]}

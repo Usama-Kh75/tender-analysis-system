@@ -81,12 +81,12 @@ export const ExclusionReasonsModal: React.FC<ExclusionReasonsModalProps> = ({ pr
       role="dialog" aria-modal="true" aria-labelledby="exclusion-reasons-title"
     >
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-rose-500/20 text-rose-300 rounded-lg"><Gavel className="w-5 h-5" /></div>
-            <h2 id="exclusion-reasons-title" className="text-base sm:text-lg font-bold">أسباب استبعاد عطاء ({bidder.name})</h2>
+        <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="shrink-0 p-2 bg-rose-500/20 text-rose-300 rounded-lg"><Gavel className="w-5 h-5" /></div>
+            <h2 id="exclusion-reasons-title" className="min-w-0 wrap-break-word text-base sm:text-lg font-bold">أسباب استبعاد عطاء (<bdi>{bidder.name}</bdi>)</h2>
           </div>
-          <button ref={closeRef} type="button" onClick={requestClose} aria-label="إغلاق" className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+          <button ref={closeRef} type="button" onClick={requestClose} aria-label="إغلاق" className="shrink-0 p-1.5 max-sm:min-w-10 max-sm:min-h-10 flex items-center justify-center text-slate-400 hover:text-white rounded-lg cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -238,7 +238,7 @@ export const ExclusionReasonsModal: React.FC<ExclusionReasonsModalProps> = ({ pr
               <p className="text-xs text-slate-500">لا أسباب: يُطبع «مستبعد بقرار اللجنة» وحده.</p>
             ) : (
               <>
-                <p className="text-xs font-bold">استُبعد عطاء ({bidder.name}) {preview.length > 1 ? 'للأسباب الآتية' : 'للسبب الآتي'}:</p>
+                <p className="text-xs font-bold wrap-break-word">استُبعد عطاء (<bdi>{bidder.name}</bdi>) {preview.length > 1 ? 'للأسباب الآتية' : 'للسبب الآتي'}:</p>
                 <ol className="list-decimal pr-6 text-xs leading-relaxed space-y-1 mt-1">
                   {preview.map((r, i) => <li key={i}>{reasonLine(r, previewProject)}</li>)}
                 </ol>

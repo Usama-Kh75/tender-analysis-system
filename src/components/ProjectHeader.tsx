@@ -43,7 +43,12 @@ const tabLabel = (id: MainTab): string => TABS.find(t => t.id === id)!.label;
 const withIsolatedNames = (text: string): React.ReactNode =>
   text.split(/«([^»]*)»/).map((part, i) => (i % 2 ? <React.Fragment key={i}>«<bdi>{part}</bdi>»</React.Fragment> : part));
 
-const StageLockPanel: React.FC<{ id: string; notice: StageLockNotice; gaps: StageGap[]; onGo: (a: NextStepAction) => void; onClose: () => void }> = ({ id, notice, gaps, onGo, onClose }) => {
+/** عنوان لوحة النواقص، ظاهراً ومعلَناً */
+const lockTitle = (notice: StageLockNotice): string => notice.returnedTo
+  ? `عادت المناقصة إلى مرحلة «${tabLabel(notice.returnedTo)}»، فأُقفل «${tabLabel(notice.tab)}» حتى يكتمل:`
+  : `تبويب «${tabLabel(notice.tab)}» يُفتح بعد إكمال ما يأتي:`;
+
+const StageLockPanel: React.FC<{ id: string; listId: string; notice: StageLockNotice; gaps: StageGap[]; onGo: (a: NextStepAction) => void; onClose: () => void }> = ({ id, listId, notice, gaps, onGo, onClose }) => {
   const panelRef = useRef<HTMLDivElement>(null);
   // رجوع المرحلة قد يزيل العنصر المركَّز: اللوحة تأخذ التركيز حين يضيع وحده ولا نافذة مفتوحة
   useEffect(() => {
@@ -52,17 +57,13 @@ const StageLockPanel: React.FC<{ id: string; notice: StageLockNotice; gaps: Stag
   return (
   <div ref={panelRef} tabIndex={-1} role="group" aria-labelledby={id} className="no-print print:hidden mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
     <div className="flex items-start justify-between gap-2">
-      {/* الإعلان على سطر العنوان وحده لا على اللوحة بأزرارها */}
-      <p id={id} role="status" className="font-black leading-relaxed">
-        {notice.returnedTo
-          ? `عادت المناقصة إلى مرحلة «${tabLabel(notice.returnedTo)}»، فأُقفل «${tabLabel(notice.tab)}» حتى يكتمل:`
-          : `تبويب «${tabLabel(notice.tab)}» يُفتح بعد إكمال ما يأتي:`}
-      </p>
+      {/* الإعلان من المنطقة الثابتة في الرأس، فلا role=status هنا كي لا يُعلن مرتين */}
+      <p id={id} className="font-black leading-relaxed">{lockTitle(notice)}</p>
       <button type="button" onClick={onClose} aria-label="إغلاق قائمة النواقص" className="shrink-0 w-10 h-10 -m-2 flex items-center justify-center rounded-lg hover:bg-amber-100 cursor-pointer">
         <X className="w-4 h-4" />
       </button>
     </div>
-    <ul className="mt-1 space-y-1.5">
+    <ul id={listId} className="mt-1 space-y-1.5">
       {gaps.map(g => (
         <li key={`${g.text}:${g.action?.bidderId ?? ''}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <span className="font-bold min-w-0 grow basis-52 leading-relaxed">{withIsolatedNames(g.text)}</span>
@@ -180,6 +181,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
   const lockGate = lockNotice ? stageGate(currentProject, lockNotice.tab) : null;
   const shownLock = lockNotice && lockGate && !lockGate.open ? lockNotice : null;
   const lockPanelId = useId();
+  const lockListId = useId();
   const lag = statusLag(currentProject);
   const validity = validityAlert(currentProject, localDate());
   const missing = validity ? 0 : validityMissing(currentProject);
@@ -261,10 +263,9 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
       {/* نفاذية العطاءات: تنبيه عرض فقط، لا يُطبع ولا يدخل المحضر */}
       {validity && (
         <div
-          role="status"
-          className={`no-print print:hidden mt-2 rounded-xl border px-3 py-1.5 text-xs font-bold ${validity.level === 'warn' ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}
+          className={`no-print print:hidden wrap-break-word mt-2 rounded-xl border px-3 py-1.5 text-xs font-bold ${validity.level === 'warn' ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`}
         >
-          <span aria-hidden="true">⏳ </span>{validity.text}{' '}
+          <span aria-hidden="true">⏳ </span><span role="status">{validity.text}</span>{' '}
           <button
             type="button"
             aria-expanded={legalOpen}
@@ -323,7 +324,7 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
               aria-selected={on}
               aria-disabled={locked || undefined}
               tabIndex={(shownLock ? id === shownLock.tab : on) ? 0 : -1}
-              aria-describedby={shownLock?.tab === id ? lockPanelId : undefined}
+              aria-describedby={shownLock?.tab === id ? lockListId : undefined}
               onClick={() => onSelectTab(id)}
               className={`@container relative overflow-hidden rounded-xl px-2 sm:px-3 pt-2.5 pb-1 min-w-0 text-start transition cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
                 on ? 'bg-white border border-transparent ring-2 ring-blue-600 shadow-md' : 'bg-slate-50 border border-slate-200 hover:bg-white hover:border-slate-300'
@@ -349,9 +350,13 @@ export const ProjectHeader: React.FC<ProjectHeaderProps> = ({
         })}
       </div>
 
+      {/* موجودة دائماً ويتغير نصها: منطقة تُركَّب مع نصها دفعة واحدة قد لا يعلنها قارئ الشاشة */}
+      <div role="status" className="sr-only no-print">{shownLock ? lockTitle(shownLock) : ''}</div>
+
       {shownLock && lockGate && (
         <StageLockPanel
           id={lockPanelId}
+          listId={lockListId}
           notice={shownLock}
           gaps={lockGate.gaps}
           onGo={onGo}

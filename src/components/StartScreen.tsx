@@ -66,7 +66,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({ recoveryNotice, onCrea
             </button>
           </div>
         )}
-        <button type="button" onClick={onOpenHelp} className="text-sm font-bold text-blue-700 hover:underline cursor-pointer rounded">
+        <button type="button" onClick={onOpenHelp} className="inline-flex items-center justify-center max-sm:min-w-10 max-sm:min-h-10 text-sm font-bold text-blue-700 hover:underline cursor-pointer rounded">
           مساعدة
         </button>
       </div>

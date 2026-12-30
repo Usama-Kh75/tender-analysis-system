@@ -56,7 +56,7 @@ export const ReadmitModal: React.FC<ReadmitModalProps> = ({ bidder, status, onSa
             <div className="shrink-0 p-2 bg-emerald-500/20 text-emerald-300 rounded-lg"><RotateCcw className="w-5 h-5" /></div>
             <h2 id="readmit-title" className="min-w-0 wrap-break-word text-base font-bold">{excluded ? 'إلغاء استبعاد عطاء' : 'سند الإلغاء'} (<bdi>{bidder.name}</bdi>)</h2>
           </div>
-          <button type="button" onClick={requestClose} aria-label="إغلاق" className="shrink-0 p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+          <button type="button" onClick={requestClose} aria-label="إغلاق" className="shrink-0 p-1.5 max-sm:min-w-10 max-sm:min-h-10 flex items-center justify-center text-slate-400 hover:text-white rounded-lg cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>

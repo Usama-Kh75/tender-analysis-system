@@ -128,8 +128,8 @@ export const StudyView: React.FC<StudyViewProps> = ({
       <div className="space-y-6 mb-8">
         <section aria-labelledby="no-bids-study-heading" className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="p-5 bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 flex items-start gap-3">
-            <div className="p-2 bg-emerald-600 text-white rounded-xl shadow-xs"><Award className="w-6 h-6" /></div>
-            <div>
+            <div className="shrink-0 p-2 bg-emerald-600 text-white rounded-xl shadow-xs"><Award className="w-6 h-6" /></div>
+            <div className="min-w-0 wrap-break-word">
               <h2 id="no-bids-study-heading" className="text-xs font-bold text-emerald-900">التوصية التجارية للجنة التحليل:</h2>
               <div className="text-sm font-black text-slate-900 mt-0.5 leading-relaxed">
                 {single ? 'ورد عطاء واحد في الإعلان الأول' : 'لم ترد عطاءات'} — {isThirdOrLaterAnnouncement(project)
@@ -557,11 +557,11 @@ export const StudyView: React.FC<StudyViewProps> = ({
 
         {/* Recommendation Statement */}
         <div className="p-5 bg-gradient-to-r from-emerald-50 via-teal-50 to-blue-50 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="p-2 bg-emerald-600 text-white rounded-xl shadow-xs">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="shrink-0 p-2 bg-emerald-600 text-white rounded-xl shadow-xs">
               <Award className="w-6 h-6" />
             </div>
-            <div>
+            <div className="min-w-0 wrap-break-word">
               <div className="text-xs font-bold text-emerald-900">
                 التوصية التجارية للجنة التحليل:
               </div>
