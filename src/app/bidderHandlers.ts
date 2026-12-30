@@ -344,18 +344,23 @@ ${exclusionLock}`);
     saveProject(updatedProj);
   };
 
-  // بيانات عطاء: الجنسية ومدة التنفيذ (تُذكران في التوصية)، ونفاذيته (المادة 13/أولاً، عرض فقط)، بقيد واحد في السجل
-  const handleSaveBidValidity = (bidderId: string, v: { validityDays?: number; validityExtendedTo?: string; nationality?: string; executionDays?: number }) => {
+  // بيانات عطاء: الجنسية والمدير المفوض ومدة التنفيذ وتفاصيل أخرى (تُذكر في التوصية)، ونفاذيته (المادة 13/أولاً، عرض فقط)، بقيد واحد في السجل
+  const handleSaveBidValidity = (bidderId: string, v: { validityDays?: number; validityExtendedTo?: string; nationality?: string; executionDays?: number; authorizedManager?: string; offerDetails?: string }) => {
     const target = currentProject.bidders.find(b => b.id === bidderId);
     if (!target) return;
     const nationality = v.nationality?.trim() || undefined;
+    const authorizedManager = v.authorizedManager?.trim() || undefined;
+    const offerDetails = v.offerDetails?.trim() || undefined;
     const validityChanged = target.validityDays !== v.validityDays || target.validityExtendedTo !== v.validityExtendedTo;
-    const dataChanged = target.nationality !== nationality || target.executionDays !== v.executionDays;
+    const dataChanged = target.nationality !== nationality || target.executionDays !== v.executionDays
+      || target.authorizedManager !== authorizedManager || target.offerDetails !== offerDetails;
     if (!validityChanged && !dataChanged) return;
     const show = (d?: number, e?: string) => `${d ? `${d} يوماً` : 'بلا مدة'}${e ? `، ممدَّدة لغاية ${formatSheetDate(e)}` : ''}`;
-    const next: Bidder = { ...target, validityDays: v.validityDays, validityExtendedTo: v.validityExtendedTo, nationality, executionDays: v.executionDays };
+    const next: Bidder = { ...target, validityDays: v.validityDays, validityExtendedTo: v.validityExtendedTo, nationality, executionDays: v.executionDays, authorizedManager, offerDetails };
     if (nationality === undefined) delete next.nationality;
     if (v.executionDays === undefined) delete next.executionDays;
+    if (authorizedManager === undefined) delete next.authorizedManager;
+    if (offerDetails === undefined) delete next.offerDetails;
     let updatedProj: TenderProject = {
       ...currentProject,
       bidders: currentProject.bidders.map(b => b.id === bidderId ? next : b),
@@ -366,6 +371,8 @@ ${exclusionLock}`);
     const changes = [
       target.nationality !== nationality && `الجنسية: ${target.nationality ?? 'غير محددة'} ← ${nationality ?? 'غير محددة'}`,
       target.executionDays !== v.executionDays && `مدة ${executionWord(currentProject.contractType)}: ${days(target.executionDays)} ← ${days(v.executionDays)}`,
+      target.authorizedManager !== authorizedManager && `المدير المفوض: ${target.authorizedManager ?? 'غير محدد'} ← ${authorizedManager ?? 'غير محدد'}`,
+      target.offerDetails !== offerDetails && `تفاصيل العطاء: ${target.offerDetails ?? 'لا شيء'} ← ${offerDetails ?? 'لا شيء'}`,
       validityChanged && `النفاذية: ${validity}`
     ].filter(Boolean);
     updatedProj = dataChanged

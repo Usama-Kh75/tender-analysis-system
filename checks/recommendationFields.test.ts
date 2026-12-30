@@ -69,8 +69,8 @@ test('تمييز الأيام', () => {
 
 test('الناقص من بيانات الموصى به', () => {
   const p = mk([mkBidder('A', 'أ', 950), mkBidder('B', 'ب', 1100)]);
-  assert.deepEqual(recommendationPieces(p, p.bidders[0]).missingBidData, ['الجنسية', 'مدة التنفيذ']);
-  const s = mk([mkBidder('A', 'أ', 950, { nationality: 'عراقية' })], { contractType: 'supply' });
+  assert.deepEqual(recommendationPieces(p, p.bidders[0]).missingBidData, ['الجنسية', 'المدير المفوض', 'مدة التنفيذ']);
+  const s = mk([mkBidder('A', 'أ', 950, { nationality: 'عراقية', authorizedManager: 'فلان' })], { contractType: 'supply' });
   assert.deepEqual(recommendationPieces(s, s.bidders[0]).missingBidData, ['مدة التجهيز']);
   const tie = mk([mkBidder('A', 'أ', 1000), mkBidder('B', 'ب', 1005)]);
   assert.deepEqual(recommendationPieces(tie, tie.bidders[0]).missingBidData, []);
@@ -216,4 +216,22 @@ test('ترتيب جدول «أولاً»: بالمبلغ، والمستبعد آ
   assert.deepEqual(p.bidders.map(b => b.id), ['X', 'C', 'D', 'A']);
   const noEstimate = { ...p, bidders: p.bidders.map(b => ({ ...b, totals: { ...b.totals, totalEstimatedAmount: 0, totalDeviationPercent: 0 } })) };
   assert.deepEqual(evaluateBids(noEstimate).map(b => b.id), ['X', 'A', 'C', 'D']);
+});
+
+test('المدير المفوض وتفاصيل العطاء: في نص الإحالة إن أُدخلا، وحفظهما وتنظيفهما', () => {
+  const p = mk([mkBidder('A', 'أ', 950), mkBidder('B', 'ب', 1100)]);
+  const saved = run(p, h => h.handleSaveBidValidity('A', { authorizedManager: ' فلان ', offerDetails: 'المنشأ: محلي\nالضمان: سنة' }));
+  assert.equal(saved.bidders[0].authorizedManager, 'فلان');
+  assert.equal(newLogs(p, saved).length, 1);
+  assert.match(newLogs(p, saved)[0].details, /المدير المفوض: غير محدد ← فلان/);
+  const t = textOf(saved);
+  assert.ok(t.includes('(أ)، مديره المفوض (فلان)، بمبلغ إجمالي قدره'), t);
+  assert.ok(t.includes('\nتفاصيل العطاء: المنشأ: محلي؛ الضمان: سنة'), t);
+  const both = textOf(mk([mkBidder('A', 'أ', 950, { nationality: 'عراقية', authorizedManager: 'فلان' })]));
+  assert.ok(both.includes('، جنسيته (عراقية)، مديره المفوض (فلان)، بمبلغ'), both);
+  assert.ok(!both.includes('تفاصيل العطاء'));
+  assert.equal(isUntouchedBidder(p, { ...mkBidder('e', 'ف', 0), offerDetails: 'س' }), false);
+  const clean = sanitizeBidData(mk([mkBidder('A', 'أ', 950, { authorizedManager: ' ', offerDetails: ' س ' })]));
+  assert.equal(clean.bidders[0].authorizedManager, undefined);
+  assert.equal(clean.bidders[0].offerDetails, 'س');
 });

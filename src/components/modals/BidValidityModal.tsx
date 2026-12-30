@@ -10,18 +10,20 @@ import { useDialogFocus } from '../../app/useDialogFocus';
 interface BidValidityModalProps {
   project: TenderProject;
   bidder: Bidder;
-  onSave: (bidderId: string, v: { validityDays?: number; validityExtendedTo?: string; nationality?: string; executionDays?: number }) => void;
+  onSave: (bidderId: string, v: { validityDays?: number; validityExtendedTo?: string; nationality?: string; executionDays?: number; authorizedManager?: string; offerDetails?: string }) => void;
   onClose: () => void;
   /** إدخال لم يُحفظ بعد: يمنع «حفظ والتحديث» (blockingWork في App) */
   onDirtyChange: (dirty: boolean) => void;
 }
 
-// بيانات عطاء واحد: الجنسية ومدة التنفيذ (تُذكران في التوصية)، ونفاذيته (المادة 13/أولاً): المدة من تاريخ غلق المناقصة والتمديد، عرض وتنبيه فقط.
+// بيانات عطاء واحد: الجنسية والمدير المفوض ومدة التنفيذ وتفاصيل أخرى (تُذكر في التوصية)، ونفاذيته (المادة 13/أولاً): المدة من تاريخ غلق المناقصة والتمديد، عرض وتنبيه فقط.
 export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bidder, onSave, onClose, onDirtyChange }) => {
   const [days, setDays] = useState(bidder.validityDays ? String(bidder.validityDays) : '');
   const [extended, setExtended] = useState(bidder.validityExtendedTo ?? '');
   const [nationality, setNationality] = useState(bidder.nationality ?? '');
   const [execution, setExecution] = useState(bidder.executionDays ? String(bidder.executionDays) : '');
+  const [manager, setManager] = useState(bidder.authorizedManager ?? '');
+  const [details, setDetails] = useState(bidder.offerDetails ?? '');
   const nationalityRef = useRef<HTMLInputElement>(null);
   const executionLabel = `مدة ال${executionWord(project.contractType)} (يوماً)`;
 
@@ -35,6 +37,7 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
   const daysError = daysNum !== undefined && (!/^\d+$/.test(daysText) || !isValidityDays(daysNum))
     ? `أدخل عدداً صحيحاً موجباً من الأيام لا يزيد على ${MAX_VALIDITY_DAYS}` : null;
   const dirty = daysText !== (bidder.validityDays ? String(bidder.validityDays) : '') || extended !== (bidder.validityExtendedTo ?? '')
+    || manager.trim() !== (bidder.authorizedManager ?? '') || details.trim() !== (bidder.offerDetails ?? '')
     || nationality.trim() !== (bidder.nationality ?? '') || executionText !== (bidder.executionDays ? String(bidder.executionDays) : '');
 
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
@@ -49,7 +52,7 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (daysError || executionError) return;
-    onSave(bidder.id, { validityDays: daysNum, validityExtendedTo: extended || undefined, nationality: nationality.trim() || undefined, executionDays: executionNum });
+    onSave(bidder.id, { validityDays: daysNum, validityExtendedTo: extended || undefined, nationality: nationality.trim() || undefined, executionDays: executionNum, authorizedManager: manager.trim() || undefined, offerDetails: details.trim() || undefined });
     onClose();
   };
 
@@ -66,7 +69,7 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
           </button>
         </div>
         <div className="p-4 space-y-3 text-sm">
-          <p className="text-xs font-semibold text-slate-600">الجنسية والمدة تُذكران في توصية المحضر (ضوابط رقم (4) أحد عشر/7)</p>
+          <p className="text-xs font-semibold text-slate-600">الجنسية والمدة تُذكران في توصية المحضر (ضوابط رقم (4) أحد عشر/7)، ومعهما المدير المفوض وتفاصيل العطاء إن كُتبا</p>
           <div>
             <label htmlFor="bid-nationality" className="block text-xs font-bold text-slate-700 mb-1">الجنسية</label>
             <input
@@ -76,6 +79,16 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
               placeholder="مثال: عراقية"
               value={nationality}
               onChange={(e) => setNationality(e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="bid-manager" className="block text-xs font-bold text-slate-700 mb-1">المدير المفوض</label>
+            <input
+              id="bid-manager"
+              type="text"
+              value={manager}
+              onChange={(e) => setManager(e.target.value)}
               className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
           </div>
@@ -92,6 +105,17 @@ export const BidValidityModal: React.FC<BidValidityModalProps> = ({ project, bid
               className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
             />
             {executionError && <p id="bid-execution-error" role="alert" className="text-xs font-bold text-rose-700 mt-1">{executionError}</p>}
+          </div>
+          <div>
+            <label htmlFor="bid-offer-details" className="block text-xs font-bold text-slate-700 mb-1">تفاصيل أخرى تُذكر في التوصية</label>
+            <textarea
+              id="bid-offer-details"
+              rows={3}
+              placeholder="المنشأ، الضمان، مكان التسليم…"
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+            />
           </div>
           <div>
             <label htmlFor="bid-validity-days" className="block text-xs font-bold text-slate-700 mb-1">مدة نفاذية العطاء (يوماً)</label>

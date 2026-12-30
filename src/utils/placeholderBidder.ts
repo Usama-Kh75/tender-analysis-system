@@ -20,6 +20,8 @@ export function isUntouchedBidder(project: TenderProject, bidder: Bidder): boole
     && bidder.validityDays === undefined
     && bidder.validityExtendedTo === undefined
     && !bidder.nationality?.trim()
+    && !bidder.authorizedManager?.trim()
+    && !bidder.offerDetails?.trim()
     && bidder.executionDays === undefined
     && !bidder.weightedOffer
     && !bidder.commercialRecord?.trim()

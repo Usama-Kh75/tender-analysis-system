@@ -96,6 +96,8 @@ export interface Bidder {
   // يُذكران في توصية المحضر (ضوابط رقم (4) أحد عشر/7)؛ لا يدخلان حساباً ولا ترتيباً
   nationality?: string;
   executionDays?: number;             // مدة التنفيذ أو التجهيز بالأيام
+  authorizedManager?: string;         // المدير المفوض
+  offerDetails?: string;              // تفاصيل أخرى تُذكر في التوصية (المنشأ، الضمان، مكان التسليم…)
   // طلبات توضيح ما أُبهم في العطاء (ضوابط رقم (4) ثامناً، utils/clarifications.ts): سجل وعرض على الشاشة فقط
   clarifications?: Clarification[];
   // أسعار العروض السابقة قبل كل عرض مخفّض بعد التفاوض (utils/reducedOffer.ts)، الأقدم أولاً

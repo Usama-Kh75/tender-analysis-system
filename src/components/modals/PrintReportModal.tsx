@@ -654,7 +654,7 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
 
             {missingBidData.length > 0 && rec.primary && (
               <div className="no-print mt-2 p-2.5 bg-sky-50 border border-sky-300 rounded-lg text-sky-900 font-bold text-[11px]">
-                💡 لم تُدخل ({missingBidData.join(' و')}) للعطاء الموصى به ({rec.primary.name})، وتوجب ضوابط رقم (4) أحد عشر/7 ذكرها في التوصية: أدخلها من «بيانات العطاء» في تبويب «العطاءات والتدقيق». (هذه الملاحظة لا تظهر في الطباعة)
+                💡 لم تُدخل ({missingBidData.join(' و')}) للعطاء الموصى به ({rec.primary.name}){missingBidData.some(v => v !== 'المدير المفوض') && '، وتوجب ضوابط رقم (4) أحد عشر/7 ذكر الجنسية ومدة التنفيذ أو التجهيز في التوصية'}: أدخلها من «بيانات العطاء» في تبويب «العطاءات والتدقيق». (هذه الملاحظة لا تظهر في الطباعة)
               </div>
             )}
 

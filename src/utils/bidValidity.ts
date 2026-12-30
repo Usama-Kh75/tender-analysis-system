@@ -80,20 +80,25 @@ export function validityMissing(project: TenderProject): number {
   return candidates(project).filter(b => bidExpiry(project, b) === null).length;
 }
 
-/** تنظيف الجنسية ومدة التنفيذ عند التحميل: نص غير فارغ بعد القص، وعدد أيام صالح؛ بلا تغيير updatedAt ولا سجل */
+/** تنظيف بيانات العطاء (الجنسية ومدة التنفيذ والمدير المفوض والتفاصيل) عند التحميل: نص غير فارغ بعد القص، وعدد أيام صالح؛ بلا تغيير updatedAt ولا سجل */
 export function sanitizeBidData(project: TenderProject): TenderProject {
   if (!Array.isArray(project.bidders)) return project;
-  const nationalityOf = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
-  const bad = (b: Bidder) => (b.nationality !== undefined && nationalityOf(b.nationality) !== b.nationality)
+  const textOf = (val: unknown) => (typeof val === 'string' && val.trim() ? val.trim() : undefined);
+  const TEXT_FIELDS = ['nationality', 'authorizedManager', 'offerDetails'] as const;
+  const bad = (b: Bidder) => TEXT_FIELDS.some(f => b[f] !== undefined && textOf(b[f]) !== b[f])
     || (b.executionDays !== undefined && !isValidityDays(b.executionDays));
   if (!project.bidders.some(bad)) return project;
   return {
     ...project,
     bidders: project.bidders.map(b => {
       if (!bad(b)) return b;
-      const { nationality, executionDays, ...rest } = b;
-      const n = nationalityOf(nationality);
-      return { ...rest, ...(n ? { nationality: n } : {}), ...(isValidityDays(executionDays) ? { executionDays } : {}) };
+      const next: Bidder = { ...b };
+      for (const f of TEXT_FIELDS) {
+        const clean = textOf(b[f]);
+        if (clean) next[f] = clean; else delete next[f];
+      }
+      if (!isValidityDays(next.executionDays)) delete next.executionDays;
+      return next;
     })
   };
 }

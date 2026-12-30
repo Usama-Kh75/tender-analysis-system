@@ -70,7 +70,9 @@ function recommendationBlocks({ project, rec, subject, exclusion, pricingText, a
     return [para(
       'بعد التحليل التجاري والمالي للعطاءات والتدقيق الحسابي لجداول الكميات ومقارنتها بالكلفة التخمينية، واستناداً إلى المادة (13)/ثالثاً/أ، توصي لجنة التحليل',
       strong(` بإحالة المناقصة على العطاء المقدم من (${x.name})`),
-      x.nationality && `، جنسيته (${x.nationality})،`,
+      x.nationality && `، جنسيته (${x.nationality})`,
+      x.authorizedManager && `، مديره المفوض (${x.authorizedManager})`,
+      (x.nationality || x.authorizedManager) && '،',
       ' بمبلغ إجمالي قدره ', strong(`(${money(x)})`), ' ', { text: `(${words(x)})`, strong: true, underline: true },
       !!x.executionDays && `، ومدة ${executionWord(project.contractType)} قدرها (${x.executionDays}) ${daysWord(x.executionDays)}`,
       rec.chosenNotLowest
@@ -82,7 +84,8 @@ function recommendationBlocks({ project, rec, subject, exclusion, pricingText, a
       `، ومبلغه ضمن الحدود المقبولة للكلفة التخمينية بانحراف (${pct(x)})`,
       `، مع مراعاة نتائج التقييم الفني والقانوني${x.id === subject.id ? pricingText : ''}. وتُرفع هذه التوصية إلى الجهة المخولة بالمصادقة على الإحالة وفق المادة (13)/أولاً.`,
       approval?.kind === 'note' && ` ${approval.text}`
-    )];
+    ),
+    ...(x.offerDetails ? [para(`تفاصيل العطاء: ${x.offerDetails.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('؛ ')}`)] : [])];
   }
 
   if (rec.kind === 'tie') {
@@ -182,7 +185,7 @@ export function recommendationPieces(project: TenderProject, activeBidder: Bidde
   const justification = awardJustificationOf(project, rec);
   const candidates = awardCandidates(rec);
   const missingBidData = rec.kind === 'award' && rec.primary
-    ? [!rec.primary.nationality && 'الجنسية', !rec.primary.executionDays && `مدة ال${executionWord(project.contractType)}`].filter((v): v is string => !!v)
+    ? [!rec.primary.nationality && 'الجنسية', !rec.primary.authorizedManager && 'المدير المفوض', !rec.primary.executionDays && `مدة ال${executionWord(project.contractType)}`].filter((v): v is string => !!v)
     : [];
   // الفقرات المذكورة في قسم ثالثاً بترتيب ورودها، لتُطبع نصوصها الرسمية تحت التوصية
   const legalKeys = uniqueLegalKeys(
