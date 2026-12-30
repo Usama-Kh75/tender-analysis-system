@@ -250,7 +250,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
           >
             <h3 className="font-black text-sm sm:text-base">
               {tie.settled ? 'تساوت أسعار العطاءات، وسُجّل موقف المبادرات' : 'تساوت أسعار العطاءات: تُطلب المبادرات لحسم المنافسة'}
-              {' — '}<bdi className="font-mono">{amounts.join('، ')}</bdi>
+              {' — '}{amounts.map((a, i) => <React.Fragment key={a}>{i > 0 && '، '}<bdi className="font-mono">{a}</bdi></React.Fragment>)}
             </h3>
             <ul className="mt-1.5 space-y-0.5 text-xs sm:text-sm">
               {tie.bids.map(({ bidder, state }) => (
@@ -258,7 +258,9 @@ export const StudyView: React.FC<StudyViewProps> = ({
               ))}
             </ul>
             <div className="text-xs font-bold mt-1.5 leading-relaxed">
-              📌 الأسعار متساوية لأصغر فئة نقدية: تُخاطَب الشركات ({tie.bids.map(b => b.bidder.name).join('، ')}) لتقديم مبادراتها لغرض المفاضلة إن لم تقدّمها ابتداءً، وتصبح المبادرات جزءاً من العطاء، ويُستقطع مبلغ ما لا يُلتزم به عند التنفيذ حسب الأسعار السائدة ({reference.clause}).
+              {tie.settled
+                ? <>📌 سُجّل موقف المبادرات لكل عطاء متساوٍ. الخطوة التالية: المفاضلة بينها بمبادراتها، ثم «اختيار للترسية» في الجدول أدناه. وتصبح المبادرات جزءاً من العطاء، ويُستقطع مبلغ ما لا يُلتزم به عند التنفيذ حسب الأسعار السائدة ({reference.clause}).</>
+                : <>📌 الأسعار متساوية لأصغر فئة نقدية: تُخاطَب الشركات ({tie.bids.map((b, i) => <React.Fragment key={b.bidder.id}>{i > 0 && '، '}<bdi>{b.bidder.name}</bdi></React.Fragment>)}) لتقديم مبادراتها لغرض المفاضلة إن لم تقدّمها ابتداءً، وتصبح المبادرات جزءاً من العطاء، ويُستقطع مبلغ ما لا يُلتزم به عند التنفيذ حسب الأسعار السائدة ({reference.clause}).</>}
               {' '}{project.splitAllowed === true
                 ? 'وشروط المناقصة تجيز إرساءها على أكثر من متقدم: فإن تساوت الشروط أيضاً فللجنة أن توصي بإرسائها عليها مجزّأة (المادة 15/رابعاً/أ).'
                 : 'وإن نصّت شروط المناقصة على جواز إرسائها على أكثر من متقدم وتساوت الشروط أيضاً، فللجنة أن توصي بإرسائها عليها مجزّأة (المادة 15/رابعاً/أ).'}
@@ -266,7 +268,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
             </div>
             <button type="button" onClick={() => setPrefOpen(true)}
               className="mt-2 text-xs font-black px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 hover:bg-slate-100 cursor-pointer">
-              تسجيل المبادرات
+              {tie.settled ? 'تعديل المبادرات' : 'تسجيل المبادرات'}
             </button>
           </div>
         );
@@ -467,7 +469,8 @@ export const StudyView: React.FC<StudyViewProps> = ({
                       )}
                       {openClarificationsOf(bidder).length > 0 && (
                         <div className="no-print mt-1.5 text-[11px] font-bold text-amber-800">
-                          بانتظار توضيح فني: <bdi>{openClarificationsOf(bidder).map(c => c.subject).join('؛ ')}</bdi>
+                          بانتظار توضيح:{' '}
+                          {openClarificationsOf(bidder).map((c, i) => <React.Fragment key={c.id}>{i > 0 && '؛ '}<bdi>{c.subject}</bdi></React.Fragment>)}
                         </div>
                       )}
                     </td>
@@ -635,7 +638,7 @@ export const StudyView: React.FC<StudyViewProps> = ({
                         <bdi className="font-black text-slate-900">{b.name}</bdi>
                         {': '}
                         {!r ? <span className="font-bold text-amber-700">لم يُسجَّل بعد</span>
-                          : !r.hasInitiative ? <span className="text-slate-500">لم تقدّم مبادرات</span>
+                          : !r.hasInitiative ? <span className="text-slate-500">{r.requestedNoReply ? 'طُلبت منه المبادرات ولم يقدّم' : 'لم تقدّم مبادرات'}</span>
                           : <span className="text-slate-700">
                               {r.items.map(i => `${i.type}: ${i.description}${i.value !== undefined ? ` (${formatCurrency(i.value, project.currency)})` : ''}${i.completedOnRequest ? ' — بطلب من اللجنة' : ''}`).join('؛ ')}
                             </span>}

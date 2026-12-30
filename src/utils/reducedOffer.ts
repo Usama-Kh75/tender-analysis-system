@@ -114,7 +114,12 @@ export function reducedOfferReportLine(project: TenderProject, bidder: Bidder): 
   const date = formatSheetDate(last.letterDate);
   const letter = last.letterNo || date
     ? `، بموجب الكتاب${last.letterNo ? ` (${last.letterNo})` : ''}${date ? ` بتاريخ (${date})` : ''}` : '';
-  return `قدّم (${bidder.name}) بعد التفاوض عرضاً مخفّضاً بمبلغ (${money(bidder.totals.totalBidderAmount)}) بدلاً من مبلغ عرضه السابق (${money(last.total)})${letter}، ودقّقته لجنة التحليل (المادة (16)/ثانياً/ي).`;
+  const offered = money(bidder.totals.totalBidderAmount);
+  // ما لم ينخفض لا يُسمّى «مخفّضاً»
+  const change = reducedOfferSummary(bidder)?.notReduced
+    ? `عرضاً بمبلغ (${offered})، ولم ينخفض عن مبلغ عرضه السابق (${money(last.total)})`
+    : `عرضاً مخفّضاً بمبلغ (${offered}) بدلاً من مبلغ عرضه السابق (${money(last.total)})`;
+  return `قدّم (${bidder.name}) بعد التفاوض ${change}${letter}، ودقّقته لجنة التحليل (المادة (16)/ثانياً/ي).`;
 }
 
 const STATUSES: Bidder['status'][] = ['pending', 'qualified', 'disqualified', 'recommended', 'awarded'];

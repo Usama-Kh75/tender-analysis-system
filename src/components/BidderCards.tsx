@@ -191,7 +191,7 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
             className="shrink-0 px-3 py-1.5 text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-lg cursor-pointer transition"
             title="طلبات توضيح ما أُبهم في العطاء، ومنه العرض الفني (ضوابط رقم (4) ثامناً)"
           >
-            التوضيحات{openCount > 0 && ` (${openCount.toLocaleString('en-US')})`}
+            التوضيحات{openCount > 0 && <> ({openCount.toLocaleString('en-US')})<span className="sr-only"> بانتظار التوضيح</span></>}
           </button>
         )}
         {active && project.bidders.length > 1 && (
@@ -239,7 +239,7 @@ export const BidderCards: React.FC<BidderCardsProps> = ({ project, activeBidderI
             const rec = preferenceRecordOf(project, active.id);
             return rec && (
               <span className="text-xs font-bold text-slate-600">
-                {rec.hasInitiative ? `المبادرات: ${initiativesCountText(rec.items.length)}` : 'لم يقدّم مبادرات'}
+                {rec.hasInitiative ? `المبادرات: ${initiativesCountText(rec.items.length)}` : rec.requestedNoReply ? 'طُلبت منه المبادرات ولم يقدّم' : 'لم يقدّم مبادرات'}
               </span>
             );
           })()}

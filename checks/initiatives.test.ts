@@ -6,7 +6,7 @@ import { createNewTenderProject } from '../src/utils/storageService';
 import { awardBlockers } from '../src/utils/awardBlockers';
 import { equalTie } from '../src/utils/equalTie';
 import { stageStep } from '../src/utils/tenderPath';
-import { cleanPreferenceRecord, initiativeSourceDefault, initiativeState, sanitizePreferenceInitiatives } from '../src/utils/preferenceBasis';
+import { cleanPreferenceRecord, initiativeSourceDefault, initiativeState, newInitiativeSource, recordFromDraft, sanitizePreferenceInitiatives } from '../src/utils/preferenceBasis';
 import { createPreferenceHandlers } from '../src/app/preferenceHandlers';
 import type { Bidder, PreferenceItem, PreferenceRecord, TenderProject } from '../src/types/tender';
 
@@ -59,4 +59,21 @@ test('المتساوية: إشعار وخطوة وتنبيه حتى تُحسم؛
   const close = mkProject([mkBidder('a', 900), mkBidder('b', 905)]);
   assert.equal(equalTie(close), null);
   assert.deepEqual(awardBlockers(close, 'a').warnings, []);
+});
+
+test('من المسودة إلى السجل: المصدر، وما سُجّل يبقى، و«نعم» بلا مبادرة تُرفض، و«لا» بقائمة فارغة', () => {
+  const noRecord = rec('a');
+  assert.equal(newInitiativeSource(noRecord, true, true), 'bid');
+  assert.equal(newInitiativeSource(noRecord, false, false), 'bid');
+  assert.equal(newInitiativeSource(noRecord, false, true), 'request');
+  assert.equal(newInitiativeSource(undefined, false, true), '');
+
+  const draft = { type: 'أخرى', description: 'وصف', value: '', source: 'request' as const };
+  const d = (answer: 'yes' | 'no', items = [draft], requestedNoReply = false) => ({ answer, items, requestedNoReply });
+  assert.deepEqual(recordFromDraft('a', 'أ', d('yes'), false), { record: rec('a', { hasInitiative: true, items: [{ ...item, completedOnRequest: true }] }) });
+  assert.deepEqual(recordFromDraft('a', 'أ', d('no', [draft], true), false), { record: rec('a', { requestedNoReply: true }) });
+  assert.deepEqual(recordFromDraft('a', 'أ', d('yes', []), false), { error: 'اكتب مبادرة عطاء (أ) أو اختر «لا»' });
+  assert.deepEqual(recordFromDraft('a', 'أ', d('yes', [{ ...draft, description: ' ' }]), false), { error: 'اكتب مبادرة عطاء (أ) أو اختر «لا»' });
+  assert.ok('error' in recordFromDraft('a', 'أ', d('yes', [{ ...draft, source: '' as never }]), true)!);
+  assert.equal(recordFromDraft('a', 'أ', { answer: null, items: [], requestedNoReply: false }, false), null);
 });

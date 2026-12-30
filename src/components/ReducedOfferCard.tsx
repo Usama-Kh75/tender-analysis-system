@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import type { Bidder, TenderProject } from '../types/tender';
 import { reducedOfferTargets, type ReducedOfferLetter } from '../utils/reducedOffer';
 import { OfficialText } from './OfficialText';
@@ -21,7 +21,9 @@ export const ReducedOfferCard: React.FC<ReducedOfferCardProps> = ({ project, def
   const [letterNo, setLetterNo] = useState('');
   const [letterDate, setLetterDate] = useState('');
   const targets = reducedOfferTargets(project);
-  const bidder = targets.find(b => b.id === bidderId) ?? defaultBidder;
+  // من خرج من القائمة لا يُستبدل به غيره بصمت
+  const bidder = targets.find(b => b.id === bidderId);
+  const headingId = useId();
   const dirty = !!letterNo.trim() || !!letterDate;
 
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
@@ -29,21 +31,24 @@ export const ReducedOfferCard: React.FC<ReducedOfferCardProps> = ({ project, def
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!bidder) return;
     if (!window.confirm(`استلام العرض المخفّض من (${bidder.name})؟\nتُحفظ أسعاره السابقة وتُصفَّر خانات السعر لإدخال العرض الجديد، ويُعاد اختيار الترسية.`)) return;
     onReceive(bidder.id, { letterNo, letterDate: letterDate || undefined });
   };
 
   return (
-    <section className="no-print print:hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
-      <h3 className="text-sm sm:text-base font-black text-slate-800">عرض مخفّض بعد التفاوض</h3>
+    <section aria-labelledby={headingId} className="no-print print:hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
+      <h3 id={headingId} className="text-sm sm:text-base font-black text-slate-800">عرض مخفّض بعد التفاوض</h3>
       <div className="text-xs font-bold text-slate-600 leading-relaxed">
         التفاوض من عمل لجنة المراجعة، والمجهز هو من يقدّم العرض المخفّض. تدقّقه اللجنة كأنه أول تقديم.
         <OfficialText legalKey="art16_2_y" />
       </div>
+      <p className="text-xs font-semibold text-slate-600">عند الاستلام تُحفظ أسعاره الحالية وتُصفَّر خانات السعر لإدخال الجديد، ويُعاد اختيار الترسية.</p>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3 sm:items-end">
         <div>
           <label htmlFor="reduced-bidder" className={label}>المجهز</label>
-          <select id="reduced-bidder" value={bidder.id} onChange={(e) => setBidderId(e.target.value)} className={field}>
+          <select id="reduced-bidder" value={bidder?.id ?? ''} onChange={(e) => setBidderId(e.target.value)} className={field}>
+            {!bidder && <option value="" disabled>اختر…</option>}
             {targets.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </div>
@@ -52,11 +57,11 @@ export const ReducedOfferCard: React.FC<ReducedOfferCardProps> = ({ project, def
           <input id="reduced-letter-no" type="text" value={letterNo} onChange={(e) => setLetterNo(e.target.value)} className={field} />
         </div>
         <div>
-          <label htmlFor="reduced-letter-date" className={label}>تاريخه (اختياري)</label>
+          <label htmlFor="reduced-letter-date" className={label}>تاريخ الكتاب (اختياري)</label>
           <input id="reduced-letter-date" type="date" value={letterDate} onChange={(e) => setLetterDate(e.target.value)} className={field} />
         </div>
         <div className="sm:col-span-3">
-          <button type="submit" className="text-xs sm:text-sm font-bold px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white cursor-pointer transition">
+          <button type="submit" disabled={!bidder} className="disabled:opacity-50 text-xs sm:text-sm font-bold px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white cursor-pointer transition">
             استلام العرض المخفّض وإدخاله
           </button>
         </div>

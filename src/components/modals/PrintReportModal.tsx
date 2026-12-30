@@ -717,7 +717,6 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
             {/* أساس المفاضلة (ضوابط رقم (5)): يُطبع ما سجّلته اللجنة لكل عطاء متقارب، تلقائياً كقائمة النصوص الرسمية.
                 لا يرتّب النظام به ولا يحسب مبلغاً مقارناً */}
             {rec.kind !== 'no-estimate' && rec.closeBids.length > 1 && (project.preferenceInitiatives?.length ?? 0) > 0 && (() => {
-              const equalIds = new Set(equalPriceBids(rec.closeBids).map(b => b.id));
               const noRecord = rec.closeBids.filter(b => !preferenceRecordOf(project, b.id));
               const noValue = rec.closeBids.flatMap(b => (preferenceRecordOf(project, b.id)?.items ?? [])
                 .filter(i => i.value === undefined).map(i => `${i.type} لعطاء (${b.name})`));
@@ -738,10 +737,10 @@ export const PrintReportModal: React.FC<PrintReportModalProps> = ({
                                   {k > 0 && '؛ '}
                                   {i.type}: {i.description}
                                   {i.value !== undefined && ` — القيمة المالية: ${formatCurrency(i.value, project.currency)}`}
-                                  {i.completedOnRequest && equalIds.has(b.id) && ' (بطلب من اللجنة)'}
+                                  {i.completedOnRequest && ' (بطلب من اللجنة)'}
                                 </React.Fragment>
                               ))
-                              : 'لم يقدّم مبادرات'}
+                              : r.requestedNoReply ? 'طُلبت منه المبادرات ولم يقدّم' : 'لم يقدّم مبادرات'}
                           </li>
                         );
                       })}

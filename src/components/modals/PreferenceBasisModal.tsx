@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Scale, Plus, Trash2 } from 'lucide-react';
 import type { Bidder, PreferenceRecord, TenderProject } from '../../types/tender';
 import { preferenceInitiativeTypes, preferenceReference } from '../../utils/contractTypes';
-import { initiativeSourceDefault, parseInitiativeValue, preferenceRecordOf, type InitiativeSource } from '../../utils/preferenceBasis';
+import { initiativeSourceDefault, newInitiativeSource, preferenceRecordOf, recordFromDraft, type InitiativeDraft as Draft, type InitiativeDraftItem as DraftItem, type InitiativeSource } from '../../utils/preferenceBasis';
 import { LEGAL_TEXTS } from '../../utils/legalTexts';
 import { useDialogFocus } from '../../app/useDialogFocus';
 
@@ -20,9 +20,6 @@ interface Props {
   /** 'bid': مبادرات قدّمها المجهز مع عطائه (من تبويب العطاءات)؛ 'study': أساس المفاضلة في الدراسة (الافتراضي) */
   mode?: 'bid' | 'study';
 }
-
-interface DraftItem { type: string; description: string; value: string; source: InitiativeSource }
-interface Draft { answer: 'yes' | 'no' | null; items: DraftItem[]; requestedNoReply: boolean }
 
 const btn = 'text-xs font-black px-3 py-2 rounded-lg border cursor-pointer transition';
 const input = 'w-full border border-slate-300 rounded-lg p-2 text-sm bg-white';
@@ -50,7 +47,7 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
   const dirtyRef = useRef(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const equalIds = new Set(equalBids.map(b => b.id));
-  const newItem = (id: string): DraftItem => ({ type: types[0], description: '', value: '', source: initiativeSourceDefault(preferenceRecordOf(project, id)) });
+  const newItem = (id: string): DraftItem => ({ type: types[0], description: '', value: '', source: newInitiativeSource(preferenceRecordOf(project, id), bidMode, equalIds.has(id)) });
 
   const requestClose = useCallback(() => {
     if (dirtyRef.current && !window.confirm('في النافذة ما لم يُحفظ. أتغلقها دونه؟')) return;
@@ -70,29 +67,10 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
   const save = () => {
     const records: PreferenceRecord[] = [];
     for (const b of closeBids) {
-      const d = drafts[b.id];
-      if (d.answer === null) continue;
-      const items: PreferenceRecord['items'] = [];
-      if (d.answer === 'yes') {
-        for (const [idx, i] of d.items.entries()) {
-          const description = i.description.trim();
-          const rawValue = i.value.trim();
-          // صف بلا وصف ولا قيمة صف فارغ أُضيف خطأً فيُترك؛ ما فيه شيء يُستكمل ولا يُحذف بصمت (مراجعة Codex)
-          if (!description && !rawValue) continue;
-          if (!description) { setError(`اكتب وصف المبادرة (${idx + 1}) لعطاء (${b.name}) أو احذفها`); return; }
-          const value = parseInitiativeValue(rawValue);
-          if (value === null) { setError(`القيمة المالية للمبادرة (${idx + 1}) لعطاء (${b.name}) ليست رقماً صحيحاً`); return; }
-          if (!bidMode && equalIds.has(b.id) && !i.source) { setError(`اختر مصدر المبادرة (${idx + 1}) لعطاء (${b.name})`); return; }
-          items.push({
-            type: i.type.trim(), description,
-            ...(value !== undefined ? { value } : {}),
-            ...(i.source === 'request' && (bidMode || equalIds.has(b.id)) ? { completedOnRequest: true } : {})
-          });
-        }
-      }
-      // «طُلبت منه ولم يقدّم» يخص المتساوية؛ ويُحفظ كما سُجّل في نافذة المبادرات مع العطاء
-      const noReply = d.answer === 'no' && d.requestedNoReply && (bidMode || equalIds.has(b.id));
-      records.push({ bidderId: b.id, hasInitiative: d.answer === 'yes', items, ...(noReply ? { requestedNoReply: true as const } : {}) });
+      const result = recordFromDraft(b.id, b.name, drafts[b.id], !bidMode && equalIds.has(b.id));
+      if (!result) continue;
+      if ('error' in result) { setError(result.error); return; }
+      records.push(result.record);
     }
     const err = onSave(records);
     if (err) { setError(err); return; }
@@ -107,12 +85,12 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
     <div ref={dialogRef} className="fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 no-print"
       role="dialog" aria-modal="true" aria-labelledby="pref-basis-title">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-indigo-500/20 text-indigo-300 rounded-lg"><Scale className="w-5 h-5" /></div>
-            <h2 id="pref-basis-title" className="text-base sm:text-lg font-bold">{bidMode ? `المبادرات المقدَّمة مع العطاء (${pref.clause})` : `أساس المفاضلة (${pref.clause})`}</h2>
+        <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="shrink-0 p-2 bg-indigo-500/20 text-indigo-300 rounded-lg"><Scale className="w-5 h-5" /></div>
+            <h2 id="pref-basis-title" className="min-w-0 wrap-break-word text-base sm:text-lg font-bold">{bidMode ? `المبادرات المقدَّمة مع العطاء (${pref.clause})` : `أساس المفاضلة (${pref.clause})`}</h2>
           </div>
-          <button ref={closeRef} type="button" onClick={requestClose} aria-label="إغلاق" className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+          <button ref={closeRef} type="button" onClick={requestClose} aria-label="إغلاق" className="shrink-0 p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -145,7 +123,7 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
                     <input type="radio" name={`init-${b.id}`} checked={d.answer === 'no'}
-                      onChange={() => patch(b.id, x => ({ ...x, answer: 'no', items: [] }))} />
+                      onChange={() => patch(b.id, x => ({ ...x, answer: 'no' }))} />
                     لا
                   </label>
                 </div>
@@ -155,6 +133,10 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
                     <input type="checkbox" checked={d.requestedNoReply} onChange={e => patch(b.id, x => ({ ...x, requestedNoReply: e.target.checked }))} />
                     طُلبت منه المبادرات ولم يقدّم
                   </label>
+                )}
+
+                {bidMode && d.answer === 'no' && d.requestedNoReply && (
+                  <div className="mt-2 text-xs font-bold text-amber-900">طُلبت منه المبادرات ولم يقدّم</div>
                 )}
 
                 {d.answer === 'yes' && (
@@ -177,8 +159,8 @@ export const PreferenceBasisModal: React.FC<Props> = ({ project, closeBids, equa
                           <div className="sm:col-span-4 text-xs font-bold text-amber-900">بطلب من اللجنة</div>
                         )}
                         {!bidMode && equal && (
-                          <label className="sm:col-span-4 flex flex-wrap items-center gap-1.5 text-xs font-bold text-amber-900">
-                            مصدر المبادرة
+                          <label className={`sm:col-span-4 flex flex-wrap items-center gap-1.5 text-xs font-bold ${it.source ? 'text-slate-700' : 'text-amber-900'}`}>
+                            مصدر المبادرة (إلزامي)
                             <select aria-label={`مصدر المبادرة ${idx + 1} لعطاء ${b.name}`} value={it.source}
                               onChange={e => setItem(b.id, idx, { source: e.target.value as InitiativeSource })}
                               className="border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-900">

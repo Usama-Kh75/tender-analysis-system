@@ -176,3 +176,20 @@ test('التنظيف عند التحميل: السليم يبقى كما هو، 
   assert.equal(clean.updatedAt, stored.updatedAt);
   assert.equal(clean.auditLogs, stored.auditLogs);
 });
+
+test('ما لم ينخفض لا يُسمّى في المحضر «مخفّضاً»', () => {
+  const same = enter(run(proj(), 'receive'), [1200, 700, 0]);
+  assert.equal(reducedOfferReportLine(same, same.bidders[0]),
+    'قدّم (الشركة أ) بعد التفاوض عرضاً بمبلغ (1,900.00 IQD)، ولم ينخفض عن مبلغ عرضه السابق (1,800.00 IQD)، بموجب الكتاب (12) بتاريخ (07/03/2026)، ودقّقته لجنة التحليل (المادة (16)/ثانياً/ي).');
+});
+
+test('العودة بعد حذف فقرة: القيد يذكر المبلغ المستعاد والمحفوظ', () => {
+  const received = run(proj(), 'receive');
+  const cut = calculateBOQMetrics(received.bidders[0].items.slice(1), 20);
+  const back = run({ ...received, bidders: [{ ...received.bidders[0], items: cut.items, totals: cut.totals }, received.bidders[1]] }, 'restore');
+  const total = back.bidders[0].totals.totalBidderAmount;
+  const log = back.auditLogs[0];
+  assert.ok(total < 1800);
+  assert.ok(log.details.includes(total.toLocaleString('en-US')) && log.details.includes('1,800'), log.details);
+  assert.ok(String(log.newValue).includes(total.toLocaleString('en-US')) && String(log.newValue).includes('1,800'), String(log.newValue));
+});

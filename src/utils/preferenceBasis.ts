@@ -99,3 +99,45 @@ export function initiativeSourceDefault(previous: PreferenceRecord | undefined, 
   if (existing) return existing.completedOnRequest ? 'request' : 'bid';
   return previous && !previous.hasInitiative ? 'request' : '';
 }
+
+/** مصدر المبادرة الجديدة: مع العطاء في وضع الإدخال معه ولغير المتساوية (لا اختيار ظاهر لها)، وإلا فالافتراضي */
+export const newInitiativeSource = (previous: PreferenceRecord | undefined, bidMode: boolean, equal: boolean): InitiativeSource =>
+  bidMode || !equal ? 'bid' : initiativeSourceDefault(previous);
+
+export interface InitiativeDraftItem { type: string; description: string; value: string; source: InitiativeSource }
+export interface InitiativeDraft { answer: 'yes' | 'no' | null; items: InitiativeDraftItem[]; requestedNoReply: boolean }
+
+/**
+ * سجل العطاء من مسودة النافذة: null إن لم يُجَب، أو رسالة خطأ عربية. ما سُجّل من «بطلب من اللجنة» و«طُلبت منه ولم
+ * يقدّم» يبقى ولو لم يعد العطاء متساوياً؛ و«لا» تحفظ قائمة فارغة وإن بقيت المسودة
+ */
+export function recordFromDraft(
+  bidderId: string, name: string, d: InitiativeDraft, needsSource: boolean
+): { record: PreferenceRecord } | { error: string } | null {
+  if (d.answer === null) return null;
+  const items: PreferenceItem[] = [];
+  if (d.answer === 'yes') {
+    for (const [idx, i] of d.items.entries()) {
+      const description = i.description.trim();
+      const rawValue = i.value.trim();
+      // صف بلا وصف ولا قيمة صف فارغ أُضيف خطأً فيُترك؛ ما فيه شيء يُستكمل ولا يُحذف بصمت (مراجعة Codex)
+      if (!description && !rawValue) continue;
+      if (!description) return { error: `اكتب وصف المبادرة (${idx + 1}) لعطاء (${name}) أو احذفها` };
+      const value = parseInitiativeValue(rawValue);
+      if (value === null) return { error: `القيمة المالية للمبادرة (${idx + 1}) لعطاء (${name}) ليست رقماً صحيحاً` };
+      if (needsSource && !i.source) return { error: `اختر مصدر المبادرة (${idx + 1}) لعطاء (${name})` };
+      items.push({
+        type: i.type.trim(), description,
+        ...(value !== undefined ? { value } : {}),
+        ...(i.source === 'request' ? { completedOnRequest: true } : {})
+      });
+    }
+    if (!items.some(isCompleteItem)) return { error: `اكتب مبادرة عطاء (${name}) أو اختر «لا»` };
+  }
+  return {
+    record: {
+      bidderId, hasInitiative: d.answer === 'yes', items,
+      ...(d.answer === 'no' && d.requestedNoReply ? { requestedNoReply: true as const } : {})
+    }
+  };
+}

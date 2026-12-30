@@ -20,13 +20,13 @@ const run = (p: TenderProject, status: 'pending' | 'qualified', input: Parameter
 
 test('إلغاء الاستبعاد يغيّر الحالة وتحفظ السند وتبقي أسباب الاستبعاد وتكتب قيداً واحداً', () => {
   const p = mkProject('disqualified', { exclusionReasons: [{ ground: 'technical' }] });
-  const saved = run(p, 'qualified', { letterNo: ' 77 ', letterDate: '2026-03-07', note: ' طابق بعد الإنضاج ' })!;
+  const saved = run(p, 'qualified', { letterNo: ' 77 ', letterDate: '2026-03-07', note: ' سُجّل الاستبعاد خطأً ' })!;
   const b = saved.bidders[0];
   assert.equal(b.status, 'qualified');
   assert.deepEqual(b.exclusionReasons, [{ ground: 'technical' }]);
   assert.equal(b.readmission?.letterNo, '77');
-  assert.equal(b.readmission?.note, 'طابق بعد الإنضاج');
-  assert.equal(readmissionLine(b.readmission!), 'كتاب (77) بتاريخ 07/03/2026 — طابق بعد الإنضاج');
+  assert.equal(b.readmission?.note, 'سُجّل الاستبعاد خطأً');
+  assert.equal(readmissionLine(b.readmission!), 'كتاب (77) بتاريخ 07/03/2026 — سُجّل الاستبعاد خطأً');
   assert.notEqual(saved.updatedAt, p.updatedAt);
   assert.equal(saved.auditLogs.length, p.auditLogs.length + 1);
   const log = saved.auditLogs[0].action === 'إلغاء استبعاد عطاء' ? saved.auditLogs[0] : saved.auditLogs.at(-1)!;

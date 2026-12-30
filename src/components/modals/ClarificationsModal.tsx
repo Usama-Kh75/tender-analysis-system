@@ -27,8 +27,11 @@ export const ClarificationsModal: React.FC<ClarificationsModalProps> = ({ bidder
   const saved = cleanClarifications(bidder.clarifications);
   const [list, setList] = useState<Clarification[]>(() => saved.length ? saved : [newEntry()]);
   const [error, setError] = useState('');
-  // الفارغة التي لم يُكتب فيها شيء ليست إدخالاً ولا تمنع الحفظ
-  const filled = list.filter(c => c.subject.trim() || c.letterNo || c.letterDate || c.outcome || c.replyDate || c.replyNote);
+  // طلب نتيجته سلبية حُفظ للتو: يُشار إلى زر استبعاده حتى أول تعديل
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  // الفارغة الجديدة التي لم يُكتب فيها شيء ليست إدخالاً ولا تمنع الحفظ؛ أما المحفوظة فلا يسقطها مسح موضوعها
+  const filled = list.filter(c => saved.some(s => s.id === c.id)
+    || c.subject.trim() || c.letterNo?.trim() || c.letterDate?.trim() || c.outcome || c.replyDate?.trim() || c.replyNote?.trim());
   const dirty = JSON.stringify(cleanClarifications(filled)) !== JSON.stringify(saved) || filled.some(c => !c.subject.trim());
   const dirtyRef = useRef(dirty);
 
@@ -43,7 +46,16 @@ export const ClarificationsModal: React.FC<ClarificationsModalProps> = ({ bidder
   const closeRef = useRef<HTMLButtonElement>(null);
   useDialogFocus(dialogRef, { initialFocus: closeRef, onEscape: requestClose });
 
-  const patch = (id: string, change: Partial<Clarification>) => setList(l => l.map(c => c.id === id ? { ...c, ...change } : c));
+  // أي تعديل يُسقط رسالة الخطأ وسطر الحفظ
+  const edit = (fn: (l: Clarification[]) => Clarification[]) => { setError(''); setSavedNotice(null); setList(fn); };
+  const patch = (id: string, change: Partial<Clarification>) => edit(l => l.map(c => c.id === id ? { ...c, ...change } : c));
+
+  useEffect(() => {
+    if (!savedNotice) return;
+    const button = document.getElementById(`${savedNotice}-disqualify`);
+    button?.focus();
+    button?.scrollIntoView({ block: 'nearest' });
+  }, [savedNotice]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,8 +64,10 @@ export const ClarificationsModal: React.FC<ClarificationsModalProps> = ({ bidder
     setError('');
     // تبقى مفتوحة حين تُسجَّل نتيجة تجيز الاستبعاد، ليظهر زره
     const fresh = filled.some(c => negative(c) && saved.find(s => s.id === c.id)?.outcome !== c.outcome);
-    if (fresh && bidder.status !== 'disqualified') setList(cleanClarifications(filled));
-    else onClose();
+    if (fresh && bidder.status !== 'disqualified') {
+      setList(cleanClarifications(filled));
+      setSavedNotice(filled.find(c => negative(c) && saved.find(s => s.id === c.id)?.outcome !== c.outcome)!.id);
+    } else onClose();
   };
 
   return (
@@ -71,8 +85,8 @@ export const ClarificationsModal: React.FC<ClarificationsModalProps> = ({ bidder
         <div className="p-4 space-y-3 overflow-y-auto">
           <div className="text-xs font-semibold text-slate-600 leading-relaxed">
             ما أُبهم في العطاء، ومنه العرض الفني، يُطلب توضيحه من المجهز عن طريق تشكيل العقود قبل الحكم عليه. تُحفظ للعرض ولا تُطبع في المحضر.
-            <OfficialText legalKey="ann4_8" />
-            <OfficialText legalKey="ann4_8_3" />
+            <OfficialText legalKey="ann4_8" text="النص الرسمي (ثامناً)" />
+            <OfficialText legalKey="ann4_8_3" text="النص الرسمي (ثامناً/3)" />
           </div>
           {list.map((c, i) => (
             <fieldset key={c.id} className="border border-slate-200 rounded-xl p-3 space-y-2 bg-slate-50">
@@ -109,15 +123,18 @@ export const ClarificationsModal: React.FC<ClarificationsModalProps> = ({ bidder
               <div className="flex flex-wrap items-center gap-2">
                 {negative(c) && bidder.status !== 'disqualified' && (dirty
                   ? <span className="text-xs font-bold text-amber-800">احفظ أولاً ليظهر زر الاستبعاد.</span>
-                  : <button type="button" onClick={() => onDisqualify(bidder.id)} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100 cursor-pointer">استبعاد العطاء وتسجيل السبب</button>)}
-                <button type="button" onClick={() => setList(l => l.filter(x => x.id !== c.id))} aria-label={`حذف الطلب ${i + 1}`} className="ms-auto text-xs font-bold px-3 py-1.5 rounded-lg text-rose-700 hover:bg-rose-50 cursor-pointer">حذف</button>
+                  : <button id={`${c.id}-disqualify`} type="button" onClick={() => onDisqualify(bidder.id)} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100 cursor-pointer">استبعاد العطاء وتسجيل السبب</button>)}
+                <button type="button" onClick={() => edit(l => l.filter(x => x.id !== c.id))} aria-label={`حذف الطلب ${i + 1}`} className="ms-auto text-xs font-bold px-3 py-1.5 rounded-lg text-rose-700 hover:bg-rose-50 cursor-pointer">حذف</button>
               </div>
             </fieldset>
           ))}
-          <button type="button" onClick={() => setList(l => [...l, newEntry()])} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">+ طلب توضيح</button>
-          {error && <p role="alert" className="text-xs font-bold text-rose-700">{error}</p>}
+          <button type="button" onClick={() => edit(l => [...l, newEntry()])} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">+ طلب توضيح</button>
         </div>
-        <div className="p-4 border-t border-slate-200 flex justify-end gap-2">
+        <div className="p-4 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+          {error && <p role="alert" className="w-full text-xs font-bold text-rose-700">{error}</p>}
+          <p role="status" className="me-auto text-xs font-bold text-emerald-800">
+            {savedNotice && 'حُفظ. يمكنك الآن استبعاد العطاء وتسجيل السبب، أو إغلاق النافذة.'}
+          </p>
           <button type="button" onClick={requestClose} className="px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer">إلغاء</button>
           <button type="submit" disabled={!dirty} className="px-4 py-2 text-sm font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg cursor-pointer">حفظ</button>
         </div>

@@ -190,13 +190,13 @@ export const AwardBlockersModal: React.FC<AwardBlockersModalProps> = ({
 
           {notRequested && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">
-              تنبيه: تساوت الأسعار ولم تُطلب المبادرات من: <bdi>{notRequested.names.join('، ')}</bdi>. لا يمنع هذا الاختيار.
+              تنبيه: تساوت الأسعار ولم تُطلب المبادرات من: {notRequested.names.map((n, i) => <React.Fragment key={i}>{i > 0 && '، '}<bdi>{n}</bdi></React.Fragment>)}. لا يمنع هذا الاختيار.
             </div>
           )}
 
           {unclear && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs sm:text-sm font-bold text-amber-900 leading-relaxed">
-              تنبيه: طلب توضيح لم تُسجَّل نتيجته في عطاء: <bdi>{unclear.names.join('، ')}</bdi>. لا يمنع هذا الاختيار.
+              تنبيه: طلب توضيح لم تُسجَّل نتيجته في عطاء: {unclear.names.map((n, i) => <React.Fragment key={i}>{i > 0 && '، '}<bdi>{n}</bdi></React.Fragment>)}. لا يمنع هذا الاختيار.
             </div>
           )}
         </div>

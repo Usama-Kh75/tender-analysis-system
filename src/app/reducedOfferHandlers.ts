@@ -97,11 +97,15 @@ export function createReducedOfferHandlers(project: TenderProject, saveProject: 
     const logs = project.auditLogs ?? [];
     const receive = liveLogs(logs).find(l => l.action === RECEIVE_REDUCED_ACTION && l.bidderId === bidderId);
     const undone = receive ? logs.slice(0, logs.indexOf(receive) + 1).filter(l => l.bidderId === bidderId).map(l => l.id) : [];
+    // فقرة حُذفت بعد الاستلام تجعل المستعاد غير المحفوظ، فيُذكران معاً
+    const total = recalc.totals.totalBidderAmount;
+    const differs = Math.abs(total - previous.total) >= 0.005;
     saveProject(addAuditLog(
       updated,
       RESTORE_OFFER_ACTION,
-      `(${bidder.name}): أُلغيت الجولة ${previousOffers!.length} وأُعيد العرض السابق بمبلغ ${money(previous.total)}`,
-      { bidderId, oldValue: bidder.totals.totalBidderAmount, newValue: previous.total, undoneLogIds: undone }
+      `(${bidder.name}): أُلغيت الجولة ${previousOffers!.length} وأُعيد العرض السابق بمبلغ ${money(total)}`
+        + (differs ? ` (مبلغه المحفوظ ${money(previous.total)})` : ''),
+      { bidderId, oldValue: bidder.totals.totalBidderAmount, newValue: differs ? `${money(total)} (المحفوظ ${money(previous.total)})` : total, undoneLogIds: undone }
     ));
     return null;
   };
