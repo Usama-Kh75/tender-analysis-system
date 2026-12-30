@@ -21,7 +21,7 @@ const Toast: React.FC<{ notice: UndoNotice; onUndo: () => void; onClose: () => v
     // نافذة مفتوحة تغطي الشريط (كحذف مجهز من «مقارنة المجهزين»): تُعدّ الثواني التي يُرى فيها وحدها
     let seen = 0;
     const timer = window.setInterval(() => {
-      if (!document.querySelector('[aria-modal="true"]') && ++seen >= HIDE_AFTER_S) onClose();
+      if (!document.hidden && !document.querySelector('[aria-modal="true"]') && ++seen >= HIDE_AFTER_S) onClose();
     }, 1000);
     return () => window.clearInterval(timer);
   }, [paused, onClose]);
