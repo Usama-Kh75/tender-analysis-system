@@ -46,6 +46,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   const [error, setError] = useState<string | null>(null);
 
   const stageRef = useRef<HTMLSelectElement>(null);
+  const logTitleRef = useRef<HTMLHeadingElement>(null);
   const fallback = defaultCommittee(project.statusLog, editingId);
   const committee = committeeChoice ?? fallback;
   const centralMissing = centralWithoutSub(project.statusLog ?? [], stage, committee, editingId);
@@ -77,6 +78,12 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
     setNote('');
     setEditingId(null);
     setError(null);
+  };
+
+  // زر الإلغاء يزول بالضغط عليه: يُنقل التركيز إلى أول النموذج
+  const cancelEdit = () => {
+    reset();
+    stageRef.current?.focus();
   };
 
   const handleStageChange = (next: StatusStage) => {
@@ -124,10 +131,12 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
     if (!window.confirm('حذف هذا الموقف من سجل الطلبية؟')) return;
     onDelete(id);
     if (editingId === id) reset();
+    // زر الحذف زال مع سطره: يُنقل التركيز إلى عنوان السجل
+    logTitleRef.current?.focus();
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden" aria-label="موقف الطلبية">
+    <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
       <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-base sm:text-lg font-black text-slate-900">موقف الطلبية</h2>
@@ -139,7 +148,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
         </button>
       </div>
       <div>
-        <div className="p-6 space-y-5">
+        <div className="p-4 sm:p-6 space-y-5">
           <SettlementLine value={referralSettlement(project)} />
           {/* مسار التحليل: مشتق من حالة المناقصة وسجل تدقيقها، لا يُخزَّن ولا يغيّر سجل المواقف أدناه */}
           <section aria-labelledby="analysis-path-title">
@@ -151,7 +160,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
                   <div className="text-xs font-black text-slate-900 mb-2">{stage.title}</div>
                   <ol className="space-y-1.5">
                     {stage.steps.map(step => (
-                      <li key={step.text} className={`flex items-start gap-2 text-xs ${step.state === 'pending' ? 'text-slate-400' : 'text-slate-800'}`}>
+                      <li key={step.text} className={`flex items-start gap-2 text-xs ${step.state === 'pending' ? 'text-slate-500' : 'text-slate-800'}`}>
                         <span aria-hidden="true" className={`mt-0.5 shrink-0 font-black ${step.state === 'done' ? 'text-emerald-600' : step.state === 'current' ? 'text-amber-600' : 'text-slate-300'}`}>
                           {step.state === 'done' ? '✓' : step.state === 'current' ? '◐' : '○'}
                         </span>
@@ -196,7 +205,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
               {hasCommittee && (
                 <div>
                   <label htmlFor="status-committee" className={labelClass}>اللجنة</label>
-                  <select id="status-committee" value={committee} onChange={(e) => setCommittee(e.target.value as ReviewCommitteeKind | '')} className={fieldClass}>
+                  <select id="status-committee" aria-describedby={centralMissing ? 'status-committee-hint' : undefined} value={committee} onChange={(e) => setCommittee(e.target.value as ReviewCommitteeKind | '')} className={fieldClass}>
                     <option value="sub">{COMMITTEE_OPTIONS.sub}</option>
                     <option value="central">{COMMITTEE_OPTIONS.central}</option>
                     <option value="">غير محددة</option>
@@ -206,7 +215,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
 
               <div className="sm:col-span-2">
                 {/* عنصر ثابت الوجود ليعلنه قارئ الشاشة؛ تذكير لا يمنع الحفظ */}
-                <p role="status" className={centralMissing ? 'text-[11px] text-slate-500 mb-2' : undefined}>{centralMissing ? centralHint(project.entityName) : ''}</p>
+                <p id="status-committee-hint" role="status" className={centralMissing ? 'text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-3' : undefined}>{centralMissing ? centralHint(project.entityName) : ''}</p>
                 <label htmlFor="status-custom" className={labelClass}>
                   {stage === 'other' ? <>النص <span className="text-rose-600">*</span></>
                     : branch === 'otherReturn' ? <>سبب الإعادة بالتفصيل <span className="text-rose-600">*</span></>
@@ -250,7 +259,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
 
             <div className="flex items-center justify-end gap-2">
               {editingId && (
-                <button type="button" onClick={reset} className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-200 rounded-lg font-medium cursor-pointer">
+                <button type="button" onClick={cancelEdit} className="px-4 py-2 text-xs text-slate-600 hover:bg-slate-200 rounded-lg font-medium cursor-pointer">
                   إلغاء التعديل
                 </button>
               )}
@@ -261,22 +270,24 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
           </form>
 
           <section aria-labelledby="status-log-title">
-            <h3 id="status-log-title" className="text-sm font-black text-slate-800 mb-2">سجل المواقف</h3>
+            <h3 id="status-log-title" ref={logTitleRef} tabIndex={-1} className="focus:outline-none text-sm font-black text-slate-800 mb-2">سجل المواقف</h3>
             {entries.length === 0 ? (
               <p className="text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-4 text-center">لم يُسجَّل موقف لهذه الطلبية بعد</p>
             ) : (
               <ul className="space-y-2">
                 {entries.map(entry => (
-                  <li key={entry.id} className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 flex items-start justify-between gap-3">
+                  <li key={entry.id} className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 sm:gap-3">
                     <div className="text-xs space-y-0.5 min-w-0 flex-1">
                       {(() => {
-                        // شارة «الحالي» تلازم سطر الإجراء الأول، والتفصيل (إن وُجد) في السطر التالي
+                        // شارة «الموقف الحالي» بعد سطر الإجراء الأول، والتفصيل (إن وُجد) في السطر التالي
                         const [head, ...rest] = (statusText(entry, project.entityName) || 'غير محدد').split('\n');
                         return (
                           <div className="font-black text-slate-900">
-                            {head}
-                            {entry.id === currentId && <span className="inline-block whitespace-nowrap mr-2 text-[10px] bg-blue-50 text-blue-800 border border-blue-300 rounded-full px-2 py-0.5">الموقف الحالي</span>}
-                            {rest.length > 0 && <div className="whitespace-pre-line">{rest.join('\n')}</div>}
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="min-w-0 break-words">{head}</span>
+                              {entry.id === currentId && <span className="whitespace-nowrap text-[10px] bg-blue-50 text-blue-800 border border-blue-300 rounded-full px-2 py-0.5">الموقف الحالي</span>}
+                            </div>
+                            {rest.length > 0 && <div className="break-words whitespace-pre-line">{rest.join('\n')}</div>}
                           </div>
                         );
                       })()}
@@ -285,7 +296,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
                       </div>
                       {entry.note && <div className="text-slate-500 break-words whitespace-pre-line">{entry.note}</div>}
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-start">
                       <button type="button" onClick={() => startEdit(entry.id)} aria-label={`تعديل موقف: ${[statusLine(entry, project.entityName) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50 rounded-lg cursor-pointer">تعديل</button>
                       <button type="button" onClick={() => handleDelete(entry.id)} aria-label={`حذف موقف: ${[statusLine(entry, project.entityName) || 'غير محدد', formatSheetDate(entry.memoDate)].filter(Boolean).join(' ')}`} className="px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer">حذف</button>
                     </div>

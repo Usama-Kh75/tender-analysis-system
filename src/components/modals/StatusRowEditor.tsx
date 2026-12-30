@@ -33,6 +33,8 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
   const [receivedBids, setReceivedBids] = useState(receivedBidsText(source?.receivedBidsCount));
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // عُدّل حقل ولم يُحفظ بعد
+  const [dirty, setDirty] = useState(false);
 
   const handleSave = () => {
     // الفارغ = غير مُدخل؛ وما ليس عدداً يمرّ كما هو ليرفضه المعالج برسالته (NaN لا يُخزَّن)
@@ -45,10 +47,12 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
       const r = tenderHandlers!.handleSaveDetails(values);
       setError(r);
       setSaved(!r);
+      if (!r) setDirty(false);
     } else if (mode === 'order') {
       const r = orderHandlers.handleEditOrder(order!.id, { referenceNumber, title, ...values });
       setError(r);
       setSaved(!r);
+      if (!r) setDirty(false);
     } else {
       const r = orderHandlers.handleAddOrder({ referenceNumber, title, ...values });
       if ('error' in r) setError(r.error);
@@ -67,7 +71,7 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
   const refClass = readOnly ? fieldClass.replace('bg-white', 'bg-slate-100 text-slate-600 cursor-not-allowed') : fieldClass;
   const roHint = readOnly ? 'row-readonly-hint' : undefined;
   // تعديل أي حقل يُسقط رسالة «حُفظت البيانات» والخطأ السابق: ما على الشاشة لم يُحفظ بعد
-  const edited = <T,>(set: (v: T) => void) => (v: T) => { set(v); setSaved(false); setError(null); };
+  const edited = <T,>(set: (v: T) => void) => (v: T) => { set(v); setSaved(false); setError(null); setDirty(true); };
   const detailsSection = (
     <section className="space-y-3" aria-label="بيانات الطلبية">
       <h3 className="text-sm font-black text-slate-800">بيانات الطلبية</h3>
@@ -119,7 +123,7 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
       <OrderStatusModal
         isOpen stacked onClose={onClose}
         title="تعديل موقف الطلبية" subtitle={[project!.referenceNumber, project!.title].filter(Boolean).join(' — ')}
-        statusLog={project!.statusLog ?? []} suggestions={[...new Set(project!.bidders.map(b => b.name.trim()).filter(Boolean))]} winnerName={chosenWinnerName(project!)} entityName={project!.entityName} settlement={referralSettlement(project!)} detailsSlot={detailsSection}
+        statusLog={project!.statusLog ?? []} suggestions={[...new Set(project!.bidders.map(b => b.name.trim()).filter(Boolean))]} winnerName={chosenWinnerName(project!)} entityName={project!.entityName} settlement={referralSettlement(project!)} detailsSlot={detailsSection} detailsDirty={dirty}
         onAdd={tenderHandlers!.handleAddStatus} onEdit={tenderHandlers!.handleEditStatus} onDelete={tenderHandlers!.handleDeleteStatus}
       />
     );
@@ -129,7 +133,7 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
       isOpen stacked onClose={onClose}
       title={mode === 'new' ? 'طلبية بلا تحليل' : 'تعديل موقف الطلبية'}
       subtitle={mode === 'new' ? 'أدخل بياناتها ثم احفظ لتضيف مواقفها' : [order!.referenceNumber, order!.title].filter(Boolean).join(' — ')}
-      statusLog={order?.statusLog ?? []} settlement={order ? referralSettlement(order) : null} detailsSlot={detailsSection}
+      statusLog={order?.statusLog ?? []} settlement={order ? referralSettlement(order) : null} detailsSlot={detailsSection} detailsDirty={dirty}
       statusHidden={mode === 'new'} statusHiddenNote="احفظ بيانات الطلبية أولاً ثم أضف مواقفها"
       onAdd={(i) => orderHandlers.handleAddOrderStatus(order!.id, i)}
       onEdit={(id, i) => orderHandlers.handleEditOrderStatus(order!.id, id, i)}
