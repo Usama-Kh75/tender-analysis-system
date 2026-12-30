@@ -14,14 +14,16 @@ test('لون الصف: المحالة أخضر، وإعادة الإعلان ل�
   assert.equal(stageTone('referred'), 'referred');
   assert.equal(stageTone('sentToContracts'), 'referred');
   assert.equal(stageTone('readvertise'), 'readvertise');
-  for (const s of ['analysis', 'awaitingBidders', 'audit', 'returnedFromAudit', 'reviewCommittee', 'referralPending']) assert.equal(stageTone(s), 'inProgress', s);
+  for (const s of ['analysis', 'awaitingBidders', 'audit', 'reviewCommittee', 'reviewApproved', 'referralPending']) assert.equal(stageTone(s), 'inProgress', s);
+  for (const s of ['returnedFromAudit', 'returnedFromReview']) assert.equal(stageTone(s), 'returned', s);
+  assert.equal(TONE_STYLES.returned.excel, 'FFFEF3C7');
   // إجراء آخر (ومنه «ملغاة»)، ومرحلة مجهولة، وبلا موقف: بلا لون
   assert.equal(stageTone('other'), 'none');
   assert.equal(stageTone('غير_معروفة'), 'none');
   assert.equal(stageTone(undefined), 'none');
   // كل مرحلة معروفة لها حكم، والألوان الثلاثة مختلفة
-  for (const s of STAGE_ORDER) assert.ok(['referred', 'readvertise', 'inProgress', 'none'].includes(stageTone(s)));
-  assert.equal(new Set(Object.values(TONE_STYLES).map(t => t.excel)).size, 3);
+  for (const s of STAGE_ORDER) assert.ok(['referred', 'readvertise', 'inProgress', 'returned', 'none'].includes(stageTone(s)));
+  assert.equal(new Set(Object.values(TONE_STYLES).map(t => t.excel)).size, 4);
 });
 
 test('الصف يأخذ لون موقفه الحالي (آخر إدخال) في الكشف وExcel', () => {

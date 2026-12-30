@@ -114,7 +114,8 @@ test('noBidsReceived: مجهز مستبعد أو ذو مبالغ يمنعه، و
 test('analysisPath: موقف «قيد التحليل» لا يُنهي خطوة المحضر، و«إعادة إعلان» يُنهيها', () => {
   const steps = (p: TenderProject) => analysisPath(p).flatMap(s => s.steps);
   const analysing = tender({ statusLog: [status('analysis')] });
-  assert.equal(steps(analysing).at(-1)?.state, 'current');
+  assert.equal(steps(analysing).at(-2)?.state, 'current');
+  assert.equal(steps(analysing).at(-1)?.state, 'pending');
   assert.equal(stageStates(analysing).report, 'current');
   const done = tender({ statusLog: [status('readvertise')] });
   assert.ok(steps(done).every(s => s.state === 'done'));

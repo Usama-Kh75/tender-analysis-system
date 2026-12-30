@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Printer } from 'lucide-react';
-import type { StatusBranch, StatusStage, TenderProject } from '../types/tender';
-import { branchesOf, BRANCH_LABELS, STAGE_LABELS, STAGE_ORDER, formatSheetDate, statusLine, statusText } from '../utils/orderStatus';
+import type { ReviewCommitteeKind, StatusBranch, StatusStage, TenderProject } from '../types/tender';
+import { branchesOf, BRANCH_LABELS, COMMITTEE_LABELS, COMMITTEE_STAGES, MEMO_HINT, MEMO_HINT_STAGES, STAGE_LABELS, STAGE_ORDER, formatSheetDate, statusLine, statusText } from '../utils/orderStatus';
 import { localDate } from '../utils/localDate';
 import { analysisPath } from '../utils/analysisPath';
 import type { StatusInput } from '../app/statusHandlers';
@@ -34,6 +34,8 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   }));
   const [stage, setStage] = useState<StatusStage>(base.stage);
   const [branch, setBranch] = useState<StatusBranch | ''>('');
+  // الافتراضي «الفرعية» لأنها الغالب (أسامة 2026-12-30)، ولا يجعل النموذج «غير محفوظ» وحده
+  const [committee, setCommittee] = useState<ReviewCommitteeKind | ''>('sub');
   const [customText, setCustomText] = useState(base.customText);
   const [memoNo, setMemoNo] = useState('');
   const [memoDate, setMemoDate] = useState(base.memoDate);
@@ -44,17 +46,18 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
   const stageRef = useRef<HTMLSelectElement>(null);
 
   // النموذج «متسخ» إن اختلف حقل عن قيمته الابتدائية أو كان تعديلاً جارياً
-  const dirty = editingId !== null || stage !== base.stage || branch !== '' || customText !== base.customText || memoNo !== '' || memoDate !== base.memoDate || note !== base.note;
+  const dirty = editingId !== null || stage !== base.stage || branch !== '' || committee !== 'sub' || customText !== base.customText || memoNo !== '' || memoDate !== base.memoDate || note !== base.note;
   useEffect(() => {
     onDirtyChange(dirty);
     return () => onDirtyChange(false);
   }, [dirty, onDirtyChange]);
 
   const branches = branchesOf(stage);
+  const hasCommittee = COMMITTEE_STAGES.includes(stage);
   // الأحدث إدخالاً أولاً: الأخير في المصفوفة هو الموقف الحالي
   const entries = [...(project.statusLog ?? [])].reverse();
   const currentId = project.statusLog?.at(-1)?.id;
-  const preview = statusText({ stage, branch: branch || undefined, customText });
+  const preview = statusText({ stage, branch: branch || undefined, committee: committee || undefined, customText });
   // أسماء مقترحة للجهة المحال إليها: مجهزو المناقصة
   const suggestions = project.bidders.map(b => b.name).filter(Boolean);
 
@@ -62,6 +65,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
     setBase({ stage: 'analysis', customText: '', memoDate: localDate(), note: '' });
     setStage('analysis');
     setBranch('');
+    setCommittee('sub');
     setCustomText('');
     setMemoNo('');
     setMemoDate(localDate());
@@ -74,6 +78,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
     setStage(next);
     setError(null);
     if (branch && !branchesOf(next).includes(branch)) setBranch('');
+    if (!COMMITTEE_STAGES.includes(next)) setCommittee('sub');
     // اسم الفائز يملأ التفصيل الفارغ فقط، ولا يستبدل ما كتبه المستخدم
     if ((WINNER_DETAIL_STAGES as readonly string[]).includes(next) && !customText.trim()) {
       const winner = chosenWinnerName(project);
@@ -83,7 +88,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const input: StatusInput = { stage, branch: branch || undefined, customText, memoNo, memoDate, note };
+    const input: StatusInput = { stage, branch: branch || undefined, committee: hasCommittee && committee ? committee : undefined, customText, memoNo, memoDate, note };
     const result = editingId ? onEdit(editingId, input) : onAdd(input);
     if (result) {
       setError(result);
@@ -100,6 +105,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
     const known = Object.hasOwn(STAGE_LABELS, entry.stage);
     setStage(known ? entry.stage : 'analysis');
     setBranch(known ? entry.branch ?? '' : '');
+    setCommittee(COMMITTEE_STAGES.includes(entry.stage) ? entry.committee ?? '' : 'sub');
     setCustomText(entry.customText ?? '');
     setMemoNo(entry.memoNo ?? '');
     setMemoDate(entry.memoDate ?? '');
@@ -163,7 +169,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
             <h3 className="text-sm font-black text-slate-800">{editingId ? 'تعديل الموقف' : 'إضافة موقف جديد'}</h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className={branches.length === 0 ? 'sm:col-span-2' : undefined}>
+              <div className={branches.length === 0 && !hasCommittee ? 'sm:col-span-2' : undefined}>
                 <label htmlFor="status-stage" className={labelClass}>الإجراء</label>
                 <select id="status-stage" ref={stageRef} value={stage} onChange={(e) => handleStageChange(e.target.value as StatusStage)} className={fieldClass}>
                   {STAGE_ORDER.map(s => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
@@ -172,10 +178,21 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
 
               {branches.length > 0 && (
                 <div>
-                  <label htmlFor="status-branch" className={labelClass}>الفرع (اختياري)</label>
+                  <label htmlFor="status-branch" className={labelClass}>{stage === 'returnedFromReview' ? 'سبب الإعادة' : 'الفرع (اختياري)'}</label>
                   <select id="status-branch" value={branch} onChange={(e) => setBranch(e.target.value as StatusBranch | '')} className={fieldClass}>
-                    <option value="">— بلا فرع —</option>
+                    <option value="">{stage === 'returnedFromReview' ? '— اختر سبب الإعادة —' : '— بلا فرع —'}</option>
                     {branches.map(b => <option key={b} value={b}>{BRANCH_LABELS[b]}</option>)}
+                  </select>
+                </div>
+              )}
+
+              {hasCommittee && (
+                <div>
+                  <label htmlFor="status-committee" className={labelClass}>اللجنة</label>
+                  <select id="status-committee" value={committee} onChange={(e) => setCommittee(e.target.value as ReviewCommitteeKind | '')} className={fieldClass}>
+                    <option value="sub">{COMMITTEE_LABELS.sub}</option>
+                    <option value="central">{COMMITTEE_LABELS.central}</option>
+                    <option value="">غير محددة</option>
                   </select>
                 </div>
               )}
@@ -183,6 +200,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
               <div className="sm:col-span-2">
                 <label htmlFor="status-custom" className={labelClass}>
                   {stage === 'other' ? <>النص <span className="text-rose-600">*</span></>
+                    : branch === 'otherReturn' ? <>سبب الإعادة بالتفصيل <span className="text-rose-600">*</span></>
                     : stage === 'referred' ? 'الجهة المحال إليها أو تفصيل الإحالة (اختياري)'
                     : 'تفصيل يُلحق بالإجراء (اختياري)'}
                 </label>
@@ -201,7 +219,8 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
 
               <div>
                 <label htmlFor="status-memo-no" className={labelClass}>رقم المذكرة (اختياري)</label>
-                <input id="status-memo-no" type="text" value={memoNo} onChange={(e) => setMemoNo(e.target.value)} className={fieldClass} />
+                <input id="status-memo-no" type="text" value={memoNo} onChange={(e) => setMemoNo(e.target.value)} className={fieldClass} aria-describedby={MEMO_HINT_STAGES.includes(stage) ? 'status-memo-hint' : undefined} />
+                {MEMO_HINT_STAGES.includes(stage) && <p id="status-memo-hint" className="text-[11px] text-slate-500 mt-1">{MEMO_HINT}</p>}
               </div>
 
               <div>

@@ -50,7 +50,7 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
   const effectiveAsOf = dateMissing ? localDate() : asOf;
   const activeCols = chosenCols ?? new Set(defaultStatusColumns(rows));
   const cols = shownStatusColumns(activeCols);
-  const legendTones = (['referred', 'readvertise', 'inProgress'] as const).filter(t => rows.some(r => r.tone === t));
+  const legendTones = (['referred', 'readvertise', 'inProgress', 'returned'] as const).filter(t => rows.some(r => r.tone === t));
   const toggleCol = (key: OptionalStatusColumnKey) => {
     const next = new Set(activeCols);
     if (next.has(key)) next.delete(key); else next.add(key);

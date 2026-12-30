@@ -5,7 +5,7 @@ import { equalTie } from './equalTie';
 import { isPlaceholderBidder } from './placeholderBidder';
 import { hasBidAmounts } from './recommendation';
 import { withoutAnalysis } from './tenderDetails';
-import { bidderAuditState, stageStates, tenderPath, type NextStepAction, type StageId } from './tenderPath';
+import { bidderAuditState, reportLeftCommittee, stageStates, tenderPath, type NextStepAction, type StageId } from './tenderPath';
 
 export interface StageGap { text: string; action?: NextStepAction }
 export interface StageGate { open: boolean; gaps: StageGap[] }
@@ -45,8 +45,10 @@ function bidsGaps(p: TenderProject): StageGap[] {
 export function stageGate(p: TenderProject, tab: StageId): StageGate {
   if (tab === 'bids' || withoutAnalysis(p)) return OPEN;
   const states = stageStates(p);
-  // محضر خرج من اللجنة: لا تُقفل المناقصة المكتملة ولو عادت علامة على فقرة فيها
-  if (states.report === 'done') return OPEN;
+  // محضر خرج من اللجنة: لا تُقفل المناقصة المكتملة ولو عادت علامة على فقرة فيها. لا يُشترط قرار المراجعة
+  // (فلا تُقفل طلبية قديمة آخر موقفها التدقيق)، وبالإعادة إلى اللجنة يسقط الاستثناء
+  const path = tenderPath(p);
+  if ((path.award !== null || path.noWinner !== null) && reportLeftCommittee(p)) return OPEN;
   if (tab === 'study') return states.bids === 'done' ? OPEN : { open: false, gaps: bidsGaps(p) };
   if (states.bids === 'done') {
     if (states.study === 'done' || weightedPricesOnly(p)) return OPEN;

@@ -1,0 +1,201 @@
+// دورة لجنة المراجعة: لا ينتهي المحضر إلا بقرارها (المواصفة 2026-12-30)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createNewTenderProject } from '../src/utils/storageService';
+import { calculateBOQMetrics } from '../src/utils/calculations';
+import { nextStep, reportLeftCommittee, returnedNotice, reviewDecided, stageStates, stageStep } from '../src/utils/tenderPath';
+import { stageGate } from '../src/utils/stageLock';
+import { analysisPath } from '../src/utils/analysisPath';
+import { RECEIVE_REDUCED_ACTION } from '../src/utils/bidderAuditEngine';
+import { statusLag } from '../src/utils/statusLag';
+import { validityAlert } from '../src/utils/bidValidity';
+import {
+  REFERRAL_FIRST_ORDER, STAGE_ORDER, branchesOf, sanitizeStatusLog, statusSheetRows, statusText, validateStatusEntry
+} from '../src/utils/orderStatus';
+import { applyStatusAdd, applyStatusEdit } from '../src/app/statusHandlers';
+import { createReducedOfferHandlers } from '../src/app/reducedOfferHandlers';
+import { sanitizePreviousOffers } from '../src/utils/reducedOffer';
+import { normalizeStatusOrders } from '../src/utils/statusOrders';
+import type { Bidder, BOQItem, StatusEntry, StatusStage, TenderProject } from '../src/types/tender';
+
+const row = (amount: number): Partial<BOQItem> => ({
+  id: '1', itemNo: '1', description: '1', quantity: 1, estimatedTotal: 1000,
+  bidderTotal: amount, enteredBidderTotal: amount, enteredUnitPrice: amount, bidderUnitPrice: amount
+});
+const priced = (b: Bidder, amount: number, extra: Partial<Bidder> = {}): Bidder => {
+  const calc = calculateBOQMetrics([row(amount)], 20);
+  return { ...b, items: calc.items, totals: calc.totals, ...extra };
+};
+const tender = (amounts = [900, 950], chosen: number | null = 0): TenderProject => {
+  const p = createNewTenderProject({ title: 'ط', referenceNumber: '1', contractType: 'supply', budgetType: 'operating', bidderNames: amounts.map((_, i) => `مجهز ${i + 1}`) });
+  return { ...p, auditLogs: [], bidders: p.bidders.map((b, i) => priced(b, amounts[i], i === chosen ? { status: 'recommended' } : {})) };
+};
+const at = (h: number) => new Date(Date.UTC(2026, 0, 1, h)).toISOString();
+const entry = (stage: StatusStage, h = 1, extra: Partial<StatusEntry> = {}): StatusEntry => ({ id: `s${h}`, stage, recordedAt: at(h), ...extra });
+const withLog = (p: TenderProject, ...log: StatusEntry[]): TenderProject => ({ ...p, statusLog: log });
+const report = (p: TenderProject) => stageStates(p).report;
+
+test('قرار المراجعة: المصادقة وما بعدها، و«قيد الإحالة» بعدها، والإعادة تقطعها', () => {
+  const p = tender();
+  for (const s of ['audit', 'reviewCommittee', 'referralPending', 'returnedFromReview'] as const) {
+    assert.equal(reviewDecided(withLog(p, entry(s))), false, s);
+    assert.equal(report(withLog(p, entry(s))), 'current', s);
+  }
+  for (const s of ['reviewApproved', 'referred', 'sentToContracts'] as const) assert.equal(report(withLog(p, entry(s))), 'done', s);
+  const approved = withLog(p, entry('reviewApproved', 1), entry('referralPending', 2), entry('referralPending', 3));
+  assert.equal(reviewDecided(approved), true);
+  assert.equal(nextStep(approved), null);
+  const cut = withLog(p, entry('reviewApproved', 1), entry('returnedFromReview', 2, { branch: 'restudy' }), entry('referralPending', 3));
+  assert.equal(reviewDecided(cut), false);
+  // رفعها إلى المركزية بعد الفرعية يعيد الانتظار
+  assert.equal(report(withLog(p, entry('reviewApproved', 1, { committee: 'sub' }), entry('reviewCommittee', 2, { committee: 'central' }))), 'current');
+  assert.equal(reportLeftCommittee(withLog(p, entry('reviewApproved'))), true);
+  assert.equal(reportLeftCommittee(withLog(p, entry('returnedFromReview'))), false);
+});
+
+test('شريط المحضر: نص كل موقف بعد الإرسال وزره', () => {
+  const p = tender();
+  const step = (e: StatusEntry) => stageStep(withLog(p, e), 'report')!;
+  const rows: [StatusEntry, RegExp][] = [
+    [entry('audit'), /قسم الرقابة والتدقيق الداخلي/],
+    [entry('reviewCommittee', 1, { committee: 'sub' }), /^بانتظار قرار لجنة المراجعة الفرعية\./],
+    [entry('reviewCommittee', 1, { branch: 'negotiation', committee: 'central' }), /قيد التفاوض لدى لجنة المراجعة المركزية/],
+    [entry('referralPending'), /ولم يُسجَّل قرار لجنة المراجعة/],
+    [entry('returnedFromAudit'), /أُعيدت الطلبية من التدقيق/],
+    [entry('returnedFromReview', 1, { branch: 'otherReturn', customText: 'سبب مخترع' }), /أعادت لجنة المراجعة التوصية \(سبب آخر — سبب مخترع\)/],
+    [entry('reviewApproved', 1, { committee: 'sub' }), /صادقت لجنة المراجعة الفرعية على التوصية\. تصدر جهة التعاقد كتاب الإحالة خلال سبعة أيام عمل/]
+  ];
+  for (const [e, says] of rows) {
+    const s = step(e);
+    assert.match(s.text, says, e.stage);
+    assert.deepEqual(s.actions, [{ label: 'عرض الموقف', target: 'status' }], e.stage);
+  }
+  for (const s of ['referred', 'sentToContracts'] as const) assert.equal(stageStep(withLog(p, entry(s)), 'report'), null);
+  // توصية تفاوض: المصادقة بلا ذكر كتاب الإحالة
+  const referral = tender([2000, 2100], null);
+  assert.match(stageStep(withLog(referral, entry('reviewApproved')), 'report')!.text, /حدّث الموقف عند اتخاذ الإجراء/);
+  assert.equal(report(withLog(referral, entry('reviewCommittee'))), 'current');
+  assert.equal(report(withLog(referral, entry('reviewApproved'))), 'done');
+});
+
+test('سطر الإعادة في تبويبي العطاءات والدراسة لا يحل محل خطوتهما', () => {
+  const p = withLog(tender(), entry('returnedFromReview', 1, { branch: 'reduction' }));
+  assert.equal(returnedNotice(p), 'أعادت لجنة المراجعة التوصية: تخفيض الأسعار');
+  assert.equal(stageStep(p, 'study')!.kind, 'stageDone');
+  assert.equal(returnedNotice(withLog(p, entry('reviewCommittee'))), null);
+});
+
+const reduce = (p: TenderProject, id: string): TenderProject => {
+  let saved: TenderProject | undefined;
+  assert.equal(createReducedOfferHandlers(p, x => { saved = x; }).handleReceiveReducedOffer(id, {}), null);
+  return saved!;
+};
+const restore = (p: TenderProject, id: string): TenderProject => {
+  let saved: TenderProject | undefined;
+  assert.equal(createReducedOfferHandlers(p, x => { saved = x; }).handleRestorePreviousOffer(id), null);
+  return saved!;
+};
+
+test('دورتان: الإعادة للتخفيض ثم الاستلام ثم الاختيار، ولا يُكرر طلب الاستلام', () => {
+  const returned = withLog(tender(), entry('returnedFromReview', 1, { branch: 'reduction' }));
+  const first = nextStep(returned)!;
+  assert.deepEqual(first.actions, [{ label: 'استلام العرض المخفّض', target: 'reducedOffer' }]);
+  const winner = returned.bidders[0].id;
+  const received = reduce(returned, winner);
+  assert.equal(nextStep(received)!.kind, 'bids');
+  const entered = { ...received, bidders: received.bidders.map((b, i) => i === 0 ? priced(b, 800, { status: 'recommended' }) : b) };
+  assert.match(nextStep(entered)!.text, /^دُقّق العرض المخفّض واختارت اللجنة «مجهز 1»/);
+  assert.deepEqual(nextStep(entered)!.actions.map(a => a.target), ['status']);
+  // الدورة الثانية: إعادة أحدث من الاستلام تطلب استلاماً جديداً
+  const again = withLog(entered, ...entered.statusLog!, { ...entry('returnedFromReview', 2, { branch: 'reduction' }), recordedAt: new Date(Date.now() + 60000).toISOString() });
+  assert.equal(nextStep(again)!.actions[0].target, 'reducedOffer');
+});
+
+test('استلام عرض غير الفائز يلغي الاختيار ومبرره، والعودة تعيدهما', () => {
+  const base = { ...tender([900, 950], 1), awardJustification: undefined as TenderProject['awardJustification'] };
+  base.awardJustification = { bidderId: base.bidders[1].id, text: 'مبرر مخترع' };
+  const [a, b] = base.bidders;
+  const received = reduce(base, a.id);
+  assert.equal(received.bidders[1].status, 'pending');
+  assert.equal(received.awardJustification, undefined);
+  assert.deepEqual(received.bidders[0].previousOffers![0].clearedChoice, { bidderId: b.id, status: 'recommended', awardJustification: 'مبرر مخترع' });
+  assert.equal(received.auditLogs.length, 1);
+  assert.match(received.auditLogs[0].details, /وأُلغي اختيار \(مجهز 2\)/);
+  // التنظيف عند التحميل يبقي الحقل، ويحذف الفاسد منه بلا قيد
+  const stored = JSON.parse(JSON.stringify(received)) as TenderProject;
+  assert.equal(sanitizePreviousOffers(stored), stored);
+  const bad = JSON.parse(JSON.stringify(received)) as TenderProject;
+  bad.bidders[0].previousOffers![0].clearedChoice = { bidderId: b.id, status: 'pending' as never };
+  assert.equal(sanitizePreviousOffers(bad).bidders[0].previousOffers![0].clearedChoice, undefined);
+
+  const back = restore(received, a.id);
+  assert.equal(back.bidders[1].status, 'recommended');
+  assert.deepEqual(back.awardJustification, base.awardJustification);
+  // اختير المستلم بعرضه المخفّض ثم عاد إلى السابق: يعود الفائز الأول
+  const own = { ...received, bidders: [{ ...received.bidders[0], status: 'recommended' as const }, received.bidders[1]] };
+  assert.deepEqual(restore(own, a.id).bidders.map(x => x.status), ['pending', 'recommended']);
+  // اختير ثالث بعد الاستلام: لا يعود مختاران
+  const three = tender([900, 950, 960], 1);
+  const got = reduce(three, three.bidders[0].id);
+  const chosenThird = { ...got, bidders: got.bidders.map((x, i) => i === 2 ? { ...x, status: 'recommended' as const } : x) };
+  assert.deepEqual(restore(chosenThird, three.bidders[0].id).bidders.map(x => x.status), ['pending', 'pending', 'recommended']);
+});
+
+test('تنبيه تغيّر التوصية بعد موقف مرفوع: استلام ثم اختيار لاحقان فقط', () => {
+  const choice = (h: number) => ({ id: `l${h}`, timestamp: at(h), userName: 'م', action: 'تحديث حالة العطاء', details: 'x إلى (recommended)' });
+  const receive = (h: number) => ({ id: `r${h}`, timestamp: at(h), userName: 'م', action: RECEIVE_REDUCED_ACTION, details: 'x', bidderId: 'x' });
+  const p = withLog(tender(), entry('reviewCommittee', 2));
+  assert.equal(statusLag({ ...p, auditLogs: [choice(3)] }), null, 'طلبية قديمة اختير فيها بعد الموقف بلا استلام');
+  assert.equal(statusLag({ ...p, auditLogs: [choice(4), receive(3)] })?.text, 'تغيّرت التوصية بعد تسجيل هذا الموقف: حدّث الموقف');
+  assert.equal(statusLag({ ...p, auditLogs: [receive(3), choice(1)] }), null);
+  assert.equal(statusLag({ ...withLog(p, entry('audit', 2)), auditLogs: [choice(4), receive(3)] }), null);
+});
+
+test('النفاذية: تختفي بالخروج وتعود بالإعادة', () => {
+  const p = { ...tender(), closingDate: '2026-01-01' };
+  const q = { ...p, bidders: p.bidders.map(b => ({ ...b, validityDays: 100 })) };
+  assert.equal(validityAlert(withLog(q, entry('reviewApproved')), '2026-04-01'), null);
+  assert.ok(validityAlert(withLog(q, entry('reviewApproved', 1), entry('returnedFromReview', 2)), '2026-04-01'));
+});
+
+test('مسار التحليل بعد الإعادة: المعاينة منجزة وقرار المراجعة حالي', () => {
+  const steps = analysisPath(withLog(tender(), entry('returnedFromReview'))).flatMap(s => s.steps);
+  assert.deepEqual(steps.slice(-2).map(s => [s.text, s.state]), [['معاينة المحضر وطباعته', 'done'], ['قرار لجنة المراجعة', 'current']]);
+});
+
+test('القفل: المصادقة لا تُقفل ولو عادت علامة', () => {
+  const p = tender();
+  const flagged = { ...p, bidders: p.bidders.map((b, i) => i ? { ...b, items: b.items.map(it => ({ ...it, hasMathError: true })) } : b) };
+  assert.equal(stageGate(withLog(flagged, entry('reviewApproved')), 'report').open, true);
+});
+
+test('المرحلتان: الترتيبان والفروع واللجنة والنص', () => {
+  const i = STAGE_ORDER.indexOf('reviewCommittee');
+  assert.deepEqual(STAGE_ORDER.slice(i, i + 4), ['reviewCommittee', 'returnedFromReview', 'reviewApproved', 'referralPending']);
+  assert.deepEqual(REFERRAL_FIRST_ORDER.slice(0, 7), ['referred', 'referralPending', 'sentToContracts', 'reviewApproved', 'returnedFromReview', 'reviewCommittee', 'returnedFromAudit']);
+  assert.deepEqual(branchesOf('returnedFromReview'), ['reduction', 'restudy', 'completion', 'otherReturn']);
+  assert.deepEqual(branchesOf('reviewApproved'), []);
+  assert.equal(statusText({ stage: 'reviewCommittee' }), 'لدى لجنة المراجعة');
+  assert.equal(statusText({ stage: 'reviewCommittee', committee: 'sub' }), 'لدى لجنة المراجعة الفرعية');
+  assert.equal(statusText({ stage: 'returnedFromReview', committee: 'central', branch: 'completion' }), 'معادة من لجنة المراجعة المركزية: استكمال أو توضيح');
+  assert.equal(statusText({ stage: 'reviewApproved', committee: 'sub' }), 'صادقت لجنة المراجعة الفرعية على التوصية');
+  assert.equal(validateStatusEntry({ stage: 'returnedFromReview' }), 'اختر سبب الإعادة');
+  assert.equal(validateStatusEntry({ stage: 'returnedFromReview', branch: 'otherReturn' }), 'اكتب سبب الإعادة');
+  assert.equal(validateStatusEntry({ stage: 'returnedFromReview', branch: 'reduction' }), null);
+});
+
+test('حقل اللجنة: يبقى بعد التحميل، ويُحذف الفاسد وما لا يخص مرحلته', () => {
+  const good = [entry('reviewApproved', 1, { committee: 'central' }), entry('returnedFromReview', 2)];
+  assert.deepEqual(sanitizeStatusLog(good), good);
+  assert.equal(sanitizeStatusLog(good)[0], good[0]);
+  const bad = sanitizeStatusLog([entry('audit', 1, { committee: 'sub' }), entry('reviewCommittee', 2, { committee: 'x' as never })]);
+  assert.ok(bad.every(e => e.committee === undefined));
+  const [order] = normalizeStatusOrders([{ id: 'o', title: 'ط', statusLog: good }]);
+  assert.equal(order.statusLog[0].committee, 'central');
+  const added = applyStatusAdd([], { stage: 'reviewCommittee', committee: 'sub' });
+  assert.ok('log' in added && added.log[0].committee === 'sub');
+  const edited = applyStatusEdit((added as { log: StatusEntry[] }).log, (added as { log: StatusEntry[] }).log[0].id, { stage: 'audit', committee: 'sub' });
+  assert.ok('log' in edited && !('committee' in edited.log[0]));
+  const rows = statusSheetRows([withLog(tender(), entry('returnedFromReview', 1, { branch: 'reduction', committee: 'sub' }))]);
+  assert.deepEqual([rows[0].tone, rows[0].action], ['returned', 'معادة من لجنة المراجعة الفرعية: تخفيض الأسعار']);
+});

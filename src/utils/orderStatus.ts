@@ -1,4 +1,4 @@
-import type { StatusBranch, StatusEntry, StatusOrder, StatusStage, TenderProject } from '../types/tender';
+import type { ReviewCommitteeKind, StatusBranch, StatusEntry, StatusOrder, StatusStage, TenderProject } from '../types/tender';
 import { announcementLabel, receivedBidsText } from './tenderDetails';
 import { compareOrderNumbers, formatOrderNumber } from './orderNumber';
 import { statusLag } from './statusLag';
@@ -15,7 +15,7 @@ const sheetValidity = (p: TenderProject) => {
  * الموقف الحالي هو آخر إدخال في السجل لا الأحدث تاريخاً.
  */
 
-export const STAGE_ORDER: StatusStage[] = ['analysis', 'awaitingBidders', 'audit', 'returnedFromAudit', 'reviewCommittee', 'referralPending', 'referred', 'sentToContracts', 'readvertise', 'other'];
+export const STAGE_ORDER: StatusStage[] = ['analysis', 'awaitingBidders', 'audit', 'returnedFromAudit', 'reviewCommittee', 'returnedFromReview', 'reviewApproved', 'referralPending', 'referred', 'sentToContracts', 'readvertise', 'other'];
 
 export const STAGE_LABELS: Record<StatusStage, string> = {
   analysis: 'قيد التحليل',
@@ -23,6 +23,8 @@ export const STAGE_LABELS: Record<StatusStage, string> = {
   audit: 'لدى قسم الرقابة والتدقيق الداخلي',
   returnedFromAudit: 'معادة من التدقيق إلى اللجنة',
   reviewCommittee: 'لدى لجنة المراجعة',
+  returnedFromReview: 'معادة من لجنة المراجعة',
+  reviewApproved: 'صادقت لجنة المراجعة على التوصية',
   referralPending: 'قيد الإحالة',
   referred: 'تمت الإحالة',
   sentToContracts: 'أُرسلت إلى العقود',
@@ -36,6 +38,8 @@ export const BRANCHES_OF: Record<StatusStage, StatusBranch[]> = {
   audit: [],
   returnedFromAudit: [],
   reviewCommittee: ['negotiation'],
+  returnedFromReview: ['reduction', 'restudy', 'completion', 'otherReturn'],
+  reviewApproved: [],
   referralPending: [],
   referred: [],
   sentToContracts: [],
@@ -47,8 +51,25 @@ export const BRANCH_LABELS: Record<StatusBranch, string> = {
   technical: 'بانتظار نتيجة التحليل الفني من الجهة الطالبة',
   commercial: 'التحليل التجاري',
   documents: 'استكمال الوثائق (مخاطبة المشتريات المحلية)',
-  negotiation: 'قيد التفاوض'
+  negotiation: 'قيد التفاوض',
+  reduction: 'تخفيض الأسعار',
+  restudy: 'إعادة الدراسة والتقييم',
+  completion: 'استكمال أو توضيح',
+  otherReturn: 'سبب آخر'
 };
+
+/** المراحل التي تُسمّى فيها لجنة المراجعة (الفرعية أو المركزية) */
+export const COMMITTEE_STAGES: StatusStage[] = ['reviewCommittee', 'returnedFromReview', 'reviewApproved'];
+export const COMMITTEE_LABELS: Record<ReviewCommitteeKind, string> = { sub: 'الفرعية', central: 'المركزية' };
+const isCommittee = (v: unknown): v is ReviewCommitteeKind => typeof v === 'string' && Object.hasOwn(COMMITTEE_LABELS, v);
+
+/** «لجنة المراجعة» ملحقاً بها وصفها إن سُجّل */
+export const reviewCommitteeName = (committee?: ReviewCommitteeKind): string =>
+  isCommittee(committee) ? `لجنة المراجعة ${COMMITTEE_LABELS[committee]}` : 'لجنة المراجعة';
+
+/** مراحل يُذكَّر عندها برقم القرار أو المذكرة (اختياري، لا يمنع الحفظ) */
+export const MEMO_HINT_STAGES: StatusStage[] = ['returnedFromReview', 'reviewApproved', 'returnedFromAudit'];
+export const MEMO_HINT = 'سجّل رقم القرار أو المذكرة وتاريخه إن وُجد، واحتفظ بنسخته خارج النظام (اختياري)';
 
 const isStage = (v: unknown): v is StatusStage => typeof v === 'string' && Object.hasOwn(STAGE_LABELS, v);
 
@@ -59,25 +80,29 @@ function isValidDate(v: unknown): v is string {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }
 
-export function statusText(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText'>): string {
+export function statusText(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'committee'>): string {
   const detail = typeof e.customText === 'string' ? e.customText.trim() : '';
   if (e.stage === 'other') return e.customText ?? '';
   // مرحلة غير معروفة (من نسخة أحدث) تُعامل «غير محدد» ولا تُحذف
   if (!isStage(e.stage)) return 'غير محدد';
   // الإجراء في سطر والتفصيل في السطر التالي (التفصيل حقل حر قد يكون جهة أو جملة، فلا «إلى»)
   if (e.stage === 'referred') return detail ? `${STAGE_LABELS.referred}\n${detail}` : STAGE_LABELS.referred;
-  const label = STAGE_LABELS[e.stage];
+  const label = COMMITTEE_STAGES.includes(e.stage)
+    ? STAGE_LABELS[e.stage].replace('لجنة المراجعة', reviewCommitteeName(e.committee))
+    : STAGE_LABELS[e.stage];
   const base = e.branch ? `${label}: ${BRANCH_LABELS[e.branch]}` : label;
   return detail ? `${base} ${detail}` : base;
 }
 
 /** نص الموقف في سطر واحد (سجل التدقيق، الترويسة، بطاقة المناقصة): الأسطر تُوصل بـ « — ». */
-export const statusLine = (e: Pick<StatusEntry, 'stage' | 'branch' | 'customText'>): string => statusText(e).replace(/\s*\n\s*/g, ' — ');
+export const statusLine = (e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'committee'>): string => statusText(e).replace(/\s*\n\s*/g, ' — ');
 
 export function validateStatusEntry(e: Pick<StatusEntry, 'stage' | 'branch' | 'customText' | 'memoDate'>): string | null {
   if (!isStage(e.stage)) return 'الإجراء غير معروف';
   if (e.stage === 'other' && !e.customText?.trim()) return 'اكتب نص الإجراء الآخر';
   if (e.branch && !BRANCHES_OF[e.stage].includes(e.branch)) return 'الفرع المختار لا يتبع هذا الإجراء';
+  if (e.stage === 'returnedFromReview' && !e.branch) return 'اختر سبب الإعادة';
+  if (e.branch === 'otherReturn' && !e.customText?.trim()) return 'اكتب سبب الإعادة';
   // التاريخ اختياري؛ إن وُجد فيجب أن يكون صالحاً
   if (e.memoDate !== undefined && e.memoDate !== '' && !isValidDate(e.memoDate)) return 'تاريخ المذكرة أو الإجراء غير صالح';
   return null;
@@ -107,6 +132,7 @@ export function sanitizeStatusLog(raw: unknown): StatusEntry[] {
     // تاريخ غير صالح يُحذف ويبقى الإدخال (التاريخ اختياري)
     if (e.memoDate !== undefined && !isValidDate(e.memoDate)) delete edit().memoDate;
     if (e.branch !== undefined && !(isStage(e.stage) && BRANCHES_OF[e.stage].includes(e.branch))) delete edit().branch;
+    if (e.committee !== undefined && !(COMMITTEE_STAGES.includes(e.stage) && isCommittee(e.committee))) delete edit().committee;
     for (const key of ['memoNo', 'note', 'customText'] as const) {
       if (e[key] !== undefined && !isText(e[key])) delete edit()[key];
     }
@@ -128,17 +154,19 @@ export function formatSheetDate(iso?: string): string {
 
 /**
  * لون صف الكشف بحسب الموقف الحالي (عرض فقط، طلب أسامة 2026-12-15): المحالة أخضر، وإعادة الإعلان بنفسجي،
- * وما لم يُنجز بعد (التحليل وما قبل الإحالة) أزرق فاتح؛ و«إجراء آخر» (ومنه الملغاة) أو بلا موقف بلا لون.
+ * والمعادة إلى اللجنة (من التدقيق أو من لجنة المراجعة) كهرماني لأنها عمل ينتظرها، وما لم يُنجز بعد (التحليل وما قبل الإحالة) أزرق فاتح؛ و«إجراء آخر» (ومنه الملغاة) أو بلا موقف بلا لون.
  */
-export type StatusTone = 'referred' | 'readvertise' | 'inProgress' | 'none';
+export type StatusTone = 'referred' | 'readvertise' | 'inProgress' | 'returned' | 'none';
 
 const REFERRED_STAGES: StatusStage[] = ['referred', 'sentToContracts'];
-const IN_PROGRESS_STAGES: StatusStage[] = ['analysis', 'awaitingBidders', 'audit', 'returnedFromAudit', 'reviewCommittee', 'referralPending'];
+const RETURNED_STAGES: StatusStage[] = ['returnedFromAudit', 'returnedFromReview'];
+const IN_PROGRESS_STAGES: StatusStage[] = ['analysis', 'awaitingBidders', 'audit', 'reviewCommittee', 'reviewApproved', 'referralPending'];
 
 export function stageTone(stage: string | undefined): StatusTone {
   if (!stage || !isStage(stage)) return 'none';
   if (REFERRED_STAGES.includes(stage)) return 'referred';
   if (stage === 'readvertise') return 'readvertise';
+  if (RETURNED_STAGES.includes(stage)) return 'returned';
   return IN_PROGRESS_STAGES.includes(stage) ? 'inProgress' : 'none';
 }
 
@@ -146,7 +174,8 @@ export function stageTone(stage: string | undefined): StatusTone {
 export const TONE_STYLES: Record<Exclude<StatusTone, 'none'>, { label: string; className: string; excel: string }> = {
   referred: { label: 'محالة', className: 'bg-emerald-100', excel: 'FFD1FAE5' },
   readvertise: { label: 'إعادة إعلان', className: 'bg-violet-100', excel: 'FFEDE9FE' },
-  inProgress: { label: 'قيد التحليل والإجراءات قبل الإحالة', className: 'bg-sky-100', excel: 'FFE0F2FE' }
+  inProgress: { label: 'قيد التحليل والإجراءات قبل الإحالة', className: 'bg-sky-100', excel: 'FFE0F2FE' },
+  returned: { label: 'معادة إلى اللجنة', className: 'bg-amber-100', excel: 'FFFEF3C7' }
 };
 
 export interface StatusSheetRow {
@@ -178,7 +207,7 @@ export interface StatusSheetRow {
 
 export type StatusSortKey = 'number' | 'stage' | 'referral';
 
-export const REFERRAL_FIRST_ORDER: StatusStage[] = ['referred', 'referralPending', 'sentToContracts', 'reviewCommittee', 'returnedFromAudit', 'audit', 'analysis', 'awaitingBidders', 'other', 'readvertise'];
+export const REFERRAL_FIRST_ORDER: StatusStage[] = ['referred', 'referralPending', 'sentToContracts', 'reviewApproved', 'returnedFromReview', 'reviewCommittee', 'returnedFromAudit', 'audit', 'analysis', 'awaitingBidders', 'other', 'readvertise'];
 
 type SheetSource = { kind: 'tender' | 'order'; item: TenderProject | StatusOrder };
 

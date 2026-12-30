@@ -2,6 +2,7 @@ import { addAuditLog } from '../utils/storageService';
 import { calculateBOQMetrics } from '../utils/calculations';
 import { liveLogs, RECEIVE_REDUCED_ACTION } from '../utils/bidderAuditEngine';
 import { formatSheetDate } from '../utils/orderStatus';
+import { buildRecommendation, hasBidAmounts } from '../utils/recommendation';
 import { clearedPrices, lostPreviousRows, priceSnapshot, reducedOfferError, restoredItems, type ReducedOfferLetter } from '../utils/reducedOffer';
 import type { Bidder, PreviousOffer, TenderProject } from '../types/tender';
 
@@ -21,12 +22,18 @@ export function createReducedOfferHandlers(project: TenderProject, saveProject: 
     const letterDate = letter.letterDate || undefined;
     if (letterDate && formatSheetDate(letterDate) === '') return 'اكتب تاريخاً صحيحاً';
     const justification = project.awardJustification?.bidderId === bidderId ? project.awardJustification.text : undefined;
+    // أي اختيار قائم بُني على المبالغ السابقة، ولو لغير المستلم منه (الفائز السابق)
+    const others = project.bidders.filter(b => b.id !== bidderId && chosen(b));
+    const primary = buildRecommendation(project).primary?.id;
+    const winner = others.find(b => b.id === primary) ?? others[0];
+    const winnerText = winner && project.awardJustification?.bidderId === winner.id ? project.awardJustification.text : undefined;
     const previous: PreviousOffer = {
       total: bidder.totals.totalBidderAmount,
       ...(bidder.statedTotal !== undefined ? { statedTotal: bidder.statedTotal } : {}),
       status: bidder.status,
       ...(bidder.weightedOffer ? { weightedOffer: bidder.weightedOffer } : {}),
       ...(justification ? { awardJustification: justification } : {}),
+      ...(winner ? { clearedChoice: { bidderId: winner.id, status: winner.status as 'recommended' | 'awarded', ...(winnerText ? { awardJustification: winnerText } : {}) } } : {}),
       prices: priceSnapshot(bidder.items),
       ...(letterNo ? { letterNo } : {}), ...(letterDate ? { letterDate } : {}),
       recordedAt: new Date().toISOString()
@@ -44,15 +51,16 @@ export function createReducedOfferHandlers(project: TenderProject, saveProject: 
     };
     const updated: TenderProject = {
       ...project,
-      bidders: project.bidders.map(b => b.id === bidderId ? next : b),
+      bidders: project.bidders.map(b => b.id === bidderId ? next : chosen(b) ? { ...b, status: 'pending' } : b),
       activeBidderId: bidderId,
       updatedAt: new Date().toISOString()
     };
-    if (justification) delete updated.awardJustification;
+    if (justification || winnerText) delete updated.awardJustification;
     saveProject(addAuditLog(
       updated,
       RECEIVE_REDUCED_ACTION,
       `(${bidder.name}): الجولة ${next.previousOffers!.length}، حُفظ العرض السابق بمبلغ ${money(previous.total)} وصُفّرت خانات السعر لإدخال المخفّض`
+        + (winner ? `، وأُلغي اختيار (${winner.name}) للترسية` : '')
         + (letterNo ? `، كتاب ${letterNo}` : '') + (letterDate ? ` بتاريخ ${formatSheetDate(letterDate)}` : ''),
       { bidderId, oldValue: previous.total, newValue: null }
     ));
@@ -83,11 +91,20 @@ export function createReducedOfferHandlers(project: TenderProject, saveProject: 
       ...(previous.weightedOffer ? { weightedOffer: previous.weightedOffer } : {}),
       ...(older.length ? { previousOffers: older } : {})
     };
+    // اختيار المجهز الآخر الذي ألغاه الاستلام يعود إن لم يُختر غيره، وما دام مبلغه لم يتبدّل بعرض مخفّض لاحق
+    const cleared = previous.clearedChoice;
+    const winner = cleared && !otherChosen && !chosen(restored)
+      ? project.bidders.find(b => b.id === cleared.bidderId && b.id !== bidderId && hasBidAmounts(b) && b.status !== 'disqualified'
+        && !((b.previousOffers?.at(-1)?.recordedAt ?? '') > previous.recordedAt))
+      : undefined;
     const updated: TenderProject = {
       ...project,
-      bidders: project.bidders.map(b => b.id === bidderId ? restored : b),
+      bidders: project.bidders.map(b => b.id === bidderId ? restored : b.id === winner?.id ? { ...b, status: cleared!.status } : b),
       updatedAt: new Date().toISOString()
     };
+    if (winner && cleared!.awardJustification) {
+      updated.awardJustification = { bidderId: winner.id, text: cleared!.awardJustification };
+    }
     if (previous.awardJustification && status === 'recommended') {
       updated.awardJustification = { bidderId, text: previous.awardJustification };
     } else if (updated.awardJustification?.bidderId === bidderId) {
@@ -104,7 +121,8 @@ export function createReducedOfferHandlers(project: TenderProject, saveProject: 
       updated,
       RESTORE_OFFER_ACTION,
       `(${bidder.name}): أُلغيت الجولة ${previousOffers!.length} وأُعيد العرض السابق بمبلغ ${money(total)}`
-        + (differs ? ` (مبلغه المحفوظ ${money(previous.total)})` : ''),
+        + (differs ? ` (مبلغه المحفوظ ${money(previous.total)})` : '')
+        + (winner ? `، وأُعيد اختيار (${winner.name}) للترسية` : ''),
       { bidderId, oldValue: bidder.totals.totalBidderAmount, newValue: differs ? `${money(total)} (المحفوظ ${money(previous.total)})` : total, undoneLogIds: undone }
     ));
     return null;

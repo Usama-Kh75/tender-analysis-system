@@ -113,7 +113,7 @@ test('المستلمة أكثر من المسجّلين وكلهم بمبالغ:
   const s = nextStep(p)!;
   assert.equal(s.kind, 'award');
   assert.match(s.text, /^اكتمل إدخال العطاءات \(2 من 4\) والكلفة التخمينية\. الخطوة التالية: دراسة العطاءات والتوصية بالإحالة/);
-  assert.match(s.text, /استُلمت \(4\) عطاءات، وأُدخل منها \(2\) للتحليل التجاري\. العطاء الذي فيه نقص جوهري \(كالتأمينات الأولية\) يُعدّ مستلماً ولا يُحلَّل تجارياً، وإن لم يكن فيه نقص فأضفه من «إضافة مجهز»\./);
+  assert.match(s.text, /استُلمت \(4\) عطاءات، وأُدخل منها \(2\) للتحليل التجاري\. العطاء الذي فيه نقص جوهري \(كالتأمينات الأولية\) يُعدّ مستلماً ولا يُحلَّل تجارياً، وإن لم يكن فيه نقص فأضفه من «\+ مجهز»\./);
   assert.deepEqual(s.actions, [{ label: 'الانتقال إلى الدراسة والتوصية', target: 'study' }]);
 });
 
@@ -154,7 +154,7 @@ test('الخطوة 5: الترسية مختارة بلا سجل موقف', () =>
 });
 
 test('الموقف يُسجَّل من أول يوم: «قيد التحليل» أو «معادة من التدقيق» أو «إجراء آخر» تُبقي خطوة المحضر بنص «تحديث الموقف»', () => {
-  for (const stage of ['analysis', 'awaitingBidders', 'returnedFromAudit', 'other'] as const) {
+  for (const stage of ['analysis', 'awaitingBidders', 'other'] as const) {
     const e: StatusEntry = { id: 's1', stage, customText: stage === 'other' ? 'س' : undefined, recordedAt: '2026-11-01T00:00:00.000Z' };
     const s = nextStep({ ...chosen(allIn()), statusLog: [e] })!;
     assert.equal(s.kind, 'report', stage);
@@ -166,7 +166,7 @@ test('الموقف يُسجَّل من أول يوم: «قيد التحليل» 
 
 test('الحالة الأخيرة: ترسية وخروج الطلبية من اللجنة ← null، والتراجع عن الترسية يعيد الخطوة 4', () => {
   const first: StatusEntry = { id: 's0', stage: 'analysis', branch: 'commercial', recordedAt: '2026-10-01T00:00:00.000Z' };
-  for (const stage of ['audit', 'reviewCommittee', 'referralPending', 'referred', 'sentToContracts'] as const) {
+  for (const stage of ['referred', 'sentToContracts'] as const) {
     const e: StatusEntry = { id: 's1', stage, recordedAt: '2026-11-01T00:00:00.000Z' };
     assert.equal(nextStep({ ...chosen(allIn()), statusLog: [first, e] }), null, stage);
   }
@@ -343,7 +343,7 @@ test('لا عطاء مؤهل بعد التحليل: لا تُطلب ترسية،
     assert.equal(stageStates(reannounced).report, referral ? 'current' : 'done');
     assert.equal(nextStep(reannounced) === null, !referral);
     assert.equal(analysisPath(reannounced).every(s => s.steps.slice(-1)[0].state === 'done'), !referral);
-    const sent = { ...p, statusLog: log(referral ? 'audit' : 'readvertise') };
+    const sent = { ...p, statusLog: log(referral ? 'referred' : 'readvertise') };
     assert.equal(stageStates(sent).report, 'done');
     assert.equal(stageStep(sent, 'report'), null);
     assert.ok(analysisPath(sent).every(s => s.steps.slice(-1)[0].state === 'done'));

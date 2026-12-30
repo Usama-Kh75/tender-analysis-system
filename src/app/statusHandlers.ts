@@ -1,5 +1,5 @@
 import { addAuditLog } from '../utils/storageService';
-import { currentStatus, formatSheetDate, isValidDate, statusLine, validateStatusEntry } from '../utils/orderStatus';
+import { COMMITTEE_STAGES, currentStatus, formatSheetDate, isValidDate, statusLine, validateStatusEntry } from '../utils/orderStatus';
 import { announcementLabel, receivedBidsCountError, receivedBidsText, withoutAnalysis } from '../utils/tenderDetails';
 import { localDate } from '../utils/localDate';
 import { readvertiseNote } from '../utils/statusPreset';
@@ -19,6 +19,7 @@ const cleanNote = (note?: string): string | undefined =>
 const clean = (input: StatusInput): StatusInput => ({
   stage: input.stage,
   branch: input.branch || undefined,
+  ...(input.committee && COMMITTEE_STAGES.includes(input.stage) ? { committee: input.committee } : {}),
   customText: input.customText?.trim() || undefined,
   memoNo: input.memoNo?.trim() || undefined,
   memoDate: input.memoDate?.trim() || undefined,

@@ -136,8 +136,14 @@ function cleanPreviousOffer(raw: unknown): PreviousOffer | undefined {
   const letterNo = text(o.letterNo);
   const letterDate = formatSheetDate(o.letterDate) !== '' ? o.letterDate : undefined;
   const awardJustification = text(o.awardJustification);
+  const c = o.clearedChoice as PreviousOffer['clearedChoice'] | undefined;
+  const clearedText = text(c?.awardJustification);
+  const clearedChoice = c && typeof c.bidderId === 'string' && c.bidderId && (c.status === 'recommended' || c.status === 'awarded')
+    ? { bidderId: c.bidderId, status: c.status, ...(clearedText ? { awardJustification: clearedText } : {}) }
+    : undefined;
   return {
     total: o.total, status: o.status, prices,
+    ...(clearedChoice ? { clearedChoice } : {}),
     ...(statedTotal ? { statedTotal } : {}),
     ...(o.weightedOffer && typeof o.weightedOffer === 'object' ? { weightedOffer: o.weightedOffer } : {}),
     ...(awardJustification ? { awardJustification } : {}),

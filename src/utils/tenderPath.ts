@@ -6,24 +6,103 @@ import type { Bidder, TenderProject } from '../types/tender';
 import { isPending, isUnpricedRow } from './tableFilters';
 import { itemsWithErrorsText } from './arabicCount';
 import { buildRecommendation, hasBidAmounts, hasNoEstimate } from './recommendation';
-import { currentStatus } from './orderStatus';
+import { BRANCH_LABELS, currentStatus, reviewCommitteeName } from './orderStatus';
+import { liveLogs, RECEIVE_REDUCED_ACTION } from './bidderAuditEngine';
+import { reducedOfferTargets } from './reducedOffer';
 import { excludedBeforeAnalysisCount, isThirdOrLaterAnnouncement, reannounceTimes, singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
 import type { StatusStage } from '../types/tender';
 
 /** الموقف يُسجَّل من أول يوم تدخل فيه الطلبية ويتبع عمل اللجنة (أسامة 2026-11-19)، فوجوده لا يعني أن المحضر انتهى.
- *  المحضر منتهٍ حين يكون آخر موقف خروج الطلبية من اللجنة بعد اختيار الفائز. «معادة من التدقيق» رجوع إلى اللجنة،
- *  و«إجراء آخر» مجهول المعنى، فكلاهما يُبقي خطوة المحضر */
-const REPORT_DONE_STAGES: ReadonlySet<StatusStage> = new Set<StatusStage>(['audit', 'reviewCommittee', 'referralPending', 'referred', 'sentToContracts']);
+ *  «خرجت من اللجنة» أي أنها ليست بيدها الآن: يعتمد عليها تنبيه النفاذية وقفل المراحل وحدهما، ولا تعني انتهاء المحضر
+ *  (reviewDecided). «معادة من التدقيق أو من المراجعة» رجوع إلى اللجنة، و«إجراء آخر» مجهول المعنى */
+const REPORT_DONE_STAGES: ReadonlySet<StatusStage> = new Set<StatusStage>(['audit', 'reviewCommittee', 'reviewApproved', 'referralPending', 'referred', 'sentToContracts']);
 export const reportLeftCommittee = (p: TenderProject): boolean => {
   const s = currentStatus(p)?.stage;
   return !!s && REPORT_DONE_STAGES.has(s as StatusStage);
 };
 
-/** توصيتها إعادة إعلان (لم ترد عطاءات أو لا عطاء مؤهلاً): محضرها منتهٍ حين يكون آخر موقف «إعادة إعلان» أو أي موقف خروج من اللجنة */
-export const noBidsReportDone = (p: TenderProject): boolean => currentStatus(p)?.stage === 'readvertise' || reportLeftCommittee(p);
+/** صدر قرار لجنة المراجعة: آخر موقف مصادقتها أو ما بعدها (الإحالة أو العقود)، أو «قيد الإحالة» يسبقه مباشرة
+ *  (بتخطي «قيد الإحالة» المتتالية) «صادقت». الإعادة بعد المصادقة تقطعها، لأن آخر موقف هو الحكم */
+export function reviewDecided(p: TenderProject): boolean {
+  const log = p.statusLog ?? [];
+  let i = log.length - 1;
+  const last = log[i]?.stage;
+  if (last === 'reviewApproved' || last === 'referred' || last === 'sentToContracts') return true;
+  if (last !== 'referralPending') return false;
+  while (log[i]?.stage === 'referralPending') i--;
+  return log[i]?.stage === 'reviewApproved';
+}
+
+/** توصيتها إعادة إعلان (لم ترد عطاءات أو لا عطاء مؤهلاً): محضرها منتهٍ بموقف «إعادة إعلان» أو بقرار المراجعة */
+export const noBidsReportDone = (p: TenderProject): boolean => currentStatus(p)?.stage === 'readvertise' || reviewDecided(p);
 
 /** مناقصة بلا فائز بعد التحليل: «إعادة إعلان» ينهي محضرها حين تكون التوصية إعادة إعلان، لا رفع الموضوع للتفاوض */
-export const noWinnerReportDone = (p: TenderProject): boolean => buildRecommendation(p).kind === 'retender' ? noBidsReportDone(p) : reportLeftCommittee(p);
+export const noWinnerReportDone = (p: TenderProject): boolean => buildRecommendation(p).kind === 'retender' ? noBidsReportDone(p) : reviewDecided(p);
+
+/** استُلم عرض مخفّض بعد تسجيل آخر موقف (قيد حي) */
+function reducedReceivedSince(p: TenderProject, since: string): boolean {
+  const at = Date.parse(since);
+  return liveLogs(p.auditLogs ?? []).some(l => l.action === RECEIVE_REDUCED_ACTION && Date.parse(l.timestamp) > at);
+}
+
+/** «السبب — التفصيل» لآخر إعادة من لجنة المراجعة، وفارغ إن لم يُسجَّل */
+function returnReason(p: TenderProject): string {
+  const s = currentStatus(p);
+  return [s?.branch ? BRANCH_LABELS[s.branch] : '', s?.customText?.trim() ?? ''].filter(Boolean).join(' — ');
+}
+
+/** سطر الإعادة في تبويبي «العطاءات» و«الدراسة» فوق خطوتهما، أو null */
+export function returnedNotice(p: TenderProject): string | null {
+  const s = currentStatus(p);
+  if (s?.stage !== 'returnedFromReview') return null;
+  const reason = returnReason(p);
+  return `أعادت ${reviewCommitteeName(s.committee)} التوصية${reason ? `: ${reason}` : ''}`;
+}
+
+const SHOW_STATUS: NextStepAction = { label: 'عرض الموقف', target: 'status' };
+
+/** خطوة تبويب المحضر بحسب آخر موقف بعد الإرسال (بعد نواقص المرحلتين الأوليين).
+ *  undefined: قبل الإرسال، فالخطوة المعتادة؛ وnull: لا شيء ينتظر */
+function reviewStep(p: TenderProject, award: string | null, noWinner: string | null): NextStep | null | undefined {
+  const s = currentStatus(p);
+  const step = (text: string, action: NextStepAction = SHOW_STATUS): NextStep => ({ kind: 'report', text, actions: [action] });
+  const committee = reviewCommitteeName(s?.committee);
+  switch (s?.stage) {
+    case 'audit':
+      return step('الطلبية لدى قسم الرقابة والتدقيق الداخلي. سجّل الموقف عند صدور نتيجة التدقيق');
+    case 'reviewCommittee':
+      return step(s.branch === 'negotiation'
+        ? `الموضوع قيد التفاوض لدى ${committee}. سجّل النتيجة في الموقف عند ورودها`
+        : `بانتظار قرار ${committee}. سجّل القرار في الموقف عند صدوره`);
+    case 'referralPending':
+      return reviewDecided(p) ? null : step('الموقف «قيد الإحالة»، ولم يُسجَّل قرار لجنة المراجعة. سجّله في الموقف عند صدوره');
+    case 'returnedFromAudit':
+      return step('أُعيدت الطلبية من التدقيق. عالج الملاحظات، ثم حدّث الموقف عند إعادة الإرسال');
+    case 'returnedFromReview': {
+      if (s.branch === 'reduction' && !withoutAnalysis(p)) {
+        if (!reducedReceivedSince(p, s.recordedAt)) {
+          const text = `أعادت ${committee} التوصية للتخفيض. عند ورود العرض المخفّض من المجهز استلمه، ثم دقّقه كأنه أول تقديم`;
+          return reducedOfferTargets(p).length > 0
+            ? step(text, { label: 'استلام العرض المخفّض', target: 'reducedOffer' })
+            : step(text);
+        }
+        const outcome = award ? ` واختارت اللجنة «${award}»` : noWinner ? `. ${noWinner}` : null;
+        if (outcome) return step(`دُقّق العرض المخفّض${outcome}. عاين المحضر واطبعه، ثم حدّث الموقف عند إعادة رفع التوصية`);
+      }
+      const reason = returnReason(p);
+      return step(`أعادت ${committee} التوصية${reason ? ` (${reason})` : ''}. نفّذ المطلوب، ثم حدّث الموقف عند إعادة رفع التوصية`);
+    }
+    case 'reviewApproved':
+      return step(award
+        ? `صادقت ${committee} على التوصية. تصدر جهة التعاقد كتاب الإحالة خلال سبعة أيام عمل من تاريخ المصادقة (ضوابط رقم (4) أحد عشر/11)، ثم حدّث الموقف`
+        : `صادقت ${committee} على التوصية. حدّث الموقف عند اتخاذ الإجراء`);
+    case 'referred':
+    case 'sentToContracts':
+      return null;
+    default:
+      return undefined;
+  }
+}
 
 export type BidderAuditState = { kind: 'empty' } | { kind: 'pending'; count: number } | { kind: 'done' };
 
@@ -68,7 +147,7 @@ export const allExcludedBeforeAnalysis = (bids: { registered: number; excludedBe
 /** تنبيه المستلمة غير المسجّلة، وفارغ حين لا فرق */
 export const unregisteredNote = (bids: TenderPath['bids']): string =>
   bids.expected > bids.registered + bids.excludedBefore
-    ? `. استُلمت (${bids.expected}) عطاءات، وأُدخل منها (${bids.entered}) للتحليل التجاري. العطاء الذي فيه نقص جوهري (كالتأمينات الأولية) يُعدّ مستلماً ولا يُحلَّل تجارياً، وإن لم يكن فيه نقص فأضفه من «إضافة مجهز».`
+    ? `. استُلمت (${bids.expected}) عطاءات، وأُدخل منها (${bids.entered}) للتحليل التجاري. العطاء الذي فيه نقص جوهري (كالتأمينات الأولية) يُعدّ مستلماً ولا يُحلَّل تجارياً، وإن لم يكن فيه نقص فأضفه من «+ مجهز».`
     : '';
 
 /** نص «كل العطاءات استُبعدت»: لا يُقال «كل العطاءات» وفي المستلمة ما لم يُسجَّل */
@@ -112,10 +191,10 @@ const STAGE_ORDER: StageId[] = ['bids', 'study', 'report'];
 
 /** حال مراحل التبويبات الثلاثة، مستنتجة ولا تُخزَّن. كل مرحلة مكتملة بشرطها هي:
  *  الأولى بالكلفة التخمينية ومبالغ كل الشركات المسجّلة وبلا فقرات معلّقة (وبعد اختيار الترسية لا يمنع مجهز بلا مبالغ اكتمالها، لأن اللجنة قررت دونه)، والثانية باختيار الترسية (أو بتوصية بلا فائز حين لا عطاء مؤهل)،
- *  والثالثة بخروج الطلبية من اللجنة بعد الاختيار (آخر موقف: التدقيق أو المراجعة أو الإحالة أو العقود). وأول مرحلة غير مكتملة «قيد العمل»، وما بعدها من غير المكتمل «لم تبدأ» */
+ *  والثالثة بصدور قرار لجنة المراجعة (reviewDecided)، وإرسال الطلبية وحده لا يكفي. وأول مرحلة غير مكتملة «قيد العمل»، وما بعدها من غير المكتمل «لم تبدأ» */
 export function stageStates(p: TenderProject): Record<StageId, StageState> {
   if (withoutAnalysis(p)) {
-    // لا كلفة ولا عطاءات ولا مقارنة: المرحلتان الأوليان مكتملتان، والمحضر بخروج الطلبية من اللجنة
+    // لا كلفة ولا عطاءات ولا مقارنة: المرحلتان الأوليان مكتملتان، والمحضر بـ«إعادة إعلان» أو قرار المراجعة
     const reportDone = noBidsReportDone(p);
     return { bids: 'done', study: 'done', report: reportDone ? 'done' : 'current' };
   }
@@ -124,7 +203,7 @@ export function stageStates(p: TenderProject): Record<StageId, StageState> {
     bids: path.hasEstimate && path.audit.pending === 0
       && (allExcludedBeforeAnalysis(path.bids) || (path.bids.registered > 0 && (path.bids.entered === path.bids.registered || path.award !== null))),
     study: path.award !== null || path.noWinner !== null,
-    report: path.award !== null ? reportLeftCommittee(p) : path.noWinner !== null && noWinnerReportDone(p)
+    report: path.award !== null ? reviewDecided(p) : path.noWinner !== null && noWinnerReportDone(p)
   };
   let seenCurrent = false;
   const out = {} as Record<StageId, StageState>;
@@ -136,7 +215,7 @@ export function stageStates(p: TenderProject): Record<StageId, StageState> {
   return out;
 }
 
-export type NextStepTarget = 'bids' | 'importEstimate' | 'audit' | 'study' | 'report';
+export type NextStepTarget = 'bids' | 'importEstimate' | 'audit' | 'study' | 'report' | 'status' | 'reducedOffer';
 export interface NextStepAction { label: string; target: NextStepTarget; bidderId?: string }
 export interface NextStep {
   /** stageDone: سطر ختام مرحلة العطاءات والتدقيق في تبويبها، أو مرحلة الدراسة والتوصية بعد اختيار الفائز (stageStep وحده) */
@@ -239,6 +318,8 @@ export function stageStep(p: TenderProject, tab?: string, activeBidderId?: strin
 /** الخطوة الواحدة التالية: أول شرط يتحقق، وnull حين لا شيء ينتظر. مستنتجة ولا تُخزَّن */
 export function nextStep(p: TenderProject): NextStep | null {
   if (withoutAnalysis(p)) {
+    const review = reviewStep(p, null, null);
+    if (review !== undefined) return review;
     if (noBidsReportDone(p)) return null;
     return {
       kind: 'report',
@@ -275,6 +356,8 @@ export function nextStep(p: TenderProject): NextStep | null {
   }
   const statusVerb = (p.statusLog?.length ?? 0) > 0 ? 'تحديث' : 'تسجيل';
   if (path.noWinner) {
+    const review = reviewStep(p, null, path.noWinner);
+    if (review !== undefined) return review;
     if (noWinnerReportDone(p)) return null;
     return {
       kind: 'report',
@@ -282,6 +365,11 @@ export function nextStep(p: TenderProject): NextStep | null {
       actions: []
     };
   }
+  if (path.award) {
+    const review = reviewStep(p, path.award.name, null);
+    if (review !== undefined) return review;
+  }
+  // استُلم العرض المخفّض ولم يُختر بعد: خطوة الاختيار المعتادة
   if (!path.award) {
     return {
       kind: 'award',
@@ -290,13 +378,10 @@ export function nextStep(p: TenderProject): NextStep | null {
       actions: [{ label: 'الانتقال إلى الدراسة والتوصية', target: 'study' }]
     };
   }
-  if (!reportLeftCommittee(p)) {
-    // لا زر للموقف هنا (أسامة 2026-11-19): أول موقف يُسجَّل عند إنشاء المناقصة، وتحديثه من شارة الموقف أو «كشف الموقف»
-    return {
-      kind: 'report',
-      text: `اختارت اللجنة «${path.award.name}». الخطوة التالية: معاينة المحضر وطباعته من الشريط أدناه، ثم ${statusVerb} الموقف عند إرساله من شارة الموقف أعلاه أو «كشف الموقف»`,
-      actions: []
-    };
-  }
-  return null;
+  // لا زر للموقف قبل الإرسال (أسامة 2026-11-19): أول موقف يُسجَّل عند إنشاء المناقصة، وتحديثه من شارة الموقف أو «كشف الموقف»
+  return {
+    kind: 'report',
+    text: `اختارت اللجنة «${path.award.name}». الخطوة التالية: معاينة المحضر وطباعته من الشريط أدناه، ثم ${statusVerb} الموقف عند إرساله من شارة الموقف أعلاه أو «كشف الموقف»`,
+    actions: []
+  };
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { stageStep, type NextStepAction } from '../utils/tenderPath';
+import { returnedNotice, stageStep, type NextStepAction } from '../utils/tenderPath';
 import type { TenderProject } from '../types/tender';
 
 interface NextStepBarProps {
@@ -16,7 +16,12 @@ interface NextStepBarProps {
 export const NextStepBar: React.FC<NextStepBarProps> = ({ project, onGo, activeTab, activeBidderId }) => {
   // خطوة مرحلة التبويب المفتوح وحدها، بنصها وأزرارها (stageStep)
   const step = stageStep(project, activeTab, activeBidderId);
-  if (!step) return null;
+  // الإعادة من لجنة المراجعة تُذكر فوق خطوة تبويبي العطاءات والدراسة ولا تحل محلها (تبويب المحضر خطوته هي)
+  const returned = activeTab === 'report' ? null : returnedNotice(project);
+  const notice = returned && (
+    <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 px-3 py-1.5 text-xs font-bold wrap-break-word no-print print:hidden">{returned}</div>
+  );
+  if (!step) return notice || null;
   const pendingWork = step.kind === 'estimate' || step.kind === 'audit' || step.kind === 'bids';
   const tone = pendingWork
     ? 'bg-amber-50 border-amber-200 text-amber-900'
@@ -47,7 +52,12 @@ export const NextStepBar: React.FC<NextStepBarProps> = ({ project, onGo, activeT
       )}
     </>
   );
-  return actions.length > 0
-    ? <nav aria-label="الخطوة التالية" className={className}>{content}</nav>
-    : <div className={className}>{content}</div>;
+  return (
+    <>
+      {notice}
+      {actions.length > 0
+        ? <nav aria-label="الخطوة التالية" className={className}>{content}</nav>
+        : <div className={className}>{content}</div>}
+    </>
+  );
 };

@@ -24,7 +24,7 @@ interface ReportViewProps {
   /** يستأنف العرض الموزون الموقوف للعطاء الفائز ثم ينقل إلى جدول فقراته (لا بدء جديد في الواجهة) */
   onResumeWeightedOffer: (bidderId: string) => void;
   /** استلام العرض المخفّض بعد التفاوض: يُحفظ السابق وتُصفَّر خانات السعر ثم يُنتقل إلى إدخاله */
-  onReceiveReducedOffer: (bidderId: string, letter: ReducedOfferLetter) => void;
+  onReceiveReducedOffer: (bidderId: string, letter: ReducedOfferLetter) => boolean;
   onReducedDirtyChange: (dirty: boolean) => void;
 }
 

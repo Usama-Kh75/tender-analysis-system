@@ -5,9 +5,10 @@ import { OfficialText } from './OfficialText';
 
 interface ReducedOfferCardProps {
   project: TenderProject;
-  /** صاحب التوصية (الافتراضي في القائمة) */
-  defaultBidder: Bidder;
-  onReceive: (bidderId: string, letter: ReducedOfferLetter) => void;
+  /** صاحب التوصية (الافتراضي في القائمة)؛ بغيره «اختر…» */
+  defaultBidder?: Bidder;
+  /** true إن استُلم */
+  onReceive: (bidderId: string, letter: ReducedOfferLetter) => boolean;
   /** كتاب مكتوب لم يُستعمل بعد (يمنع التحديث) */
   onDirtyChange: (dirty: boolean) => void;
 }
@@ -17,7 +18,7 @@ const label = 'block text-xs font-bold text-slate-700 mb-1';
 
 // «عرض مخفّض بعد التفاوض»: لا يُطبع
 export const ReducedOfferCard: React.FC<ReducedOfferCardProps> = ({ project, defaultBidder, onReceive, onDirtyChange }) => {
-  const [bidderId, setBidderId] = useState(defaultBidder.id);
+  const [bidderId, setBidderId] = useState(defaultBidder?.id ?? '');
   const [letterNo, setLetterNo] = useState('');
   const [letterDate, setLetterDate] = useState('');
   const targets = reducedOfferTargets(project);
@@ -33,11 +34,15 @@ export const ReducedOfferCard: React.FC<ReducedOfferCardProps> = ({ project, def
     e.preventDefault();
     if (!bidder) return;
     if (!window.confirm(`استلام العرض المخفّض من (${bidder.name})؟\nتُحفظ أسعاره السابقة وتُصفَّر خانات السعر لإدخال العرض الجديد، ويُعاد اختيار الترسية.`)) return;
-    onReceive(bidder.id, { letterNo, letterDate: letterDate || undefined });
+    // البطاقة قد تبقى مكانها (تبويب العطاءات) لاستلام عرض مجهز آخر، فتُفرَّغ حقول الكتاب
+    if (onReceive(bidder.id, { letterNo, letterDate: letterDate || undefined })) {
+      setLetterNo('');
+      setLetterDate('');
+    }
   };
 
   return (
-    <section aria-labelledby={headingId} className="no-print print:hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
+    <section id="reduced-offer-card" tabIndex={-1} aria-labelledby={headingId} className="no-print print:hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
       <h3 id={headingId} className="text-sm sm:text-base font-black text-slate-800">عرض مخفّض بعد التفاوض</h3>
       <div className="text-xs font-bold text-slate-600 leading-relaxed">
         التفاوض من عمل لجنة المراجعة، والمجهز هو من يقدّم العرض المخفّض. تدقّقه اللجنة كأنه أول تقديم.

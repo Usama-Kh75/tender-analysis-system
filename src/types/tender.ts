@@ -111,6 +111,8 @@ export interface PreviousOffer {
   status: Bidder['status'];
   weightedOffer?: WeightedOfferState;
   awardJustification?: string;
+  // اختيار مجهز آخر أُلغي عند الاستلام، ليعود مع «العودة إلى العرض السابق»
+  clearedChoice?: { bidderId: string; status: 'recommended' | 'awarded'; awardJustification?: string };
   prices: ({ id: string } & Partial<BOQItem>)[];  // حقول السعر والتدقيق وحدها (مع pageNo)، بلا الحقول المشتركة
   letterNo?: string;                  // كتاب التفاوض أو كتاب المجهز بالعرض المخفّض
   letterDate?: string;                // YYYY-MM-DD
@@ -215,13 +217,17 @@ export interface RecommendationBasis {
 export type InvitationType = 'general' | 'limited' | 'twoStage' | 'direct' | 'singleSource';
 
 /** موقف الطلبية: الإجراء الحالي وفرعه الاختياري (انظر utils/orderStatus.ts). */
-export type StatusStage = 'analysis' | 'awaitingBidders' | 'audit' | 'returnedFromAudit' | 'reviewCommittee' | 'referralPending' | 'referred' | 'sentToContracts' | 'readvertise' | 'other';
-export type StatusBranch = 'technical' | 'commercial' | 'documents' | 'negotiation';
+export type StatusStage = 'analysis' | 'awaitingBidders' | 'audit' | 'returnedFromAudit' | 'reviewCommittee' | 'returnedFromReview' | 'reviewApproved' | 'referralPending' | 'referred' | 'sentToContracts' | 'readvertise' | 'other';
+// reduction..otherReturn: أسباب إعادة التوصية من لجنة المراجعة
+export type StatusBranch = 'technical' | 'commercial' | 'documents' | 'negotiation' | 'reduction' | 'restudy' | 'completion' | 'otherReturn';
+/** لجنة المراجعة المعنية: الفرعية أو المركزية (مراحل COMMITTEE_STAGES وحدها) */
+export type ReviewCommitteeKind = 'sub' | 'central';
 
 export interface StatusEntry {
   id: string;
   stage: StatusStage;
   branch?: StatusBranch;
+  committee?: ReviewCommitteeKind;   // غائب = غير محددة (ومنه البيانات القديمة)
   customText?: string;   // تفصيل اختياري يُلحق بالإجراء؛ مطلوب عند 'other' (هو النص كله)، واسم الجهة عند 'referred'
   memoNo?: string;
   memoDate?: string;     // YYYY-MM-DD: تاريخ المذكرة أو الإجراء (اختياري)

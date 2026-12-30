@@ -78,9 +78,18 @@ test('تساوٍ لم يُحسم: تسجيل المبادرات قبل اختي�
 
 test('محضر خرج من اللجنة يفتح الكل ولو عادت علامة على فقرة', () => {
   const p = status(choose(tender([900, 950], { pending: [1] })), 'audit');
-  assert.equal(stageStates(p).report, 'done');
+  // الطلبية القديمة لدى التدقيق: لم يصدر قرار المراجعة ولا يُقفل محضرها
+  assert.equal(stageStates(p).report, 'upcoming');
   assert.equal(stageGate(p, 'study').open, true);
   assert.equal(stageGate(p, 'report').open, true);
+});
+
+test('الإعادة إلى اللجنة تُسقط الاستثناء فيعود القفل المعتاد', () => {
+  for (const stage of ['returnedFromReview', 'returnedFromAudit'] as const) {
+    const p = status(choose(tender([900, 950], { pending: [1] })), stage);
+    assert.equal(stageGate(p, 'study').open, false, stage);
+    assert.equal(stageGate(p, 'report').open, false, stage);
+  }
 });
 
 test('مناقصة بلا تحليل: الكل مفتوح', () => {

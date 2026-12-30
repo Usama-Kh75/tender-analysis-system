@@ -8,6 +8,8 @@ import { chosenWinnerName, noBidsStatusPreset } from './utils/statusPreset';
 import { localDate } from './utils/localDate';
 import { hasBidAmounts, exclusionThresholdOf, offerWinner } from './utils/recommendation';
 import { tenderPath, unpricedCount, type NextStepAction } from './utils/tenderPath';
+import { reducedOfferDefault, reducedOfferTargets, type ReducedOfferLetter } from './utils/reducedOffer';
+import { ReducedOfferCard } from './components/ReducedOfferCard';
 import { exportTenderToExcel } from './utils/excelService';
 import { isOfferLocked, offerStatus, offerDeviationTotals } from './utils/weightedOffer';
 
@@ -401,10 +403,33 @@ export function App() {
       setAuditInitialFilter(initialAuditFilter(target.items));
       setAuditProjectId(currentProject.id);
       scrollToTable();
+    } else if (action.target === 'status') {
+      setIsStatusOpen(true);
+    } else if (action.target === 'reducedOffer') {
+      // بطاقة «المحضر» إن كانت معروضة فيه، وإلا بطاقة تبويب العطاءات
+      goTab(activeTab === 'report' && reducedOfferDefault(currentProject) ? 'report' : 'bids');
+      setTimeout(() => {
+        const card = document.getElementById('reduced-offer-card');
+        card?.scrollIntoView({ behavior: 'smooth' });
+        card?.focus({ preventScroll: true });
+      }, 50);
     } else {
       goTab(action.target);
     }
   };
+
+  const receiveReducedOffer = (id: string, letter: ReducedOfferLetter): boolean => {
+    const error = handleReceiveReducedOffer(id, letter);
+    if (error) { window.alert(error); return false; }
+    handleGo({ label: 'إدخال العرض المخفّض', target: 'bids', bidderId: id });
+    return true;
+  };
+  // أثناء التفاوض أو بعد الإعادة للتخفيض تظهر البطاقة في تبويب العطاءات أيضاً: استلام عرض الأول يقفل «المحضر»
+  // فيتعذّر استلام الثاني منه (المادة (16)/ثانياً/ي: أكثر من مجهز)
+  const lastStatus = currentProject.statusLog?.at(-1);
+  const reducedInBids = !withoutAnalysis(currentProject) && reducedOfferTargets(currentProject).length > 0
+    && ((lastStatus?.stage === 'returnedFromReview' && lastStatus.branch === 'reduction')
+      || (lastStatus?.stage === 'reviewCommittee' && lastStatus.branch === 'negotiation'));
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-100 text-slate-900 font-sans">
@@ -479,6 +504,17 @@ export function App() {
           onOpenExclusionReasons={setExclusionBidderId}
           onReadmit={(id) => setReadmit({ bidderId: id, status: 'pending' })}
         />
+        {reducedInBids && (
+          <div className="mb-4">
+            <ReducedOfferCard
+              key={`${currentProject.id}:${reducedOfferDefault(currentProject)?.id ?? ''}`}
+              project={currentProject}
+              defaultBidder={reducedOfferDefault(currentProject)}
+              onReceive={receiveReducedOffer}
+              onDirtyChange={setIsReducedDirty}
+            />
+          </div>
+        )}
         <DuplicateManagerAlert project={currentProject} />
 
         {/* Dynamic KPI Cards */}
@@ -606,11 +642,7 @@ export function App() {
               onExportExcel={() => exportTenderToExcel(currentProject, activeBidder)}
               onOpenWeightedOffer={(id) => handleGo({ label: 'فتح العرض الموزون', target: 'bids', bidderId: id })}
               onResumeWeightedOffer={resumeOfferFor}
-              onReceiveReducedOffer={(id, letter) => {
-                const error = handleReceiveReducedOffer(id, letter);
-                if (error) { window.alert(error); return; }
-                handleGo({ label: 'إدخال العرض المخفّض', target: 'bids', bidderId: id });
-              }}
+              onReceiveReducedOffer={receiveReducedOffer}
               onReducedDirtyChange={setIsReducedDirty}
             />
           )}
