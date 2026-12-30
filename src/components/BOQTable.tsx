@@ -293,10 +293,12 @@ export const BOQTable: React.FC<BOQTableProps> = ({
   const pendingItems = items.filter(isPending);
   const correctedCount = items.filter(isCommitteeCorrected).length;
   // تذييل «كما قدّمه المجهز»: عدد الفقرات التي في ورقته خطأ، ولو صحّحتها اللجنة بعد ذلك
-  const submittedErrors = asSub ? items.filter(i => {
+  // وبه يعدّ مرشح «فيها أخطاء» ويرشّح في هذا العرض، فلا يخالف التذييل
+  const submittedErrorIds = new Set(asSub ? items.filter(i => {
     const f = submittedFlags(i, unitLostOf(i, findAdoption(i, bidderId, auditLogs)));
     return f.hasMathError || f.hasTextDiscrepancy;
-  }).length : 0;
+  }).map(i => i.id) : []);
+  const submittedErrors = submittedErrorIds.size;
   const estimateSum = items.reduce((s, i) => s + i.estimatedTotal, 0);
   const footerDeviation = ((items.reduce((s, i) => s + (locked ? i.offerTotal ?? i.bidderTotal : i.bidderTotal), 0) - estimateSum) / (estimateSum || 1)) * 100;
 
@@ -317,6 +319,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
 
     if (!matchSearch) return false;
 
+    if (asSub && auditFilter === 'pending') return submittedErrorIds.has(item.id);
     if (auditMode) return auditFilterMatch(item, auditFilter, pinned);
     if (nf === 'deviated') return isDeviatedRow(item);
     if (nf === 'savings') return isSavingRow(item);
@@ -498,7 +501,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                   </button>
                 ))}
               </div>
-              {([['all', `الكل (${items.length})`], ['pending', `فيها أخطاء (${pendingItems.length})`], ['corrected', `مصحّحة (${correctedCount})`]] as const).map(([v, label]) => (
+              {([['all', `الكل (${items.length})`], ['pending', `فيها أخطاء (${asSub ? submittedErrors : pendingItems.length})`], ['corrected', `مصحّحة (${correctedCount})`]] as const).map(([v, label]) => (
                 <button
                   key={v}
                   type="button"
@@ -874,13 +877,13 @@ export const BOQTable: React.FC<BOQTableProps> = ({
                           : 'bg-slate-100 text-slate-700'
                       }`}>
                         {item.estimatedTotal > 0 
-                          ? `${view.deviationPercent > 0 ? '+' : ''}${view.deviationPercent.toFixed(2)}%`
+                          ? <bdi dir="ltr">{formatPercent(view.deviationPercent, 2)}</bdi>
                           : '-'}
                       </span>
                       {/* نسبة مبلغ المجهز الأصلي تحت نسبة العرض مشطوبة، كما يفعل عمود المبلغ، فيبقى سبب التوزين ظاهراً */}
                       {locked && item.estimatedTotal > 0 && isOfferEdited(item) && (
                         <div className="text-[10px] text-slate-500 line-through font-mono mt-0.5" title="نسبة انحراف مبلغ المجهز قبل العرض الموزون">
-                          {item.deviationPercent > 0 ? '+' : ''}{item.deviationPercent.toFixed(2)}%
+                          <bdi dir="ltr">{formatPercent(item.deviationPercent, 2)}</bdi>
                         </div>
                       )}
                     </td>

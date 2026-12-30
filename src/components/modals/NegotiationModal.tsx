@@ -36,7 +36,8 @@ export const NegotiationModal: React.FC<NegotiationModalProps> = ({ project, bid
   // خطأ العطاء نفسه (أخطاء معلّقة) يظهر قبل الكتابة، وخطأ المبلغ بعدها
   const blocked = negotiationError(project, bidder, bidder.totals.totalBidderAmount / 2);
   const error = blocked ?? (!amountText.trim() ? null
-    : readable ? negotiationError(project, bidder, amount) : 'اكتب المبلغ أرقاماً، بفاصلة للآلاف لا نقطة: 5,000,000');
+    : readable ? negotiationError(project, bidder, amount) : 'اكتب المبلغ أرقاماً: الفاصلة كل ثلاثة أرقام للآلاف، والنقطة للكسور فقط، مثل 5,000,000 أو 5,000,000.25');
+  const shownError = error ?? saveError;
   const valid = !error && amount > 0;
   const figures = valid ? negotiationFigures(project, bidder, amount) : null;
   const dirty = amountText.trim() !== (old ? String(old.amount) : '') || letterNo.trim() !== (old?.letterNo ?? '')
@@ -63,9 +64,9 @@ export const NegotiationModal: React.FC<NegotiationModalProps> = ({ project, bid
   return (
     <div ref={dialogRef} className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 print:hidden" role="dialog" aria-modal="true" aria-labelledby="negotiation-title">
       <form onSubmit={submit} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="p-4 bg-slate-900 text-white flex items-center justify-between">
-          <h2 id="negotiation-title" className="text-base font-bold">المبلغ بعد التفاوض: {bidder.name}</h2>
-          <button type="button" onClick={requestClose} aria-label="إغلاق" className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
+        <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-2">
+          <h2 id="negotiation-title" className="min-w-0 break-words text-base font-bold">المبلغ بعد التفاوض: <bdi>{bidder.name}</bdi></h2>
+          <button type="button" onClick={requestClose} aria-label="إغلاق" className="shrink-0 p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -83,11 +84,11 @@ export const NegotiationModal: React.FC<NegotiationModalProps> = ({ project, bid
               dir="ltr"
               value={amountText}
               onChange={(e) => { setAmountText(e.target.value); setSaveError(null); }}
-              aria-invalid={!!error}
-              aria-describedby={error ? 'negotiation-error' : undefined}
+              aria-invalid={!!shownError}
+              aria-describedby={shownError ? 'negotiation-error' : undefined}
               className={field}
             />
-            {(error || saveError) && <p id="negotiation-error" role="alert" className="text-xs font-bold text-rose-700 mt-1">{error ?? saveError}</p>}
+            {shownError && <p id="negotiation-error" role="alert" className="text-xs font-bold text-rose-700 mt-1">{shownError}</p>}
           </div>
           <div className="text-xs font-bold rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-slate-700" aria-live="polite">
             {figures ? (
