@@ -276,7 +276,7 @@ export const MultiBidderMatrix: React.FC<MultiBidderMatrixProps> = ({
                             type="button"
                             onClick={() => onReadmit(bidder.id, 'qualified')}
                             title={readmissionLine(bidder.readmission)}
-                            aria-label={`سند إعادة قبول ${bidder.name}: ${readmissionLine(bidder.readmission)}`}
+                            aria-label={`سند القبول: ${bidder.name} — ${readmissionLine(bidder.readmission)}`}
                             className="mr-1.5 text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold px-2 py-1 rounded border border-emerald-200 cursor-pointer"
                           >
                             سند القبول

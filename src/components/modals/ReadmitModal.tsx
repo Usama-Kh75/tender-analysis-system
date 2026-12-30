@@ -26,8 +26,9 @@ export const ReadmitModal: React.FC<ReadmitModalProps> = ({ bidder, status, onSa
   // تُعرض الحالة وتُغيَّر هنا: أسهم لوحة المفاتيح على قائمة المصفوفة تفتح النافذة عند أول خيار
   const [target, setTarget] = useState(status);
   const firstRef = useRef<HTMLInputElement>(null);
+  const statusRef = useRef<HTMLSelectElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  useDialogFocus(dialogRef, { initialFocus: firstRef, onEscape: onClose });
+  useDialogFocus(dialogRef, { initialFocus: excluded ? statusRef : firstRef, onEscape: onClose });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,7 +42,7 @@ export const ReadmitModal: React.FC<ReadmitModalProps> = ({ bidder, status, onSa
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="shrink-0 p-2 bg-emerald-500/20 text-emerald-300 rounded-lg"><RotateCcw className="w-5 h-5" /></div>
-            <h2 id="readmit-title" className="text-base font-bold">{excluded ? 'إعادة قبول عطاء' : 'سند إعادة قبول'} (<bdi>{bidder.name}</bdi>)</h2>
+            <h2 id="readmit-title" className="min-w-0 wrap-break-word text-base font-bold">{excluded ? 'إعادة قبول عطاء' : 'سند إعادة قبول'} (<bdi>{bidder.name}</bdi>)</h2>
           </div>
           <button type="button" onClick={onClose} aria-label="إغلاق" className="shrink-0 p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer">
             <X className="w-5 h-5" />
@@ -52,9 +53,9 @@ export const ReadmitModal: React.FC<ReadmitModalProps> = ({ bidder, status, onSa
           {excluded && (
             <div>
               <label htmlFor="readmit-status" className={label}>الحالة بعد إعادة القبول</label>
-              <select id="readmit-status" value={target} onChange={(e) => setTarget(e.target.value as 'pending' | 'qualified')} className={field}>
-                <option value="qualified">مؤهل فنياً ومالياً</option>
+              <select id="readmit-status" ref={statusRef} value={target} onChange={(e) => setTarget(e.target.value as 'pending' | 'qualified')} className={field}>
                 <option value="pending">قيد التدقيق</option>
+                <option value="qualified">مؤهل فنياً ومالياً</option>
               </select>
             </div>
           )}
