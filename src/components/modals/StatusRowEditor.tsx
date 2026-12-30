@@ -5,6 +5,7 @@ import { toLatinDigits } from '../../utils/calculations';
 import type { createStatusHandlers } from '../../app/statusHandlers';
 import type { createStatusOrderHandlers } from '../../app/statusOrderHandlers';
 import { OrderStatusModal } from './OrderStatusModal';
+import { referralSettlement } from '../../utils/referralSettlement';
 import { chosenWinnerName } from '../../utils/statusPreset';
 
 interface StatusRowEditorProps {
@@ -118,7 +119,7 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
       <OrderStatusModal
         isOpen stacked onClose={onClose}
         title="تعديل موقف الطلبية" subtitle={[project!.referenceNumber, project!.title].filter(Boolean).join(' — ')}
-        statusLog={project!.statusLog ?? []} suggestions={[...new Set(project!.bidders.map(b => b.name.trim()).filter(Boolean))]} winnerName={chosenWinnerName(project!)} detailsSlot={detailsSection}
+        statusLog={project!.statusLog ?? []} suggestions={[...new Set(project!.bidders.map(b => b.name.trim()).filter(Boolean))]} winnerName={chosenWinnerName(project!)} settlement={referralSettlement(project!)} detailsSlot={detailsSection}
         onAdd={tenderHandlers!.handleAddStatus} onEdit={tenderHandlers!.handleEditStatus} onDelete={tenderHandlers!.handleDeleteStatus}
       />
     );
@@ -128,7 +129,7 @@ export const StatusRowEditor: React.FC<StatusRowEditorProps> = ({ mode, project,
       isOpen stacked onClose={onClose}
       title={mode === 'new' ? 'طلبية بلا تحليل' : 'تعديل موقف الطلبية'}
       subtitle={mode === 'new' ? 'أدخل بياناتها ثم احفظ لتضيف مواقفها' : [order!.referenceNumber, order!.title].filter(Boolean).join(' — ')}
-      statusLog={order?.statusLog ?? []} detailsSlot={detailsSection}
+      statusLog={order?.statusLog ?? []} settlement={order ? referralSettlement(order) : null} detailsSlot={detailsSection}
       statusHidden={mode === 'new'} statusHiddenNote="احفظ بيانات الطلبية أولاً ثم أضف مواقفها"
       onAdd={(i) => orderHandlers.handleAddOrderStatus(order!.id, i)}
       onEdit={(id, i) => orderHandlers.handleEditOrderStatus(order!.id, id, i)}

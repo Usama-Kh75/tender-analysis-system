@@ -6,6 +6,8 @@ import { localDate } from '../../utils/localDate';
 import type { StatusInput } from '../../app/statusHandlers';
 import { WINNER_DETAIL_STAGES } from '../../utils/statusPreset';
 import { useDialogFocus } from '../../app/useDialogFocus';
+import type { ReferralSettlement } from '../../utils/referralSettlement';
+import { SettlementLine } from '../SettlementLine';
 
 interface OrderStatusModalProps {
   isOpen: boolean;
@@ -17,6 +19,8 @@ interface OrderStatusModalProps {
   suggestions?: string[];
   // اسم العطاء الذي اختارته اللجنة (إن وُجد): يملأ تفصيل «قيد الإحالة» و«تمت الإحالة» حين يكون فارغاً
   winnerName?: string | null;
+  // حسم الإحالة (يحسبه من يملك الطلبية)
+  settlement?: ReferralSettlement | null;
   // قسم بيانات يظهر فوق نموذج الموقف (المحرر في كشف الموقف)
   detailsSlot?: React.ReactNode;
   // يخفي نموذج الموقف وسجله (طلبية جديدة لم تُحفظ بياناتها بعد)
@@ -35,7 +39,7 @@ const labelClass = 'block text-xs font-bold text-slate-700 mb-1';
 // نافذة موقف الطلبية: إضافة موقف جديد، وسجل المواقف (الأحدث أولاً) مع تعديل وحذف
 export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
   isOpen, onClose, title = 'موقف الطلبية', subtitle = 'أين الطلبية الآن وبأي مذكرة، والأخير في السجل هو الموقف الحالي',
-  statusLog, suggestions = [], winnerName, detailsSlot, statusHidden, statusHiddenNote, stacked, onAdd, onEdit, onDelete
+  statusLog, suggestions = [], winnerName, settlement = null, detailsSlot, statusHidden, statusHiddenNote, stacked, onAdd, onEdit, onDelete
 }) => {
   const [stage, setStage] = useState<StatusStage>('analysis');
   const [branch, setBranch] = useState<StatusBranch | ''>('');
@@ -138,6 +142,7 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
         </div>
 
         <div className="p-6 space-y-5 bg-slate-50 flex-1 overflow-y-auto">
+          <SettlementLine value={settlement} />
           {detailsSlot}
 
           {statusHidden ? (
@@ -180,6 +185,7 @@ export const OrderStatusModal: React.FC<OrderStatusModalProps> = ({
                   {stage === 'other' ? <>النص <span className="text-rose-600">*</span></>
                     : branch === 'otherReturn' ? <>سبب الإعادة بالتفصيل <span className="text-rose-600">*</span></>
                     : stage === 'referred' ? 'الجهة المحال إليها أو تفصيل الإحالة (اختياري)'
+                    : stage === 'audit' || stage === 'returnedFromAudit' || stage === 'reviewCommittee' ? 'سبب عدم الحسم أو تفصيل (اختياري)'
                     : 'تفصيل يُلحق بالإجراء (اختياري)'}
                 </label>
                 <input

@@ -10,7 +10,7 @@ import { BRANCH_LABELS, currentStatus, reviewCommitteeName } from './orderStatus
 import { liveLogs, RECEIVE_REDUCED_ACTION } from './bidderAuditEngine';
 import { reducedOfferTargets } from './reducedOffer';
 import { excludedBeforeAnalysisCount, isThirdOrLaterAnnouncement, reannounceTimes, singleBidFirstAnnouncement, withoutAnalysis } from './tenderDetails';
-import type { StatusStage } from '../types/tender';
+import type { StatusEntry, StatusStage } from '../types/tender';
 
 /** الموقف يُسجَّل من أول يوم تدخل فيه الطلبية ويتبع عمل اللجنة (أسامة 2026-11-19)، فوجوده لا يعني أن المحضر انتهى.
  *  «خرجت من اللجنة» أي أنها ليست بيدها الآن: يعتمد عليها تنبيه النفاذية وقفل المراحل وحدهما، ولا تعني انتهاء المحضر
@@ -21,17 +21,28 @@ export const reportLeftCommittee = (p: TenderProject): boolean => {
   return !!s && REPORT_DONE_STAGES.has(s as StatusStage);
 };
 
-/** صدر قرار لجنة المراجعة: آخر موقف مصادقتها أو ما بعدها (الإحالة أو العقود)، أو «قيد الإحالة» يسبقه مباشرة
- *  (بتخطي «قيد الإحالة» المتتالية) «صادقت». الإعادة بعد المصادقة تقطعها، لأن آخر موقف هو الحكم */
-export function reviewDecided(p: TenderProject): boolean {
-  const log = p.statusLog ?? [];
+/** قيد المصادقة الذي يستند إليه آخر موقف: «صادقت» نفسها، أو التي تسبق «قيد الإحالة» المتتالية مباشرة */
+function standingApproval(log: StatusEntry[]): StatusEntry | undefined {
   let i = log.length - 1;
-  const last = log[i]?.stage;
-  if (last === 'reviewApproved' || last === 'referred' || last === 'sentToContracts') return true;
-  if (last !== 'referralPending') return false;
   while (log[i]?.stage === 'referralPending') i--;
-  return log[i]?.stage === 'reviewApproved';
+  return log[i]?.stage === 'reviewApproved' ? log[i] : undefined;
 }
+
+/** صدر قرار بحسب السجل وحده (ويصلح للطلبية بلا تحليل): آخر موقف مصادقة اللجنة أو ما بعدها (الإحالة أو العقود)،
+ *  أو «قيد الإحالة» يسبقه مباشرة «صادقت». الإعادة بعد المصادقة تقطعها، لأن آخر موقف هو الحكم */
+export function logReviewDecided(log: StatusEntry[] = []): boolean {
+  const last = log.at(-1)?.stage;
+  return last === 'referred' || last === 'sentToContracts' || !!standingApproval(log);
+}
+
+/** المصادقة تخص التوصية التي رُفعت: عرض مخفّض استُلم بعدها (قيد حي) يبطلها، ولا أثر له بعد الإحالة */
+export function approvalSuperseded(p: TenderProject): boolean {
+  const approval = standingApproval(p.statusLog ?? []);
+  return !!approval && reducedReceivedSince(p, approval.recordedAt);
+}
+
+/** صدر قرار لجنة المراجعة على التوصية القائمة */
+export const reviewDecided = (p: TenderProject): boolean => logReviewDecided(p.statusLog) && !approvalSuperseded(p);
 
 /** توصيتها إعادة إعلان (لم ترد عطاءات أو لا عطاء مؤهلاً): محضرها منتهٍ بموقف «إعادة إعلان» أو بقرار المراجعة */
 export const noBidsReportDone = (p: TenderProject): boolean => currentStatus(p)?.stage === 'readvertise' || reviewDecided(p);
@@ -67,6 +78,7 @@ function reviewStep(p: TenderProject, award: string | null, noWinner: string | n
   const s = currentStatus(p);
   const step = (text: string, action: NextStepAction = SHOW_STATUS): NextStep => ({ kind: 'report', text, actions: [action] });
   const committee = reviewCommitteeName(s?.committee);
+  if (approvalSuperseded(p)) return step('تغيّرت التوصية بعد مصادقة لجنة المراجعة. حدّث الموقف عند إعادة رفعها');
   switch (s?.stage) {
     case 'audit':
       return step('الطلبية لدى قسم الرقابة والتدقيق الداخلي. سجّل الموقف عند صدور نتيجة التدقيق');

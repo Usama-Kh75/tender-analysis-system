@@ -7,6 +7,8 @@ import { nextStep, reportLeftCommittee, returnedNotice, reviewDecided, stageStat
 import { stageGate } from '../src/utils/stageLock';
 import { analysisPath } from '../src/utils/analysisPath';
 import { RECEIVE_REDUCED_ACTION } from '../src/utils/bidderAuditEngine';
+import { referralSettlement } from '../src/utils/referralSettlement';
+import { buildStatusSheetWorkbook, defaultStatusColumns } from '../src/utils/statusSheetExcel';
 import { statusLag } from '../src/utils/statusLag';
 import { validityAlert } from '../src/utils/bidValidity';
 import {
@@ -198,4 +200,80 @@ test('حقل اللجنة: يبقى بعد التحميل، ويُحذف الف�
   assert.ok('log' in edited && !('committee' in edited.log[0]));
   const rows = statusSheetRows([withLog(tender(), entry('returnedFromReview', 1, { branch: 'reduction', committee: 'sub' }))]);
   assert.deepEqual([rows[0].tone, rows[0].action], ['returned', 'معادة من لجنة المراجعة الفرعية: تخفيض الأسعار']);
+});
+
+const reasonOf = (p: TenderProject): string | null => {
+  const v = referralSettlement(p);
+  return v === null ? null : v.settled ? 'حُسمت' : v.reason;
+};
+
+test('حسم الإحالة: كل مرحلة وسببها، وما لا يُعرض فيه شيء', () => {
+  const p = tender();
+  const of = (stage: StatusStage, extra: Partial<StatusEntry> = {}) => reasonOf(withLog(p, entry(stage, 1, extra)));
+  assert.equal(reasonOf(p), null);
+  assert.equal(of('referred'), 'حُسمت');
+  assert.equal(of('sentToContracts'), 'حُسمت');
+  assert.equal(of('reviewApproved'), 'حُسمت');
+  assert.equal(of('analysis', { branch: 'technical' }), 'قيد التحليل: بانتظار نتيجة التحليل الفني من الجهة الطالبة');
+  assert.equal(of('awaitingBidders', { customText: 'عن المبادرات' }), 'بانتظار إجابة الشركات — عن المبادرات');
+  assert.equal(of('audit'), 'لدى قسم الرقابة والتدقيق الداخلي');
+  assert.equal(of('returnedFromAudit'), 'معادة من التدقيق إلى اللجنة');
+  assert.equal(of('reviewCommittee', { committee: 'central', customText: 'نقص توقيع' }), 'بانتظار قرار لجنة المراجعة المركزية — نقص توقيع');
+  assert.equal(of('reviewCommittee', { branch: 'negotiation' }), 'قيد التفاوض');
+  assert.equal(of('returnedFromReview', { branch: 'reduction', customText: 'إلى الكلفة' }), 'تخفيض الأسعار — إلى الكلفة');
+  assert.equal(of('referralPending'), 'لم يُسجَّل قرار لجنة المراجعة');
+  assert.equal(of('readvertise'), null);
+  assert.equal(of('other', { customText: 'ملغاة' }), null);
+  assert.equal(of('future' as StatusStage), null);
+  // المصادقة بلا ترسية مختارة
+  assert.equal(reasonOf(withLog(tender([900, 950], null), entry('reviewApproved'))), 'صادقت اللجنة على التوصية ولم تتم الإحالة');
+  assert.equal(reasonOf(withLog(tender([900, 950], null), entry('reviewApproved'), entry('referralPending', 2))), 'صادقت اللجنة على التوصية ولم تتم الإحالة');
+});
+
+test('حسم الإحالة: الطلبية بلا تحليل على سجلها وحده، وعمود الكشف وExcel', () => {
+  const order = (id: string, n: string, stage: StatusStage) => ({ id, referenceNumber: n, title: 'ط', statusLog: [entry(stage)], updatedAt: at(1) });
+  assert.deepEqual(referralSettlement(order('o', '1', 'reviewApproved')), { settled: true });
+  assert.deepEqual(referralSettlement(order('o', '1', 'audit')), { settled: false, reason: 'لدى قسم الرقابة والتدقيق الداخلي' });
+  const rows = statusSheetRows([], [order('a', '1 / 26 / 1', 'referred'), order('b', '2 / 26 / 1', 'audit'), order('c', '3 / 26 / 1', 'readvertise')]);
+  assert.deepEqual(rows.map(r => r.settlement), ['حُسمت', 'لم تُحسم', '']);
+  assert.ok(defaultStatusColumns(rows).includes('settlement'));
+  assert.ok(!defaultStatusColumns([rows[2]]).includes('settlement'));
+  const ws = Object.values(buildStatusSheetWorkbook(rows, '2026-01-02', ['settlement']).Sheets)[0];
+  const cells = Object.entries(ws).filter(([k]) => !k.startsWith('!')).map(([, c]) => (c as { v: unknown }).v);
+  for (const v of ['حسم الإحالة', 'حُسمت', 'لم تُحسم']) assert.ok(cells.includes(v), v);
+});
+
+test('المصادقة لا تسري بعد عرض مخفّض لاحق، والإحالة لا تتأثر، والقفل كما هو', () => {
+  const approved = withLog(tender(), entry('reviewApproved'));
+  const chooseAgain = (p: TenderProject): TenderProject => ({ ...p, bidders: p.bidders.map((b, i) => i === 0 ? priced(b, 800, { status: 'recommended' }) : b) });
+  const after = chooseAgain(reduce(approved, approved.bidders[0].id));
+  assert.equal(reviewDecided(after), false);
+  assert.equal(report(after), 'current');
+  assert.equal(reportLeftCommittee(after), true);
+  assert.equal(reasonOf(after), 'تغيّرت التوصية بعد المصادقة');
+  assert.equal(nextStep(after)!.text, 'تغيّرت التوصية بعد مصادقة لجنة المراجعة. حدّث الموقف عند إعادة رفعها');
+  assert.deepEqual(nextStep(after)!.actions.map(a => a.target), ['status']);
+  assert.equal(statusLag(after), null);
+  const pending = withLog(after, ...approved.statusLog!, entry('referralPending', 2));
+  assert.equal(reviewDecided(pending), false);
+  assert.match(nextStep(pending)!.text, /^تغيّرت التوصية بعد مصادقة/);
+  for (const stage of ['referred', 'sentToContracts'] as const) {
+    const done = withLog(after, ...approved.statusLog!, entry(stage, 2));
+    assert.equal(reviewDecided(done), true);
+    assert.equal(reasonOf(done), 'حُسمت');
+  }
+  // مصادقة أحدث من الاستلام تسري
+  const later = { ...entry('reviewApproved', 2), recordedAt: new Date(Date.now() + 60000).toISOString() };
+  assert.equal(reviewDecided(withLog(after, ...approved.statusLog!, later)), true);
+});
+
+test('العودة لا تعيد الاختيار الملغى إن استلم مجهز ثالث بعد الاستلام', async () => {
+  const p = tender([900, 950, 960], 1);
+  const [a, , c] = p.bidders;
+  const first = reduce(p, a.id);
+  // وقت الاستلام الثاني أحدث يقيناً
+  await new Promise(r => setTimeout(r, 5));
+  const second = reduce(first, c.id);
+  assert.deepEqual(restore(second, a.id).bidders.map(x => x.status), ['pending', 'pending', 'pending']);
+  assert.equal(restore(first, a.id).bidders[1].status, 'recommended');
 });

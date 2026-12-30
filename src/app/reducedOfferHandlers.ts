@@ -91,11 +91,12 @@ export function createReducedOfferHandlers(project: TenderProject, saveProject: 
       ...(previous.weightedOffer ? { weightedOffer: previous.weightedOffer } : {}),
       ...(older.length ? { previousOffers: older } : {})
     };
-    // اختيار المجهز الآخر الذي ألغاه الاستلام يعود إن لم يُختر غيره، وما دام مبلغه لم يتبدّل بعرض مخفّض لاحق
+    // اختيار المجهز الآخر الذي ألغاه الاستلام يعود إن لم يُختر غيره، وما دام لم يستلم أي مجهز آخر عرضاً مخفّضاً بعده
+    // (تغيّرت المقارنة، فتختار اللجنة من جديد)
     const cleared = previous.clearedChoice;
-    const winner = cleared && !otherChosen && !chosen(restored)
-      ? project.bidders.find(b => b.id === cleared.bidderId && b.id !== bidderId && hasBidAmounts(b) && b.status !== 'disqualified'
-        && !((b.previousOffers?.at(-1)?.recordedAt ?? '') > previous.recordedAt))
+    const laterReceive = project.bidders.some(b => b.id !== bidderId && (b.previousOffers?.at(-1)?.recordedAt ?? '') > previous.recordedAt);
+    const winner = cleared && !otherChosen && !chosen(restored) && !laterReceive
+      ? project.bidders.find(b => b.id === cleared.bidderId && b.id !== bidderId && hasBidAmounts(b) && b.status !== 'disqualified')
       : undefined;
     const updated: TenderProject = {
       ...project,

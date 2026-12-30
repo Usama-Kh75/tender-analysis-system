@@ -56,7 +56,8 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
     if (next.has(key)) next.delete(key); else next.add(key);
     setChosenCols(next);
   };
-  const stateColSpan = cols.filter(c => c.key === 'action' || c.key === 'memoNo' || c.key === 'date').length;
+  const isStateCol = (key: string) => key === 'action' || key === 'settlement' || key === 'memoNo' || key === 'date';
+  const stateColSpan = cols.filter(c => isStateCol(c.key)).length;
   const canOutput = rows.length > 0;
   const hiddenIds = rows.flatMap(r => r.hiddenPreviousIds);
   const setHidden = (kind: 'tender' | 'order', id: string, hidden: boolean) => {
@@ -173,14 +174,13 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
               <thead>
                 <tr className="status-sheet-head bg-slate-100 font-black text-center">
                   {cols.map(c => {
-                    const inState = c.key === 'action' || c.key === 'memoNo' || c.key === 'date';
-                    if (inState) return c.key === 'action' ? <th key="state" scope="colgroup" colSpan={stateColSpan} className={cell}>الموقف</th> : null;
+                    if (isStateCol(c.key)) return c.key === 'action' ? <th key="state" scope="colgroup" colSpan={stateColSpan} className={cell}>الموقف</th> : null;
                     return <th key={c.key} scope="col" rowSpan={2} className={cell}>{c.header}</th>;
                   })}
                   <th scope="col" rowSpan={2} className={`${cell} no-print`}><span className="sr-only">تعديل</span></th>
                 </tr>
                 <tr className="status-sheet-head bg-slate-100 font-black text-center">
-                  {cols.filter(c => c.key === 'action' || c.key === 'memoNo' || c.key === 'date').map(c => (
+                  {cols.filter(c => isStateCol(c.key)).map(c => (
                     <th key={c.key} scope="col" className={cell}>{c.header}</th>
                   ))}
                 </tr>
@@ -189,7 +189,7 @@ export const StatusSheetModal: React.FC<StatusSheetModalProps> = ({ isOpen, onCl
                 {rows.map(r => (
                   <tr key={`${r.kind}-${r.id}`} className={`break-inside-avoid${r.tone !== 'none' ? ` ${TONE_STYLES[r.tone].className}` : ''}`}>
                     {cols.map(c => (
-                      <td key={c.key} className={`${c.align === 'center' ? `${cell} text-center` : cell}${c.key === 'referenceNumber' ? ' whitespace-nowrap' : c.key === 'action' || c.key === 'note' ? ' whitespace-pre-line' : ''}`}>
+                      <td key={c.key} className={`${c.align === 'center' ? `${cell} text-center` : cell}${c.key === 'referenceNumber' || c.key === 'settlement' ? ' whitespace-nowrap' : c.key === 'action' || c.key === 'note' ? ' whitespace-pre-line' : ''}`}>
                         {c.key === 'no' || c.key === 'announcement' ? r[c.key] : c.align === 'center' ? <bdi>{r[c.key]}</bdi> : r[c.key]}
                         {c.key === 'action' && r.previous.map(p => (
                           <span key={`${p.kind}-${p.id}`} className="block text-[11px] text-slate-600 mt-1 no-print print:hidden">{p.text}</span>

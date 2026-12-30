@@ -3,6 +3,7 @@ import { announcementLabel, receivedBidsText } from './tenderDetails';
 import { compareOrderNumbers, formatOrderNumber } from './orderNumber';
 import { statusLag } from './statusLag';
 import { validityAlert } from './bidValidity';
+import { referralSettlement, settlementLabel } from './referralSettlement';
 import { localDate } from './localDate';
 
 const sheetValidity = (p: TenderProject) => {
@@ -191,6 +192,8 @@ export interface StatusSheetRow {
   /** العطاءات المستلمة: «0» تعني لم ترد عطاءات، وفارغ = غير مُدخل */
   receivedBids: string;
   action: string;
+  /** حسم الإحالة: «حُسمت» أو «لم تُحسم» أو فارغ (السبب في خلية الإجراء بجانبه) */
+  settlement: string;
   memoNo: string;
   date: string;
   note: string;
@@ -284,6 +287,7 @@ export function statusSheetRows(projects: TenderProject[], orders: StatusOrder[]
       receivedAt: formatSheetDate(p.receivedAt),
       receivedBids: receivedBidsText(p.receivedBidsCount),
       action: s ? statusText(s) : '',
+      settlement: settlementLabel(referralSettlement(p)),
       memoNo: s?.memoNo ?? '',
       date: s ? formatSheetDate(s.memoDate) : '',
       note: s?.note ?? '',

@@ -4,6 +4,8 @@ import type { ReviewCommitteeKind, StatusBranch, StatusStage, TenderProject } fr
 import { branchesOf, BRANCH_LABELS, COMMITTEE_LABELS, COMMITTEE_STAGES, MEMO_HINT, MEMO_HINT_STAGES, STAGE_LABELS, STAGE_ORDER, formatSheetDate, statusLine, statusText } from '../utils/orderStatus';
 import { localDate } from '../utils/localDate';
 import { analysisPath } from '../utils/analysisPath';
+import { referralSettlement } from '../utils/referralSettlement';
+import { SettlementLine } from './SettlementLine';
 import type { StatusInput } from '../app/statusHandlers';
 import { chosenWinnerName, WINNER_DETAIL_STAGES, type StatusFormPreset } from '../utils/statusPreset';
 
@@ -135,6 +137,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
       </div>
       <div>
         <div className="p-6 space-y-5">
+          <SettlementLine value={referralSettlement(project)} />
           {/* مسار التحليل: مشتق من حالة المناقصة وسجل تدقيقها، لا يُخزَّن ولا يغيّر سجل المواقف أدناه */}
           <section aria-labelledby="analysis-path-title">
             <h3 id="analysis-path-title" className="text-sm font-black text-slate-800">مسار التحليل</h3>
@@ -202,6 +205,7 @@ export const OrderStatusPanel: React.FC<OrderStatusPanelProps> = ({ project, onA
                   {stage === 'other' ? <>النص <span className="text-rose-600">*</span></>
                     : branch === 'otherReturn' ? <>سبب الإعادة بالتفصيل <span className="text-rose-600">*</span></>
                     : stage === 'referred' ? 'الجهة المحال إليها أو تفصيل الإحالة (اختياري)'
+                    : stage === 'audit' || stage === 'returnedFromAudit' || stage === 'reviewCommittee' ? 'سبب عدم الحسم أو تفصيل (اختياري)'
                     : 'تفصيل يُلحق بالإجراء (اختياري)'}
                 </label>
                 <input
