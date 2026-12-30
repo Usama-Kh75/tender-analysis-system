@@ -50,7 +50,7 @@ const CONDITION_WORDS = ['بشرط', 'شريطة', 'مشروط', 'شرط أن'];
 // النسبة ذات الإشارة تُعزل من اليسار إلى اليمين، وإلا طُبعت إشارتها على يمين الرقم أو علامة % على يساره.
 // الشرطة بعد رقم أو % مدى («10-20%») لا إشارة، فلا يُقطع
 const signedLtr = (text: string): React.ReactNode =>
-  text.split(/((?<![\d٠-٩.,%])[+-]\d[\d,.]*%)/).map((part, i) => i % 2 ? <bdi key={i} dir="ltr">{part}</bdi> : part);
+  text.split(/((?<![\d٠-٩%])[+-]\d[\d,.]*%)/).map((part, i) => i % 2 ? <bdi key={i} dir="ltr">{part}</bdi> : part);
 
 /** نص التوصية كما يصوغه النظام، بمقاطعه العريضة */
 const RecommendationBlocks: React.FC<{ blocks: RecommendationBlock[] }> = ({ blocks }) => (
