@@ -24,6 +24,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.35.0',
+    date: '2026-12-30',
+    notes: [
+      'تسجيل المبلغ المخفّض بعد التفاوض في تبويب «المحضر»، وتصدير جدول أسعار جديد يساويه ليوقّعه المجهز.'
+    ]
+  },
+  {
     version: '1.34.0',
     date: '2026-12-23',
     notes: [
