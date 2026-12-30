@@ -7,6 +7,7 @@ import { INVITATION_TYPES, INVITATION_TYPE_ORDER, invitationTypeInfo, ANNOUNCEME
 import { toLatinDigits } from '../../utils/calculations';
 import { exclusionThresholdOf } from '../../utils/recommendation';
 import { useDialogFocus } from '../../app/useDialogFocus';
+import { UNDO_LIMIT } from '../../utils/undo';
 
 interface ProjectSettingsModalProps {
   isOpen: boolean;
@@ -512,7 +513,7 @@ export const ProjectSettingsModal: React.FC<ProjectSettingsModalProps> = ({
               </label>
             </div>
             <p className="text-[11px] text-rose-700 mb-3">
-              «مسح كل المجهزين» يمكن الرجوع عنه بزر «تراجع» ما دامت الصفحة مفتوحة. أما حذف المناقصة وإعادة ضبط النظام فنهائيان لا رجوع عنهما. يُنصح بتنزيل نسخة احتياطية أولاً من الأعلى.
+              «مسح كل المجهزين» يمكن الرجوع عنه بزر «تراجع» ما دامت الصفحة مفتوحة، وهو يحفظ آخر {UNDO_LIMIT} إجراءً فقط. أما حذف المناقصة وإعادة ضبط النظام فنهائيان لا رجوع عنهما. يُنصح بتنزيل نسخة احتياطية أولاً من الأعلى.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <button

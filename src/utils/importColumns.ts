@@ -63,9 +63,9 @@ export const autoDetectRoles = (headers: string[], selectedDocType: ImportDocTyp
       return 'writtenText';
     }
 
-    // الكلفة التخمينية: مبلغها فقط (لا دور لمفردها أو سعرها، فيُشتق من المبلغ والكمية)
+    // الكلفة التخمينية: مبلغها فقط (لا دور لمفردها أو سعرها أو كلفة وحدتها، فيُشتق من المبلغ والكمية)
     if (clean.includes('تخمين') || clean.includes('estimated')) {
-      return /مفرد|unit/.test(clean) || (/سعر|price/.test(clean) && !isTotal) ? 'ignore' : 'estimatedTotal';
+      return /مفرد|وحد[ةه]|unit|\brate\b/.test(clean) || (/سعر|price/.test(clean) && !isTotal) ? 'ignore' : 'estimatedTotal';
     }
 
     // 3. سعر المفرد («سعر الوحدة» و«السعر» كذلك، لا «السعر الكلي»)

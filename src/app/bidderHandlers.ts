@@ -15,6 +15,7 @@ import { EditContext } from './editContext';
 import { withoutBidderPrices } from './itemFields';
 import { addOrReplacePlaceholder } from '../utils/placeholderBidder';
 import { daysWord, executionWord } from '../utils/recommendationText';
+import { UNDO_LIMIT } from '../utils/undo';
 
 /** العدد المستلم كما أُدخل (الصفر عدد صحيح: لم ترد عطاءات)، وغير الصالح أو الفارغ غير محدد */
 const rawCount = (n: number | undefined): string | undefined => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? String(n) : undefined);
@@ -139,7 +140,7 @@ export function createBidderHandlers(ctx: EditContext, { closeSettings }: { clos
     const target = currentProject.bidders.find(b => b.id === bidderId);
     if (!target) return;
 
-    if (!window.confirm(`هل أنت متأكد من حذف المجهز (${target.name}) بعطائه كله؟\n\nيمكن الرجوع عن الحذف بزر «تراجع» ما دامت الصفحة مفتوحة.`)) {
+    if (!window.confirm(`هل أنت متأكد من حذف المجهز (${target.name}) بعطائه كله؟\n\nيمكن الرجوع عن الحذف بزر «تراجع» ما دامت الصفحة مفتوحة، وهو يحفظ آخر ${UNDO_LIMIT} إجراءً فقط.`)) {
       return;
     }
 

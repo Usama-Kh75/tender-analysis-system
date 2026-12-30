@@ -6,9 +6,10 @@ import { autoDetectRoles, duplicateRoleMessage } from '../src/utils/importColumn
 const role = (header: string, doc: 'bidder' | 'estimated' | 'both' = 'bidder') => autoDetectRoles([header], doc)[0];
 
 test('السعر أو المفرد التخميني يُتجاهل، والمبلغ التخميني وحده يُقرأ', () => {
-  for (const h of ['السعر التخميني', 'سعر المفرد التخميني', 'المفرد التخميني', 'مبلغ المفرد التخميني', 'Estimated Unit Price', 'Estimated Price'])
+  for (const h of ['السعر التخميني', 'سعر المفرد التخميني', 'المفرد التخميني', 'مبلغ المفرد التخميني', 'Estimated Unit Price', 'Estimated Price',
+    'كلفة الوحدة التخمينية', 'الكلفة التخمينية للوحدة', 'Estimated Rate'])
     assert.equal(role(h, 'estimated'), 'ignore', h);
-  for (const h of ['المبلغ التخميني', 'السعر التخميني الكلي', 'السعر التخميني الإجمالي', 'مجموع السعر التخميني', 'الكلفة التخمينية', 'Estimated Total Price'])
+  for (const h of ['المبلغ التخميني', 'السعر التخميني الكلي', 'السعر التخميني الإجمالي', 'مجموع السعر التخميني', 'الكلفة التخمينية', 'Estimated Total Price', 'Estimated Total'])
     assert.equal(role(h, 'estimated'), 'estimatedTotal', h);
 });
 

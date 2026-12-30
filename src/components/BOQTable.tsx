@@ -305,7 +305,7 @@ export const BOQTable: React.FC<BOQTableProps> = ({
   // فلترة الأسطر. الأرقام المشرقية والإنجليزية سيّان في البحث: «24» تجد «كيك ٢٤ قطعة»
   const term = toLatinDigits(searchTerm.toLowerCase());
   const matches = (text: string) => toLatinDigits(text.toLowerCase()).includes(term);
-  // غير المسعّرة (عرض فقط، لا خطأ): بمبلغ المجهز نفسه لا العرض الموزون، ولا تُحسب لمن لا مبالغ له
+  // غير المسعّرة (عرض فقط، لا خطأ): بالمبلغ المعروض في الجدول (unpricedView)، ولا تُحسب لمن لا مبالغ له
   const unpricedN = items.filter(unpricedView).length;
   // إن بلغ العدد صفراً والمرشح فعّال (تصحيح فقرة أو تبديل الشركة) يعود العرض إلى «الكل»
   // ويُصفَّر الاختيار نفسه (تعديل الحالة أثناء العرض، نمط React الموصى به)، وإلا عاد المرشح وحده حين تظهر فقرة غير مسعّرة لاحقاً (مراجعة Codex)
