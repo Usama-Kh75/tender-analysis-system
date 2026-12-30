@@ -24,7 +24,7 @@ interface ReportViewProps {
   /** يستأنف العرض الموزون الموقوف للعطاء الفائز ثم ينقل إلى جدول فقراته (لا بدء جديد في الواجهة) */
   onResumeWeightedOffer: (bidderId: string) => void;
   /** تسجيل نتيجة تفاوض لجنة المراجعة وحذفها؛ يعيدان رسالة خطأ أو null */
-  onSaveNegotiation: (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'recordedAt'>) => string | null;
+  onSaveNegotiation: (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'basisKey' | 'recordedAt'>) => string | null;
   onDeleteNegotiation: (bidderId: string) => string | null;
   onNegotiationDirtyChange: (dirty: boolean) => void;
 }

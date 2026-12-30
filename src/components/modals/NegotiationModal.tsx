@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import type { Bidder, Negotiation, NegotiationBasis, TenderProject } from '../../types/tender';
-import { formatCurrency, formatPercent, parseArabicNumber, toLatinDigits } from '../../utils/calculations';
+import { formatCurrency, formatPercent, toLatinDigits } from '../../utils/calculations';
 import { exclusionThresholdOf } from '../../utils/recommendation';
 import { NEGOTIATION_BASIS_LABELS, negotiationError, negotiationFigures, suggestedBasis } from '../../utils/negotiatedPrices';
 import { useDialogFocus } from '../../app/useDialogFocus';
@@ -9,7 +9,7 @@ import { useDialogFocus } from '../../app/useDialogFocus';
 interface NegotiationModalProps {
   project: TenderProject;
   bidder: Bidder;
-  onSave: (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'recordedAt'>) => string | null;
+  onSave: (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'basisKey' | 'recordedAt'>) => string | null;
   onClose: () => void;
   /** إدخال لم يُحفظ بعد: يمنع «حفظ والتحديث» (blockingWork في App) */
   onDirtyChange: (dirty: boolean) => void;
@@ -27,10 +27,10 @@ export const NegotiationModal: React.FC<NegotiationModalProps> = ({ project, bid
   const [chosen, setChosen] = useState<NegotiationBasis | null>(old?.basis ?? null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // الأرقام فقط بعد إزالة فواصل الآلاف: «5.627.222» لا يُقرأ 5.627 بصمت
-  const cleaned = toLatinDigits(amountText.trim()).replace(/[,،٬\s]/g, '').replace(/٫/g, '.');
-  const readable = /^\d+(\.\d+)?$/.test(cleaned);
-  const amount = readable ? Math.round(parseArabicNumber(cleaned) * 100) / 100 : 0;
+  // رقم بلا فواصل، أو بفواصل آلاف في مواضعها فقط: «5.627.222» لا يُقرأ 5.627، و«1,25» لا يُقرأ 125 بصمت
+  const cleaned = toLatinDigits(amountText.trim()).replace(/[،٬]/g, ',').replace(/٫/g, '.');
+  const readable = /^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(cleaned);
+  const amount = readable ? Math.round(Number(cleaned.replace(/,/g, '')) * 100) / 100 : 0;
   const suggestion = suggestedBasis(project, bidder, amount);
   const basis = chosen ?? suggestion;
   // خطأ العطاء نفسه (أخطاء معلّقة) يظهر قبل الكتابة، وخطأ المبلغ بعدها

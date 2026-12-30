@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as XLSX from 'xlsx-js-style';
 import { calculateBOQMetrics } from '../src/utils/calculations';
 import {
-  negotiatedRows, negotiationError, negotiationFigures, negotiationSummary, negotiationTarget, sanitizeNegotiation, suggestedBasis
+  negotiatedRows, negotiationError, negotiationFigures, negotiationBasisKey, negotiationSummary, negotiationTarget, sanitizeNegotiation, suggestedBasis
 } from '../src/utils/negotiatedPrices';
 import { createNegotiationHandlers } from '../src/app/negotiationHandlers';
 import { createEditContext } from '../src/app/editContext';
@@ -170,4 +170,34 @@ test('المبلغ المخفّض تحت حد النقصان يُنبَّه إل
   const b = { totals: { totalBidderAmount: 90, totalEstimatedAmount: 100 } } as unknown as Parameters<typeof negotiationFigures>[1];
   assert.equal(negotiationFigures(p, b, 80).belowLimit, false);
   assert.equal(negotiationFigures(p, b, 79.99).belowLimit, true);
+});
+
+test('تغيّر توزيع أسعار الأساس بالمجموع نفسه يجعل التسجيل قديماً، ويُعاد حفظه بالمبلغ نفسه', () => {
+  const before = mk([[10, 1000, 1000], [10, 1000, 1100]]);
+  const after = mk([[10, 1000, 1100], [10, 1000, 1000]]);
+  assert.equal(before.totals.totalBidderAmount, after.totals.totalBidderAmount);
+  const negotiation = { amount: 2000, basis: 'own' as const, fromAmount: 2100, basisKey: negotiationBasisKey(before, 'own'), recordedAt: '' };
+  assert.equal(negotiationSummary(proj(before), { ...before, negotiation })!.stale, false);
+  const changed = { ...after, negotiation };
+  assert.equal(negotiationSummary(proj(changed), changed)!.stale, true);
+  assert.equal(buildNegotiatedWorkbook(proj(changed), changed), null);
+  let saved: TenderProject | undefined;
+  assert.equal(createNegotiationHandlers(proj(changed), p => { saved = p; }).handleSaveNegotiation('a', { amount: 2000, basis: 'own' }), null);
+  assert.equal(negotiationSummary(saved!, saved!.bidders[0])!.stale, false);
+});
+
+test('إيقاف العرض الموزون بعد التسجيل بأساس موزون يُكشف', () => {
+  const b = mk([[10, 1000, 1000], [10, 1000, 1100]], { weightedOffer: { status: 'adopted', origin: 'corrected', startedAt: '', bidTotal: 2100 } });
+  b.items = b.items.map((i, k) => ({ ...i, offerTotal: k ? 900 : 1200, offerUnitPrice: k ? 90 : 120 }));
+  const negotiation = { amount: 2000, basis: 'weighted' as const, fromAmount: 2100, basisKey: negotiationBasisKey(b, 'weighted'), recordedAt: '' };
+  const paused: Bidder = { ...b, negotiation, weightedOffer: { ...b.weightedOffer!, status: 'paused' } };
+  assert.equal(negotiationSummary(proj(b), { ...b, negotiation })!.stale, false);
+  assert.equal(negotiationSummary(proj(paused), paused)!.stale, true);
+});
+
+test('عند التحميل يُهمَل تسجيل ليس تخفيضاً، وتبقى البصمة', () => {
+  const b = mk([[10, 1000, 1000]]);
+  const ok = { amount: 900, basis: 'own' as const, fromAmount: 1000, basisKey: 'abcd1234', recordedAt: '' };
+  assert.equal(sanitizeNegotiation(proj({ ...b, negotiation: { ...ok, amount: 1000 } })).bidders[0].negotiation, undefined);
+  assert.equal(sanitizeNegotiation(proj({ ...b, negotiation: ok })).bidders[0].negotiation?.basisKey, 'abcd1234');
 });

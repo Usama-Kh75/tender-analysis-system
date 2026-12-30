@@ -49,11 +49,10 @@ export interface NegotiatedRow {
   total: number;
 }
 
-export function negotiatedRows(bidder: Bidder, amount: number, basis: NegotiationBasis):
-  { rows: NegotiatedRow[]; sum: number; residual: number } {
+function basisRows(bidder: Bidder, basis: NegotiationBasis): { total: number; before: number }[] {
   const offer = basis === 'weighted' && hasLiveOffer(bidder);
   const perUnit = (total: number, quantity: number) => quantity > 0 ? total / quantity : total;
-  const base = bidder.items.map(item => {
+  return bidder.items.map(item => {
     if (offer) {
       const total = item.offerTotal ?? item.bidderTotal;
       return { total, before: item.offerUnitPrice ?? perUnit(total, item.quantity) };
@@ -61,6 +60,20 @@ export function negotiatedRows(bidder: Bidder, amount: number, basis: Negotiatio
     if (basis === 'weighted') return { total: item.estimatedTotal, before: item.weightedUnitPrice };
     return { total: item.bidderTotal, before: perUnit(item.bidderTotal, item.quantity) };
   });
+}
+
+/** بصمة FNV-1a لكميات الأساس ومبالغه: جدول وُقّع لا يتغير توزيعه بصمت (إيقاف عرض موزون، أو تعديل التخمينية) */
+export function negotiationBasisKey(bidder: Bidder, basis: NegotiationBasis): string {
+  const text = basisRows(bidder, basis)
+    .map((b, k) => `${round6(bidder.items[k].quantity)}:${round6(b.total)}:${round6(b.before)}`).join('|');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+}
+
+export function negotiatedRows(bidder: Bidder, amount: number, basis: NegotiationBasis):
+  { rows: NegotiatedRow[]; sum: number; residual: number } {
+  const base = basisRows(bidder, basis);
   const baseSum = base.reduce((s, b) => s + (b.total > 0 ? b.total : 0), 0);
   const settled = settleWeightedPrices(
     bidder.items.map((item, k) => ({ quantity: item.quantity, estimatedTotal: base[k].total })),
@@ -111,6 +124,7 @@ export function negotiationSummary(project: TenderProject, bidder: Bidder): (Neg
   return {
     ...negotiationFigures(project, bidder, record.amount),
     stale: Math.abs(record.fromAmount - bidder.totals.totalBidderAmount) >= 0.005
+      || (record.basisKey !== undefined && record.basisKey !== negotiationBasisKey(bidder, record.basis))
   };
 }
 
@@ -128,14 +142,16 @@ const positive = (v: unknown): v is number => typeof v === 'number' && Number.is
 function cleanNegotiation(v: unknown): Negotiation | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const n = v as Negotiation;
-  if (!positive(n.amount) || !positive(n.fromAmount) || !(n.basis === 'own' || n.basis === 'weighted')) return undefined;
+  if (!positive(n.amount) || !positive(n.fromAmount) || n.amount >= n.fromAmount || !(n.basis === 'own' || n.basis === 'weighted')) return undefined;
   const letterNo = typeof n.letterNo === 'string' && n.letterNo.trim() ? n.letterNo.trim() : undefined;
   const letterDate = formatSheetDate(n.letterDate) !== '' ? n.letterDate : undefined;
   const recordedAt = typeof n.recordedAt === 'string' ? n.recordedAt : '';
-  if (letterNo === n.letterNo && letterDate === n.letterDate && recordedAt === n.recordedAt) return n;
+  if (letterNo === n.letterNo && letterDate === n.letterDate && recordedAt === n.recordedAt
+    && (n.basisKey === undefined || typeof n.basisKey === 'string')) return n;
   return {
     amount: n.amount, basis: n.basis, fromAmount: n.fromAmount,
-    ...(letterNo ? { letterNo } : {}), ...(letterDate ? { letterDate } : {}), recordedAt
+    ...(letterNo ? { letterNo } : {}), ...(letterDate ? { letterDate } : {}),
+    ...(typeof n.basisKey === 'string' ? { basisKey: n.basisKey } : {}), recordedAt
   };
 }
 

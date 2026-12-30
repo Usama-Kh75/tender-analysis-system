@@ -12,7 +12,7 @@ import { NegotiationModal } from './modals/NegotiationModal';
 interface NegotiationCardProps {
   project: TenderProject;
   bidder: Bidder;
-  onSave: (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'recordedAt'>) => string | null;
+  onSave: (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'basisKey' | 'recordedAt'>) => string | null;
   onDelete: (bidderId: string) => string | null;
   onDirtyChange: (dirty: boolean) => void;
 }
@@ -83,7 +83,9 @@ export const NegotiationCard: React.FC<NegotiationCardProps> = ({ project, bidde
           )}
           {summary.stale && (
             <p role="status" className="text-xs font-bold text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
-              تغيّر مبلغ العطاء بعد تسجيل التخفيض (كان {money(record.fromAmount)}): لا يُصدَّر الجدول حتى يُعاد الحفظ من «تعديل».
+              {Math.abs(record.fromAmount - bidder.totals.totalBidderAmount) >= 0.005
+                ? <>تغيّر مبلغ العطاء بعد تسجيل التخفيض (كان {money(record.fromAmount)})</>
+                : 'تغيّرت أسعار الأساس بعد تسجيل التخفيض، فتغيّر توزيع الجدول وإن بقي مجموعه'}: لا يُصدَّر الجدول حتى يُعاد الحفظ من «تعديل».
             </p>
           )}
           {table.residual !== 0 && (

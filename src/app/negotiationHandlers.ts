@@ -1,5 +1,5 @@
 import { addAuditLog } from '../utils/storageService';
-import { NEGOTIATION_BASIS_LABELS, negotiationError } from '../utils/negotiatedPrices';
+import { NEGOTIATION_BASIS_LABELS, negotiationBasisKey, negotiationError } from '../utils/negotiatedPrices';
 import { formatSheetDate } from '../utils/orderStatus';
 import type { Bidder, Negotiation, TenderProject } from '../types/tender';
 
@@ -13,7 +13,7 @@ export function createNegotiationHandlers(project: TenderProject, saveProject: (
   const money = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
   /** الأحدث يحل محل السابق، والسابق يبقى في سجل التدقيق؛ بلا تغيير لا يُكتب شيء */
-  const handleSaveNegotiation = (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'recordedAt'>): string | null => {
+  const handleSaveNegotiation = (bidderId: string, input: Omit<Negotiation, 'fromAmount' | 'basisKey' | 'recordedAt'>): string | null => {
     const bidder = project.bidders.find(b => b.id === bidderId);
     if (!bidder) return 'المجهز غير موجود';
     const amount = Math.round(input.amount * 100) / 100;
@@ -24,11 +24,13 @@ export function createNegotiationHandlers(project: TenderProject, saveProject: (
     if (letterDate && formatSheetDate(letterDate) === '') return 'اكتب تاريخاً صحيحاً';
     const old = bidder.negotiation;
     const fromAmount = bidder.totals.totalBidderAmount;
-    if (old && old.amount === amount && old.basis === input.basis && old.fromAmount === fromAmount
+    const basisKey = negotiationBasisKey(bidder, input.basis);
+    if (old && old.basisKey === basisKey && old.amount === amount && old.basis === input.basis && old.fromAmount === fromAmount
       && old.letterNo === letterNo && old.letterDate === letterDate) return null;
     const negotiation: Negotiation = {
       amount, basis: input.basis, fromAmount,
       ...(letterNo ? { letterNo } : {}), ...(letterDate ? { letterDate } : {}),
+      basisKey,
       recordedAt: new Date().toISOString()
     };
     saveProject(addAuditLog(

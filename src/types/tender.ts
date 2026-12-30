@@ -107,6 +107,8 @@ export interface Negotiation {
   fromAmount: number;                 // مبلغ العطاء بعد التصحيح عند التسجيل
   letterNo?: string;                  // كتاب لجنة المراجعة
   letterDate?: string;                // YYYY-MM-DD
+  /** بصمة كميات الأساس ومبالغه عند التسجيل: تكشف تغيّر توزيع الأسعار ولو بقي المجموع نفسه */
+  basisKey?: string;
   recordedAt: string;
 }
 
